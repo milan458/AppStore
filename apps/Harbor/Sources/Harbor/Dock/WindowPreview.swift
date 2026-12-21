@@ -8,42 +8,87 @@ struct PreviewWindow: Identifiable {
     let frame: CGRect
     let image: CGImage?
     let isOnScreen: Bool
+    /// Known to be minimized (needs Accessibility to tell minimized from "on another Space").
+    var isMinimized = false
+}
+
+struct PreviewOptions {
+    var onScreenOnly = false
+    var thumbnailWidth: CGFloat = 200
+    var layout: PreviewLayout = .auto
+    var compactThreshold = 6
+    var includeMinimized = true
+    var sort: PreviewSort = .recent
+}
+
+struct PreviewResult {
+    var windows: [PreviewWindow] = []
+    /// Show the compact list instead of thumbnail cards.
+    var compact = false
 }
 
 enum WindowCatalog {
-    static func windows(pid: pid_t, onScreenOnly: Bool, thumbnailWidth: CGFloat) async -> [PreviewWindow] {
+    static func windows(pid: pid_t, options: PreviewOptions) async -> PreviewResult {
         if CGPreflightScreenCaptureAccess() {
             do {
-                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: onScreenOnly)
+                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: options.onScreenOnly)
                 let candidates = content.windows.filter { w in
                     guard let owner = w.owningApplication, owner.processID == pid else { return false }
                     guard w.windowLayer == 0, w.frame.width >= 80, w.frame.height >= 60 else { return false }
                     let title = w.title ?? ""
                     return w.isOnScreen || !title.isEmpty
                 }
+                let minimized = minimizedWindows(pid: pid)
+                var listed: [(SCWindow, Bool)] = []
+                for w in candidates {
+                    let isMin = !w.isOnScreen && minimized.contains { m in
+                        (!m.title.isEmpty && m.title == (w.title ?? "")) || near(m.frame, w.frame)
+                    }
+                    if isMin && !options.includeMinimized { continue }
+                    listed.append((w, isMin))
+                }
+                listed = order(listed, sort: options.sort, title: { $0.0.title ?? "" }, id: { $0.0.windowID }, onScreen: { $0.0.isOnScreen })
+                let compact: Bool
+                switch options.layout {
+                case .list: compact = true
+                case .thumbnails: compact = false
+                case .auto: compact = listed.count > max(1, options.compactThreshold)
+                }
                 var result: [PreviewWindow] = []
-                for w in candidates.prefix(12) {
+                for (w, isMin) in listed.prefix(compact ? 30 : 12) {
                     var image: CGImage?
-                    if w.isOnScreen {
+                    if w.isOnScreen && !compact {
                         let filter = SCContentFilter(desktopIndependentWindow: w)
                         let config = SCStreamConfiguration()
-                        let scale = min(1.0, (thumbnailWidth * 2) / max(1, w.frame.width))
+                        let scale = min(1.0, (options.thumbnailWidth * 2) / max(1, w.frame.width))
                         config.width = max(2, Int(w.frame.width * scale))
                         config.height = max(2, Int(w.frame.height * scale))
                         config.showsCursor = false
                         image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
                     }
-                    result.append(PreviewWindow(id: w.windowID, title: w.title ?? "", frame: w.frame, image: image, isOnScreen: w.isOnScreen))
+                    result.append(PreviewWindow(id: w.windowID, title: w.title ?? "", frame: w.frame, image: image,
+                                                isOnScreen: w.isOnScreen, isMinimized: isMin))
                 }
-                return result
+                return PreviewResult(windows: result, compact: compact)
             } catch {
-                return axWindows(pid: pid)
+                return axResult(pid: pid, options: options)
             }
         }
-        return axWindows(pid: pid)
+        return axResult(pid: pid, options: options)
     }
 
-    /// Fallback without Screen Recording: titles only, via Accessibility.
+    /// Without Screen Recording there are no thumbnails, so the compact list is used.
+    static func axResult(pid: pid_t, options: PreviewOptions) -> PreviewResult {
+        var list = axWindows(pid: pid)
+        if !options.includeMinimized { list.removeAll { $0.isMinimized } }
+        if options.onScreenOnly { list.removeAll { !$0.isOnScreen } }
+        if options.sort == .title {
+            list.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        }
+        return PreviewResult(windows: list, compact: true)
+    }
+
+    /// Fallback without Screen Recording: titles only, via Accessibility (front-to-back order).
     static func axWindows(pid: pid_t) -> [PreviewWindow] {
         guard WindowAX.isTrusted else { return [] }
         var result: [PreviewWindow] = []
@@ -53,10 +98,50 @@ enum WindowCatalog {
             let frame = WindowAX.frame(w)
             if frame.width < 80 || frame.height < 60 { continue }
             let minimized = WindowAX.bool(w, kAXMinimizedAttribute)
-            result.append(PreviewWindow(id: index, title: title, frame: frame, image: nil, isOnScreen: !minimized))
+            result.append(PreviewWindow(id: index, title: title, frame: frame, image: nil, isOnScreen: !minimized, isMinimized: minimized))
             index += 1
         }
         return result
+    }
+
+    private static func minimizedWindows(pid: pid_t) -> [(title: String, frame: CGRect)] {
+        guard WindowAX.isTrusted else { return [] }
+        return WindowAX.windows(pid: pid)
+            .filter { WindowAX.bool($0, kAXMinimizedAttribute) }
+            .map { (title: WindowAX.string($0, kAXTitleAttribute), frame: WindowAX.frame($0)) }
+    }
+
+    private static func near(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) < 4 && abs(a.minY - b.minY) < 4 && abs(a.width - b.width) < 4 && abs(a.height - b.height) < 4
+    }
+
+    /// "Recent" = front-to-back stacking order of on-screen windows, then the rest in their original order.
+    private static func order<T>(_ items: [T], sort: PreviewSort, title: (T) -> String, id: (T) -> CGWindowID,
+                                 onScreen: (T) -> Bool) -> [T] {
+        switch sort {
+        case .title:
+            return items.sorted { title($0).localizedStandardCompare(title($1)) == .orderedAscending }
+        case .recent:
+            var zIndex: [CGWindowID: Int] = [:]
+            if let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
+                for (i, entry) in info.enumerated() {
+                    if let n = entry[kCGWindowNumber as String] as? NSNumber {
+                        zIndex[CGWindowID(n.uint32Value)] = i
+                    }
+                }
+            }
+            let indexed = items.enumerated().map { (offset: $0.offset, item: $0.element) }
+            return indexed.sorted { a, b in
+                let za = onScreen(a.item) ? zIndex[id(a.item)] : nil
+                let zb = onScreen(b.item) ? zIndex[id(b.item)] : nil
+                switch (za, zb) {
+                case let (x?, y?): return x < y
+                case (.some, nil): return true
+                case (nil, .some): return false
+                case (nil, nil): return a.offset < b.offset
+                }
+            }.map { $0.item }
+        }
     }
 }
 
@@ -67,6 +152,7 @@ final class PreviewModel: ObservableObject {
     @Published var appIcon: NSImage?
     @Published var loading = true
     @Published var vertical = false
+    @Published var compact = false
     var pid: pid_t = 0
     var cardWidth: CGFloat = 200
 }
@@ -116,15 +202,21 @@ final class WindowPreviewController {
         let settings = HarborStore.shared.settings
         model.cardWidth = CGFloat(max(120, min(360, settings.previewSize)))
         let pid = app.processIdentifier
-        let width = model.cardWidth
-        let onScreenOnly = settings.previewCurrentSpaceOnly
+        var options = PreviewOptions()
+        options.onScreenOnly = settings.previewCurrentSpaceOnly
+        options.thumbnailWidth = model.cardWidth
+        options.layout = settings.previewLayout
+        options.compactThreshold = settings.previewCompactThreshold
+        options.includeMinimized = settings.previewShowMinimized
+        options.sort = settings.previewSort
         loadTask?.cancel()
         loadTask = Task { [weak self] in
-            let windows = await WindowCatalog.windows(pid: pid, onScreenOnly: onScreenOnly, thumbnailWidth: width)
+            let result = await WindowCatalog.windows(pid: pid, options: options)
             guard let self = self, !Task.isCancelled, self.model.pid == pid, self.itemID == itemID else { return }
-            self.model.windows = windows
+            self.model.windows = result.windows
+            self.model.compact = result.compact
             self.model.loading = false
-            if windows.isEmpty {
+            if result.windows.isEmpty {
                 self.lastEmptyItemID = itemID
                 self.lastEmptyTime = Date()
                 self.hide()
@@ -134,12 +226,23 @@ final class WindowPreviewController {
         }
     }
 
+    /// Per-app exclusions and the "hidden apps" option.
+    static func shouldPreview(_ app: NSRunningApplication) -> Bool {
+        let settings = HarborStore.shared.settings
+        if let bid = app.bundleIdentifier, settings.previewExcludedBundleIDs.contains(bid) { return false }
+        if app.isHidden && !settings.previewShowHiddenApps { return false }
+        return true
+    }
+
     private func present() {
         let count = CGFloat(max(1, min(model.windows.count, 6)))
         let card = model.cardWidth
         let cardHeight = card * 0.62 + 34
         let size: NSSize
-        if model.vertical {
+        if model.compact {
+            let rows = CGFloat(max(1, min(model.windows.count, 14)))
+            size = NSSize(width: 340, height: rows * 30 + 48)
+        } else if model.vertical {
             size = NSSize(width: card + 24, height: min(count * (cardHeight + 8) + 40, 800))
         } else {
             size = NSSize(width: min(count * (card + 10) + 14, 1400), height: cardHeight + 46)
@@ -170,7 +273,14 @@ final class WindowPreviewController {
     func trackMouse(_ mouse: NSPoint, owner: DockController, overItemID: String?) {
         guard self.owner === owner, itemID != nil else { return }
         let now = Date()
-        let overPanel = panel.isVisible && panel.frame.insetBy(dx: -10, dy: -10).contains(mouse)
+        // The corridor between the tile and the panel counts as "inside", so moving the pointer
+        // slowly from the icon up to the previews doesn't close them on the way.
+        let corridor = panel.isVisible ? panel.frame.union(anchorRect).insetBy(dx: -10, dy: -10) : .zero
+        let overPanel = panel.isVisible && corridor.contains(mouse)
+        if DockManager.shared.menuOpen {
+            hide()
+            return
+        }
         if overPanel || overItemID == itemID {
             lastInside = now
         } else if now.timeIntervalSince(lastInside) > 0.3 {
@@ -223,7 +333,15 @@ struct WindowPreviewView: View {
                 Text("\(model.windows.count) window\(model.windows.count == 1 ? "" : "s")")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
-            if model.vertical {
+            if model.compact {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 2) {
+                        ForEach(model.windows) { window in
+                            PreviewRow(window: window, icon: model.appIcon)
+                        }
+                    }
+                }
+            } else if model.vertical {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 8) { cards }
                 }
@@ -270,7 +388,7 @@ struct PreviewCard: View {
                             if let icon = icon {
                                 Image(nsImage: icon).resizable().frame(width: 40, height: 40).opacity(0.8)
                             }
-                            Text(window.isOnScreen ? "No preview" : "Minimized or on another Space")
+                            Text(window.isMinimized ? "Minimized" : (window.isOnScreen ? "No preview" : "Minimized or on another Space"))
                                 .font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                     }
@@ -309,5 +427,42 @@ struct PreviewButton: View {
                 .background(Circle().fill(.thinMaterial))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// One line of the compact list: icon, title, state and the window buttons.
+struct PreviewRow: View {
+    let window: PreviewWindow
+    let icon: NSImage?
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon = icon {
+                Image(nsImage: icon).resizable().frame(width: 16, height: 16)
+                    .opacity(window.isOnScreen ? 1 : 0.5)
+            }
+            Text(window.title.isEmpty ? "Untitled window" : window.title)
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .foregroundStyle(window.isOnScreen ? Color.primary : Color.secondary)
+            Spacer(minLength: 4)
+            if window.isMinimized {
+                Text("Minimized").font(.system(size: 10)).foregroundStyle(.secondary)
+            } else if !window.isOnScreen {
+                Text("Other Space").font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            PreviewButton(symbol: "minus") { WindowPreviewController.shared.minimize(window) }
+                .opacity(hovering ? 1 : 0.45)
+            PreviewButton(symbol: "xmark") { WindowPreviewController.shared.close(window) }
+                .opacity(hovering ? 1 : 0.45)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(hovering ? Color.accentColor.opacity(0.25) : Color.clear))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture { WindowPreviewController.shared.focus(window) }
     }
 }

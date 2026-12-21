@@ -271,6 +271,26 @@ struct DockProfile: Codable, Identifiable, Equatable {
     var enabledDockIDs: [UUID] = []
 }
 
+// MARK: - Window preview options (v1.1)
+
+enum PreviewLayout: String, Codable, CaseIterable, Identifiable {
+    case auto, thumbnails, list
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .auto: return "Automatic"
+        case .thumbnails: return "Thumbnails"
+        case .list: return "Compact list"
+        }
+    }
+}
+
+enum PreviewSort: String, Codable, CaseIterable, Identifiable {
+    case recent, title
+    var id: String { rawValue }
+    var title: String { self == .recent ? "Most recent first" : "By title" }
+}
+
 // MARK: - App settings
 
 struct AppSettings: Codable, Equatable {
@@ -283,12 +303,22 @@ struct AppSettings: Codable, Equatable {
     var previewSize: Double = 200
     var confirmBeforeApplyingPreset = false
     var restartDockQuietly = true
+    // v1.1 window previews
+    var previewLayout: PreviewLayout = .auto
+    /// In automatic layout, apps with more windows than this get the compact list.
+    var previewCompactThreshold = 6
+    var previewSort: PreviewSort = .recent
+    var previewShowMinimized = true
+    var previewShowHiddenApps = true
+    var previewExcludedBundleIDs: [String] = []
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
+        case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
+        case previewExcludedBundleIDs
     }
 
     init(from decoder: Decoder) throws {
@@ -303,6 +333,12 @@ struct AppSettings: Codable, Equatable {
         previewSize = c.value(.previewSize, d.previewSize)
         confirmBeforeApplyingPreset = c.value(.confirmBeforeApplyingPreset, d.confirmBeforeApplyingPreset)
         restartDockQuietly = c.value(.restartDockQuietly, d.restartDockQuietly)
+        previewLayout = c.value(.previewLayout, d.previewLayout)
+        previewCompactThreshold = c.value(.previewCompactThreshold, d.previewCompactThreshold)
+        previewSort = c.value(.previewSort, d.previewSort)
+        previewShowMinimized = c.value(.previewShowMinimized, d.previewShowMinimized)
+        previewShowHiddenApps = c.value(.previewShowHiddenApps, d.previewShowHiddenApps)
+        previewExcludedBundleIDs = c.value(.previewExcludedBundleIDs, d.previewExcludedBundleIDs)
     }
 }
 

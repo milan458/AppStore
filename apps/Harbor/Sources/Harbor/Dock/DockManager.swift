@@ -11,6 +11,10 @@ final class DockManager {
     private var timer: Timer?
     private var slowTimer: Timer?
     private var screenObserver: NSObjectProtocol?
+    private var menuObservers: [NSObjectProtocol] = []
+    /// True while any menu (a tile's context menu, the status menu) is tracking.
+    /// Docks stay put and previews stay closed while it is open.
+    private(set) var menuOpen = false
 
     func start() {
         HarborStore.shared.$state
@@ -31,6 +35,21 @@ final class DockManager {
                 self?.screensChanged()
             }
         }
+
+        let center = NotificationCenter.default
+        menuObservers.append(center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard (note.object as? NSMenu)?.supermenu == nil else { return }
+                self?.menuOpen = true
+                WindowPreviewController.shared.hide()
+            }
+        })
+        menuObservers.append(center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard (note.object as? NSMenu)?.supermenu == nil else { return }
+                self?.menuOpen = false
+            }
+        })
 
         let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {

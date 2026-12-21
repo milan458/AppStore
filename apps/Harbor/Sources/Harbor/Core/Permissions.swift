@@ -140,6 +140,10 @@ final class PermissionCenter: ObservableObject {
             let value = PermissionCenter.automationState(ask: false)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
+                    // .unknown means System Events isn't running, so the answer says nothing new:
+                    // keep the last known state instead of flipping a granted pill back to grey.
+                    let previous = PermissionCenter.shared.states[.automation]
+                    if value == .unknown, let previous = previous, previous != .unknown { return }
                     PermissionCenter.shared.setState(.automation, value)
                 }
             }
@@ -170,6 +174,7 @@ final class PermissionCenter: ObservableObject {
         case 0: return .granted
         case OSStatus(errAEEventNotPermitted): return .denied
         case OSStatus(errAEEventWouldRequireUserConsent): return .notDetermined
+        case OSStatus(procNotFound): return .unknown
         default: return .notDetermined
         }
     }

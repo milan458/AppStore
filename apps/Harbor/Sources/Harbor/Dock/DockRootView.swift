@@ -283,6 +283,16 @@ struct DockTileView: View {
                 }
                 Divider()
                 Button("Show in Finder") { DockActions.revealInFinder(item.path) }
+                if model.config.windowPreviews, let bid = runningApp?.bundleIdentifier ?? (item.bundleID.isEmpty ? nil : item.bundleID) {
+                    let excluded = HarborStore.shared.settings.previewExcludedBundleIDs.contains(bid)
+                    Button(excluded ? "Show Window Previews for This App" : "Don't Preview This App's Windows") {
+                        if excluded {
+                            HarborStore.shared.state.settings.previewExcludedBundleIDs.removeAll { $0 == bid }
+                        } else {
+                            HarborStore.shared.state.settings.previewExcludedBundleIDs.append(bid)
+                        }
+                    }
+                }
             case .folder, .file:
                 Button("Open") { NSWorkspace.shared.open(URL(fileURLWithPath: item.path)) }
                 Button("Show in Finder") { DockActions.revealInFinder(item.path) }

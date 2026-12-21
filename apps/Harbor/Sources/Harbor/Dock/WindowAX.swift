@@ -44,32 +44,61 @@ enum WindowAX {
     }
 
     /// Finds the AX window that best matches a title and frame (CG coordinates).
+    /// Frame distance decides; an equal title only breaks near-ties. Returns nil rather than a wrong
+    /// window when nothing is close (e.g. the window is on another Space, where AX can't see it).
     static func match(pid: pid_t, title: String, frame: CGRect) -> AXUIElement? {
         let list = windows(pid: pid)
         if list.isEmpty { return nil }
         var best: AXUIElement?
         var bestScore = Double.greatestFiniteMagnitude
+        var bestDistance = Double.greatestFiniteMagnitude
+        var bestTitleMatches = false
         for w in list {
             let f = self.frame(w)
-            var score = Double(abs(f.minX - frame.minX) + abs(f.minY - frame.minY) + abs(f.width - frame.width) + abs(f.height - frame.height))
-            if !title.isEmpty && string(w, kAXTitleAttribute) == title {
-                score -= 100000
-            }
+            let distance = Double(abs(f.minX - frame.minX) + abs(f.minY - frame.minY) + abs(f.width - frame.width) + abs(f.height - frame.height))
+            let titleMatches = !title.isEmpty && string(w, kAXTitleAttribute) == title
+            let score = distance - (titleMatches ? 60 : 0)
             if score < bestScore {
                 bestScore = score
+                bestDistance = distance
+                bestTitleMatches = titleMatches
                 best = w
             }
         }
-        return best
+        if list.count == 1 { return best }
+        if bestDistance <= 80 || bestTitleMatches { return best }
+        return nil
     }
 
     static func focus(pid: pid_t, title: String, frame: CGRect) {
-        if let w = match(pid: pid, title: title, frame: frame) {
-            AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-            AXUIElementPerformAction(w, kAXRaiseAction as CFString)
-            AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue)
+        guard isTrusted else {
+            activateApp(pid: pid)
+            return
         }
-        activateApp(pid: pid)
+        let running = NSRunningApplication(processIdentifier: pid)
+        if running?.isHidden == true { running?.unhide() }
+        let appElement = AXUIElementCreateApplication(pid)
+        guard let w = match(pid: pid, title: title, frame: frame) else {
+            // Window not visible to AX (another Space): let macOS bring the app forward.
+            activateApp(pid: pid)
+            return
+        }
+        if bool(w, kAXMinimizedAttribute) {
+            AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        }
+        // Making the app frontmost through AX works even though Harbor itself is never the active app
+        // (macOS 14's cooperative activation ignores activate() calls from background apps).
+        AXUIElementSetAttributeValue(appElement, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        AXUIElementPerformAction(w, kAXRaiseAction as CFString)
+        AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(w, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            if let app = NSRunningApplication(processIdentifier: pid), !app.isActive {
+                // AX didn't take: fall back to a normal activation, then raise the window again.
+                _ = app.activate(options: [])
+                AXUIElementPerformAction(w, kAXRaiseAction as CFString)
+            }
+        }
     }
 
     static func activateApp(pid: pid_t) {

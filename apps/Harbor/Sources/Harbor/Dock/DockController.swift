@@ -330,12 +330,15 @@ final class DockController {
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
         }
 
-        // Window previews
-        if model.config.windowPreviews, let hovered = model.hoveredID, hovered != previewSuppressedID,
+        // Window previews: never while a menu is open or a mouse button is down (dragging, clicking).
+        let menuOpen = DockManager.shared.menuOpen
+        if model.config.windowPreviews, !menuOpen, NSEvent.pressedMouseButtons == 0,
+           let hovered = model.hoveredID, hovered != previewSuppressedID,
            let display = model.items.first(where: { $0.id == hovered }), display.item.kind == .app,
            now.timeIntervalSince(hoverStart) >= HarborStore.shared.settings.previewHoverDelay,
            !PopoverController.shared.isShown,
            let app = RunningAppsMonitor.shared.runningApp(for: display.item),
+           WindowPreviewController.shouldPreview(app),
            let rect = screenRect(forItem: hovered) {
             WindowPreviewController.shared.request(app: app, itemID: hovered, anchor: rect, edge: m.anchor, owner: self)
         }
@@ -346,7 +349,7 @@ final class DockController {
             let popoverOpen = PopoverController.shared.isShown && PopoverController.shared.ownerDockID == dockID
             let previewOpen = WindowPreviewController.shared.isShowing(for: self)
             if revealed {
-                if !inside && !popoverOpen && !previewOpen && now.timeIntervalSince(lastInside) > 0.7 {
+                if !inside && !popoverOpen && !previewOpen && !menuOpen && now.timeIntervalSince(lastInside) > 0.7 {
                     revealed = false
                     updateVisibility(animated: true)
                 }

@@ -134,24 +134,74 @@ enum SystemDock {
         return preset
     }
 
-    static func apply(_ preset: SystemDockPreset) {
-        let entries = preset.tiles.map { entry(for: $0) }
+    /// Writes a preset into com.apple.dock and restarts the Dock.
+    /// Returns nil on success, or why nothing was changed. Never leaves the Dock half-written:
+    /// the current Dock is backed up first, and the Dock only restarts after the write is verified.
+    @discardableResult
+    static func apply(_ preset: SystemDockPreset) -> String? {
+        var entries: [[String: Any]] = []
+        var missing = 0
+        for tile in preset.tiles {
+            // Skip apps that are no longer installed instead of leaving "?" tiles in the Dock.
+            if tile.kind == .app, tile.path.hasPrefix("/"), !FileManager.default.fileExists(atPath: tile.path) {
+                missing += 1
+                continue
+            }
+            entries.append(entry(for: tile))
+        }
+        let appCount = entries.filter { ($0["tile-type"] as? String) == "file-tile" }.count
+        if appCount == 0 && missing > 0 {
+            return "None of the apps in “\(preset.name)” are installed on this Mac, so the Dock was left as it is."
+        }
+        DockBackups.saveCurrent()
         setValue("persistent-apps", entries as NSArray)
         if preset.includeOthers, let others = decode(preset.others) as? [Any] {
             setValue("persistent-others", others as NSArray)
         }
         if preset.applySettings {
             setValue("autohide", NSNumber(value: preset.autohide))
-            setValue("tilesize", NSNumber(value: Int(preset.tileSize)))
+            setValue("tilesize", NSNumber(value: Int(max(16, min(128, preset.tileSize)))))
             setValue("magnification", NSNumber(value: preset.magnification))
-            setValue("orientation", preset.orientation as NSString)
+            let validOrientations = ["bottom", "left", "right"]
+            setValue("orientation", (validOrientations.contains(preset.orientation) ? preset.orientation : "bottom") as NSString)
             setValue("show-recents", NSNumber(value: preset.showRecents))
         }
-        CFPreferencesAppSynchronize(domain)
+        guard CFPreferencesAppSynchronize(domain) else {
+            return "macOS didn't accept the new Dock settings, so the Dock was not restarted."
+        }
+        // Read back before restarting: a Dock restart with a half-written list would lose the user's layout.
+        let written = persistentApps.count
+        if written != entries.count {
+            NSLog("Harbor: preset write mismatch (wanted \(entries.count), read \(written)); not restarting the Dock")
+            return "The Dock settings couldn't be verified after writing, so the Dock was not restarted."
+        }
         restartDock()
+        if missing > 0 {
+            NSLog("Harbor: skipped \(missing) missing app(s) while applying \(preset.name)")
+        }
+        return nil
     }
 
+    private static var lastRestart = Date.distantPast
+    private static var pendingRestart: DispatchWorkItem?
+
+    /// Restarts the Dock, at most once every 1.5 s. Rapid requests collapse into one restart.
     static func restartDock() {
+        pendingRestart?.cancel()
+        let wait = max(0, 1.5 - Date().timeIntervalSince(lastRestart))
+        let work = DispatchWorkItem {
+            MainActor.assumeIsolated {
+                SystemDock.performRestart()
+            }
+        }
+        pendingRestart = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+    }
+
+    private static func performRestart() {
+        pendingRestart = nil
+        lastRestart = Date()
+        CFPreferencesAppSynchronize(domain)
         Shell.runAsync("/usr/bin/killall", ["Dock"])
     }
 
@@ -220,7 +270,20 @@ final class PresetManager: ObservableObject {
             NSApp.activate()
             if alert.runModal() != .alertFirstButtonReturn { return }
         }
-        SystemDock.apply(preset)
+        if preset.tiles.isEmpty {
+            // An empty preset would wipe the Dock. Never do that automatically; ask when done by hand.
+            if automatic { return }
+            guard Prompt.confirm(title: "“\(preset.name)” has no apps",
+                                 message: "Applying it leaves the macOS Dock with only Finder and Trash. A backup of your current Dock is kept.",
+                                 confirm: "Apply Anyway") else { return }
+        }
+        if let error = SystemDock.apply(preset) {
+            lastMessage = error
+            if !automatic {
+                _ = Prompt.confirm(title: "Couldn't switch the Dock", message: error, confirm: "OK")
+            }
+            return
+        }
         for path in preset.launchApps where FileManager.default.fileExists(atPath: path) {
             let url = URL(fileURLWithPath: path)
             if url.pathExtension.lowercased() == "app" {
@@ -243,6 +306,20 @@ final class PresetManager: ObservableObject {
         activePresetID = id
         lastAppliedAt = Date()
         lastMessage = "Applied “\(preset.name)”"
+    }
+
+    /// Puts back the Dock as it was before the most recent switch (from the rolling backups).
+    func undoLastSwitch() {
+        guard let backup = DockBackups.latest() else {
+            _ = Prompt.confirm(title: "Nothing to undo", message: "Harbor keeps a backup each time it switches the Dock. None was found.", confirm: "OK")
+            return
+        }
+        if let error = DockBackups.restore(backup) {
+            _ = Prompt.confirm(title: "Couldn't restore the Dock", message: error, confirm: "OK")
+            return
+        }
+        activePresetID = nil
+        lastMessage = "Restored the Dock from \(backup.date.formatted(date: .omitted, time: .shortened))"
     }
 
     func apply(named name: String) {

@@ -80,6 +80,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let save = item("Save Current macOS Dock as Preset…", #selector(savePreset))
         save.indentationLevel = 1
         menu.addItem(save)
+        let undo = item("Undo Last Dock Switch", #selector(undoPreset))
+        undo.indentationLevel = 1
+        undo.isEnabled = DockBackups.latest() != nil
+        menu.addItem(undo)
 
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
@@ -127,6 +131,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func applyPreset(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID else { return }
         PresetManager.shared.apply(id: id)
+    }
+
+    @objc private func undoPreset() {
+        PresetManager.shared.undoLastSwitch()
     }
 
     @objc private func savePreset() {
