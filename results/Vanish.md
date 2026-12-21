@@ -1,12 +1,10 @@
-# Vanish: FAILED
+# Vanish: PASSED
 branch: app/Vanish
-commit: 3434c8fbf831512f6319165de0508248f3017d23
-date: 2026-12-21T07:28:45Z
+commit: 8ca0456aecde514cf1fb9de1aab08f750bfe80fe
+date: 2026-12-21T07:33:49Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:121:31: error: value of optional type 'CFRunLoop?' must be unwrapped to a value of type 'CFRunLoop'
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:133:30: error: value of optional type 'CFRunLoop?' must be unwrapped to a value of type 'CFRunLoop'
 
 ## Log tail
 0%: Compute target dependency graph
@@ -14,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 6f6c8cc91699081ac558d6dda55ce6c3
+Build description signature: 7c3d5066887411a930964b79c454f914
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/6f6c8cc91699081ac558d6dda55ce6c3.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/7c3d5066887411a930964b79c454f914.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -24,8 +22,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Write Vanish.DependencyStaticMetadataFileList
 0%: Write Vanish.DependencyMetadataFileList
 0%: Write Vanish_const_extract_protocols.json (x86_64)
@@ -36,35 +34,16 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/
 0%: Write Vanish.SwiftFileList (arm64)
 0%: Write Vanish.LinkFileList (arm64)
 0%: Write Vanish-OutputFileMap.json (arm64)
-51%: Planning Swift module Vanish (arm64)
 51%: Planning Swift module Vanish (x86_64)
-value of optional type 'CFRunLoop?' must be unwrapped to a value of type 'CFRunLoop'
-value of optional type 'CFRunLoop?' must be unwrapped to a value of type 'CFRunLoop'
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:121:31: error: value of optional type 'CFRunLoop?' must be unwrapped to a value of type 'CFRunLoop'
-        ok = core.install(on: rl)
-                              ^
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:121:31: note: coalesce using '??' to provide a default when the optional value contains 'nil'
-        ok = core.install(on: rl)
-                              ^
-                                 ?? <#default value#>
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:121:31: note: force-unwrap using '!' to abort execution if the optional value contains 'nil'
-        ok = core.install(on: rl)
-                              ^
-                                !
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:133:30: error: value of optional type 'CFRunLoop?' must be unwrapped to a value of type 'CFRunLoop'
-        core.uninstall(from: rl)
-                             ^
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:133:30: note: coalesce using '??' to provide a default when the optional value contains 'nil'
-        core.uninstall(from: rl)
-                             ^
-                                ?? <#default value#>
-/Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift:133:30: note: force-unwrap using '!' to abort execution if the optional value contains 'nil'
-        core.uninstall(from: rl)
-                             ^
-                               !
-
-Failed frontend command:
-
-/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Core/AppController.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Core/Main.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Core/MainThread.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Core/Permissions.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Core/PreviewController.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Core/Settings.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Effects/EffectRenderer.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Effects/MetalRenderer.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Effects/OverlayController.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Effects/ParticleImages.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Effects/SoundEngine.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/AXHelpers.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/InputMonitor.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/SnapshotCapturer.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/Tracking/WindowTracker.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/UI/Components.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/UI/MenuBarController.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/UI/OnboardingView.swift /Users/runner/work/AppStore/AppStore/apps/Vanish/Sources/Vanish/UI/SettingsView.swift -supplementary-output-file-map /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/supplementaryOutputs-1 -emit-localized-strings -emit-localized-strings-path /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64 -target x86_64-apple-macos14.0 -load-resolved-plugin /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libFoundationMacros.dylib\#/Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#FoundationMacros -load-resolved-plugin /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libObservationMacros.dylib\#/Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#ObservationMacros -load-resolved-plugin /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libPreviewsMacros.dylib\#/Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#PreviewsMacros -load-resolved-plugin /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftMacros.dylib\#/Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#SwiftMacros -load-resolved-plugin /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib\#/Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#SwiftUIMacros -disable-implicit-swift-modules -Xcc -fno-implicit-modules -Xcc -fno-implicit-module-maps -explicit-swift-module-map-file /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Vanish-dependencies-1.json -debug-module-path /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Vanish.swiftmodule -enable-objc-interop -stack-check -sdk /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk -I /Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -I /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Products/Release -Isystem /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -F /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Products/Release -F /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -no-color-diagnostics -Xcc -fno-color-diagnostics -g -debug-info-format\=dwarf -dwarf-version\=4 -module-cache-path /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/SwiftExplicitPrecompiledModules -swift-version 5 -O -D SWIFT_PACKAGE -D SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -serialize-debugging-options -const-gather-protocols-file /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Vanish_const_extract_protocols.json -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/runner/work/AppStore/AppStore/apps/Vanish -file-compilation-dir /Users/runner/work/AppStore/AppStore/apps/Vanish -Xcc -ivfsstatcache -Xcc /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/SDKStatCaches.noindex/macosx26.5-25F70-064493fdc528fbc3d846e59048c2de49.sdkstatcache -Xcc -I/Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Products/Release/include -Xcc -I/Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/DerivedSources -Xcc -DSWIFT_PACKAGE -no-auto-bridging-header-chaining -module-name Vanish -package-name vanish -frontend-parseable-output -disable-clang-spi -clang-target x86_64-apple-macos26.5 -target-sdk-version 26.5 -target-sdk-name macosx26.5 -in-process-plugin-server-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -enable-default-cmo -parse-as-library -num-threads 3 -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/AppController.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Main.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/MainThread.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Permissions.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/PreviewController.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Settings.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/EffectRenderer.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/MetalRenderer.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/OverlayController.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/ParticleImages.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/SoundEngine.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/AXHelpers.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/InputMonitor.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/SnapshotCapturer.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/WindowTracker.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Components.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/MenuBarController.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/OnboardingView.o -o /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/Vanish.build/Release/Vanish.build/Objects-normal/x86_64/SettingsView.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/AppController.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Main.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/MainThread.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Permissions.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/PreviewController.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Settings.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/EffectRenderer.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/MetalRenderer.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/OverlayController.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/ParticleImages.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/SoundEngine.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/AXHelpers.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/InputMonitor.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/SnapshotCapturer.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/WindowTracker.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/Components.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/MenuBarController.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/OnboardingView.o -index-unit-output-path /Vanish.build/Release/Vanish.build/Objects-normal/x86_64/SettingsView.o
-
-Build failed
+51%: Planning Swift module Vanish (arm64)
+91%: Link Vanish (arm64)
+95%: Link Vanish (x86_64)
+98%: Create universal binary Vanish
+98%: Generate Vanish.dSYM for Vanish
+99%: Register execution policy exception for Vanish
+100%: Build succeeded
+Build complete!
+/Users/runner/work/AppStore/AppStore/dist/Vanish.app: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Vanish.app: valid on disk
+/Users/runner/work/AppStore/AppStore/dist/Vanish.app: satisfies its Designated Requirement
+Bundled /Users/runner/work/AppStore/AppStore/dist/Vanish.app
