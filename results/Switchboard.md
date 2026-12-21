@@ -1,7 +1,7 @@
-# Switchboard: PASSED
+# Switchboard: FAILED
 branch: app/Switchboard
-commit: 246aa67be49732ebd3c6ab08523d301bb2772bcc
-date: 2026-12-21T04:49:50Z
+commit: 8d97f2c01260001c23cfa67b5a100baf279089aa
+date: 2026-12-21T04:51:36Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 215d6e7f473ef297b3c5c2502110d8e3
+Build description signature: 8de506a3a0de8d0e2e929247306603e7
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/215d6e7f473ef297b3c5c2502110d8e3.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/8de506a3a0de8d0e2e929247306603e7.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -22,8 +22,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.b
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Write Switchboard.DependencyStaticMetadataFileList
 0%: Write Switchboard.DependencyMetadataFileList
 0%: Write Switchboard_const_extract_protocols.json (x86_64)
@@ -34,16 +34,5 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.b
 0%: Write Switchboard.SwiftFileList (arm64)
 0%: Write Switchboard.LinkFileList (arm64)
 0%: Write Switchboard-OutputFileMap.json (arm64)
-51%: Planning Swift module Switchboard (x86_64)
 51%: Planning Swift module Switchboard (arm64)
-91%: Link Switchboard (x86_64)
-91%: Link Switchboard (arm64)
-98%: Create universal binary Switchboard
-98%: Generate Switchboard.dSYM for Switchboard
-99%: Register execution policy exception for Switchboard
-100%: Build succeeded
-Build complete!
-/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: replacing existing signature
-/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: valid on disk
-/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: satisfies its Designated Requirement
-Bundled /Users/runner/work/AppStore/AppStore/dist/Switchboard.app
+51%: Planning Swift module Switchboard (x86_64)
