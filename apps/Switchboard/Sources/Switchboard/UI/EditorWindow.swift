@@ -4,6 +4,7 @@ import SwiftUI
 enum SidebarItem: Hashable {
     case bar(UUID)
     case templates
+    case profiles
     case settings
     case permissions
 }
@@ -106,6 +107,8 @@ struct EditorRootView: View {
             }
         case .templates:
             TemplatesView(store: store, state: state)
+        case .profiles:
+            ProfilesView(store: store)
         case .settings:
             SettingsView(store: store)
         case .permissions:
@@ -155,6 +158,7 @@ struct SidebarView: View {
             }
             Section("Switchboard") {
                 Label("Templates", systemImage: "square.grid.2x2").tag(SidebarItem.templates)
+                Label("Profiles", systemImage: "square.stack.3d.up").tag(SidebarItem.profiles)
                 Label("Permissions", systemImage: "hand.raised").tag(SidebarItem.permissions)
                 Label("Settings", systemImage: "gearshape").tag(SidebarItem.settings)
             }
@@ -164,6 +168,7 @@ struct SidebarView: View {
             HStack(spacing: 4) {
                 Menu {
                     Button("New Menu") { addBar(live: false) }
+                    Button("New App Item…") { addAppBar() }
                     Button("New Live Script Item") { addBar(live: true) }
                     Button("From Template…") { state.selection = .templates }
                 } label: {
@@ -183,6 +188,13 @@ struct SidebarView: View {
                 Menu {
                     Button("Import (Add to Current)…") { ImportExport.importConfig(mode: .merge) }
                     Button("Import (Replace All)…") { ImportExport.importConfig(mode: .replace) }
+                    Button("Import SwiftBar/xbar Plugin Folder…") {
+                        let added = PluginImport.importFolder(into: store)
+                        if let first = added.first {
+                            state.selection = .bar(first.id)
+                            state.tab = .live
+                        }
+                    }
                     Divider()
                     Button("Export All…") { ImportExport.exportBars(nil) }
                 } label: {
@@ -210,6 +222,15 @@ struct SidebarView: View {
         state.tab = live ? .live : .menu
     }
 
+    func addAppBar() {
+        guard let path = Panels.chooseApp() else { return }
+        var bar = BarItem(name: AppInfo.displayName(forPath: path), symbol: "")
+        bar.appPath = path
+        store.addBar(bar)
+        state.selection = .bar(bar.id)
+        state.tab = .item
+    }
+
     func deleteBar(_ bar: BarItem) {
         let a = NSAlert()
         a.messageText = "Delete “\(bar.name)”?"
@@ -228,7 +249,7 @@ struct BarRow: View {
     let bar: BarItem
     var body: some View {
         HStack(spacing: 8) {
-            SymbolView(name: bar.symbol.isEmpty ? (bar.live.enabled ? "text.alignleft" : "bolt.fill") : bar.symbol, tintHex: bar.tintHex)
+            BarIconView(bar: bar, size: 16)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(bar.name).lineLimit(1)
@@ -247,6 +268,7 @@ struct BarRow: View {
     var subtitle: String {
         let count = bar.nodes.allNodes().filter { $0.kind == .action }.count
         var parts: [String] = []
+        if bar.isAppItem { parts.append("App") }
         if bar.live.enabled { parts.append("Live") }
         parts.append(count == 1 ? "1 action" : "\(count) actions")
         if bar.mode == .button { parts.append("click runs") }

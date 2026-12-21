@@ -31,7 +31,7 @@ struct BarEditorView: View {
 
     var header: some View {
         HStack(spacing: 12) {
-            SymbolView(name: bar.wrappedValue.symbol.isEmpty ? "text.alignleft" : bar.wrappedValue.symbol, tintHex: bar.wrappedValue.tintHex, size: 18)
+            BarIconView(bar: bar.wrappedValue, size: 18)
                 .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.12)))
             TextField("Name", text: bar.name)
@@ -135,6 +135,29 @@ struct MenuLevelView: View {
                 Button("Section Header") { add(.header("Section")) }
                 Button("Separator") { add(.separator()) }
                 Divider()
+                Menu("Deep Link") {
+                    Button("From a Zoom, Figma or Notion Link…") { addFromLink() }
+                    Divider()
+                    ForEach(DeepLinkLibrary.apps, id: \.self) { app in
+                        Menu(app) {
+                            ForEach(DeepLinkLibrary.templates(for: app)) { t in
+                                Button(t.name) { addDeepLink(t) }
+                            }
+                        }
+                    }
+                    Menu("System Settings") {
+                        ForEach(SettingsPanes.all, id: \.id) { pane in
+                            Button(pane.name) {
+                                addDeepLink(DeepLinkTemplate("System Settings", pane.name, SettingsPanes.url(pane.id), symbol: pane.symbol))
+                            }
+                        }
+                    }
+                }
+                Menu("App Command") {
+                    ForEach(AppActionKind.allCases) { k in
+                        Button(k.label) { addAppCommand(k) }
+                    }
+                }
                 Menu("Quick Add") {
                     ForEach(StepCategory.allCases, id: \.self) { cat in
                         Section(cat.rawValue) {
@@ -243,6 +266,37 @@ struct MenuLevelView: View {
         state.selectedNode = node.id
     }
 
+    func addDeepLink(_ t: DeepLinkTemplate) {
+        var step = Step(type: .openURL)
+        step.target = t.url
+        step.appPath = t.installedAppPath
+        let title = t.app == "System Settings" ? "Settings: \(t.name)" : "\(t.app): \(t.name)"
+        add(MenuNode(kind: .action, title: title, symbol: t.symbol, steps: [step]))
+    }
+
+    func addFromLink() {
+        let clip = NSPasteboard.general.string(forType: .string) ?? ""
+        guard let link = Prompt.text(title: "Add a deep link", message: "Paste a Zoom meeting, Figma file or Notion page link. Other links are added as they are.", placeholder: "https://…", initial: clip.hasPrefix("http") ? clip : "") else { return }
+        let trimmed = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var step = Step(type: .openURL)
+        if let d = DeepLinkLibrary.detect(trimmed) {
+            step.target = d.url
+            step.appPath = d.appPath
+            add(MenuNode(kind: .action, title: d.title, symbol: d.symbol, steps: [step]))
+        } else {
+            step.target = trimmed
+            add(MenuNode(kind: .action, title: URL(string: trimmed)?.host ?? "Open Link", symbol: "link", steps: [step]))
+        }
+    }
+
+    func addAppCommand(_ k: AppActionKind) {
+        var step = Step(type: .appAction)
+        step.appAction = k
+        if let bar = store.bar(barID), bar.isAppItem { step.appPath = bar.appPath }
+        add(MenuNode(kind: .action, title: k.label, symbol: k.symbol, steps: [step]))
+    }
+
     func quickAdd(_ type: StepType) {
         var step = Step(type: type)
         if type == .shellScript { step.text = "echo \"Hello from Switchboard\"" }
@@ -325,16 +379,43 @@ struct BarSettingsForm: View {
             Section("Appearance") {
                 LabeledContent("Icon") { SymbolPickerButton(symbol: $bar.symbol) }
                 LabeledContent("Icon color") { TintPicker(hex: $bar.tintHex) }
+                LabeledContent("Custom image") { IconImagePicker(name: $bar.iconImage) }
+                if !bar.iconImage.isEmpty {
+                    Toggle("Monochrome (adapts to light and dark menu bars)", isOn: $bar.iconTemplate)
+                }
                 TextField("Title", text: $bar.title, prompt: Text("Optional text next to the icon"))
                 Toggle("Show title in the menu bar", isOn: $bar.showTitle)
                 HelpText("Tip: hold ⌘ and drag the icon in the menu bar to change its position.")
             }
+            Section("App") {
+                AppPickerField(label: "App", path: $bar.appPath, emptyLabel: "None (regular item)")
+                if bar.isAppItem {
+                    HelpText("Shows the app's icon and puts its commands at the top of the menu. Your own actions follow below.")
+                    ForEach(AppActionKind.allCases) { kind in
+                        Toggle(isOn: Binding(
+                            get: { bar.appActions.contains(kind) },
+                            set: { on in
+                                var set = Set(bar.appActions)
+                                if on { set.insert(kind) } else { set.remove(kind) }
+                                bar.appActions = AppActionKind.allCases.filter { set.contains($0) }
+                            }
+                        )) {
+                            Label(kind.label, systemImage: kind.symbol)
+                        }
+                    }
+                    if bar.appActions.contains(where: { $0.needsAccessibility }) {
+                        AccessibilityHint()
+                    }
+                } else {
+                    HelpText("Choose an app to turn this into an app item: its real icon in the menu bar, with Open, New Window, Close All Windows, Hide and Quit.")
+                }
+            }
             Section("Behavior") {
                 Picker("When clicked", selection: $bar.mode) {
-                    ForEach(BarMode.allCases) { m in Text(m.label).tag(m) }
+                    ForEach(BarMode.allCases) { m in Text(bar.isAppItem && m == .button ? "Open the app" : m.label).tag(m) }
                 }
                 if bar.mode == .button {
-                    HelpText("Clicking runs the first action. Right-click or ⌥-click still opens the full menu.")
+                    HelpText(bar.isAppItem ? "Clicking opens or shows the app. Right-click or ⌥-click opens the menu." : "Clicking runs the first action. Right-click or ⌥-click still opens the full menu.")
                 }
                 LabeledContent("Global shortcut") {
                     ShortcutField(combo: $bar.hotkey)
@@ -352,6 +433,12 @@ struct LiveSettingsForm: View {
     @Binding var bar: BarItem
     @State private var testOutput: String = ""
     @State private var testing = false
+    /// The script is edited as a draft and applied explicitly, so half-typed scripts never run (v1.1).
+    @State private var draft: String = ""
+    @State private var loaded = false
+
+    var dirty: Bool { loaded && draft != bar.live.script }
+    var usesFile: Bool { !bar.live.scriptFile.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         Form {
@@ -360,14 +447,35 @@ struct LiveSettingsForm: View {
                 HelpText("Runs a script on a timer. The first line(s) appear in the menu bar; lines after “---” become menu items. Compatible with the common SwiftBar/xbar line format: `Title | href=… bash=… param1=… terminal=false refresh=true color=… sfimage=…`, and `--` prefixes for submenus.")
             }
             Section("Script") {
+                PathField(label: "Plugin file", path: $bar.live.scriptFile, directories: false, files: true, placeholder: "Optional — e.g. ~/plugins/cpu.10s.sh")
+                if usesFile {
+                    HelpText("Runs this file instead of an inline script. Executable files use their own #! line; others use the language below.")
+                }
                 Picker("Language", selection: $bar.live.interpreter) {
                     ForEach(ScriptInterpreter.allCases) { i in Text(i.label).tag(i) }
                 }
                 Picker("Environment", selection: $bar.live.shellEnvironment) {
                     ForEach(ShellEnvironment.allCases) { e in Text(e.label).tag(e) }
                 }
-                CodeEditor(text: $bar.live.script)
-                    .frame(minHeight: 180)
+                if !usesFile {
+                    CodeEditor(text: $draft, language: CodeLanguage(interpreter: bar.live.interpreter))
+                        .frame(minHeight: 180)
+                    HStack {
+                        if dirty {
+                            Label("Edited — not applied yet", systemImage: "pencil.circle")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        } else {
+                            Text("Applied").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Revert") { draft = bar.live.script }
+                            .disabled(!dirty)
+                        Button("Apply & Run") { apply() }
+                            .keyboardShortcut("s", modifiers: .command)
+                            .disabled(!dirty)
+                    }
+                }
                 HStack {
                     Stepper(value: $bar.live.intervalSeconds, in: 1...86_400, step: intervalStep) {
                         Text("Refresh every \(formatInterval(bar.live.intervalSeconds))")
@@ -382,7 +490,9 @@ struct LiveSettingsForm: View {
                 HStack {
                     Button(testing ? "Running…" : "Run Script Now") {
                         testing = true
-                        LiveScriptManager.test(bar.live) { out in
+                        var cfg = bar.live
+                        if !usesFile { cfg.script = draft }
+                        LiveScriptManager.test(cfg) { out in
                             testOutput = out
                             testing = false
                             LiveScriptManager.shared.refresh(bar.id)
@@ -403,6 +513,21 @@ struct LiveSettingsForm: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear {
+            draft = bar.live.script
+            loaded = true
+        }
+        .onDisappear {
+            if dirty { bar.live.script = draft }
+        }
+    }
+
+    func apply() {
+        bar.live.script = draft
+        // The manager restarts the item when its configuration changes; refresh in case it didn't.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            LiveScriptManager.shared.refresh(bar.id)
+        }
     }
 
     var intervalStep: Double {

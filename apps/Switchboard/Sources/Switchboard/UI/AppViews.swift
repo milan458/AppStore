@@ -147,6 +147,53 @@ struct SettingsView: View {
                     ShortcutField(combo: settings.launcherHotkey)
                 }
                 HelpText("Opens a search panel for every action in every menu. Default ⌃⌥Space.")
+                Toggle("Also find apps", isOn: settings.launcherApps)
+                Toggle("Also find System Settings panes", isOn: settings.launcherSettingsPanes)
+                Toggle("Calculator (type a sum such as 12*(3+4))", isOn: settings.launcherCalculator)
+            }
+            Section("Display") {
+                Picker("Show items in", selection: Binding(
+                    get: { settings.wrappedValue.displayMode },
+                    set: { DisplayModes.set($0) }
+                )) {
+                    ForEach(DisplayMode.allCases) { m in Text(m.label).tag(m) }
+                }
+                if settings.wrappedValue.displayMode == .floating {
+                    Picker("Floating bar size", selection: settings.floatingSize) {
+                        ForEach(FloatingSize.allCases) { s in Text(s.label).tag(s) }
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Show item names on the floating bar", isOn: settings.floatingShowTitles)
+                    HelpText("Drag the bar by its handle. Its position is remembered for each display.")
+                }
+                if settings.wrappedValue.displayMode == .collapsed {
+                    HelpText("All items live in the Switchboard icon's menu — handy on crowded or notched menu bars.")
+                }
+                LabeledContent("Toggle floating bar") { ShortcutField(combo: settings.displayModeHotkey) }
+                LabeledContent("Toggle collapsed") { ShortcutField(combo: settings.collapseHotkey) }
+                LabeledContent("Navigate items with keyboard") {
+                    ShortcutField(combo: Binding<KeyCombo?>(
+                        get: { settings.wrappedValue.focusBarHotkey },
+                        set: { v in
+                            var s = settings.wrappedValue
+                            s.focusBarHotkey = v
+                            s.focusBarHotkeyUserSet = true
+                            settings.wrappedValue = s
+                        }
+                    ))
+                }
+                HelpText("Keyboard navigation shows a number or letter under each item: type it, or use ← → and Return. Esc cancels. Default ⌃⌥K.")
+            }
+            Section("Keyboard Triggers") {
+                LabeledContent("Leader key") { ShortcutField(combo: settings.leaderKey) }
+                Stepper(value: settings.leaderTimeout, in: 0.5...10, step: 0.5) {
+                    Text("Wait \(String(format: "%.1f", settings.wrappedValue.leaderTimeout)) s for the next key")
+                }
+                HelpText("Press the leader key, then a letter you assigned to an action (Triggers section of the action). No permission needed.")
+                LabeledContent("Double-tap monitor") {
+                    Text(ModifierTapMonitor.shared.status).font(.caption).foregroundStyle(.secondary)
+                }
+                HelpText("Double-tapping a modifier uses a listen-only keyboard monitor that needs Accessibility. It never blocks or changes your typing and turns itself off if macOS keeps pausing it.")
             }
             Section("Script Output") {
                 Stepper(value: settings.outputAutoCloseSeconds, in: 0...120, step: 5) {
@@ -185,16 +232,26 @@ struct SettingsView: View {
 struct PermissionsView: View {
     @State private var axGranted = Permissions.accessibilityGranted
     @State private var loginEnabled = LoginItem.isEnabled
+    @State private var listenGranted = CGPreflightListenEventAccess()
 
     var body: some View {
         Form {
             Section {
                 PermissionRow(title: "Accessibility", symbol: "accessibility",
-                              detail: "Needed to send keyboard shortcuts, type text snippets and lock the screen. Everything else works without it.",
+                              detail: "Needed to send keyboard shortcuts, type text snippets, lock the screen, New Window / Close All Windows and double-tap triggers. Everything else works without it.",
                               granted: axGranted,
                               actionTitle: "Grant Access…") {
                     Permissions.promptAccessibility()
                     Permissions.openAccessibilitySettings()
+                }
+                PermissionRow(title: "Input Monitoring", symbol: "keyboard",
+                              detail: "Only for double-tap modifier triggers, if macOS asks for it in addition to Accessibility.",
+                              granted: listenGranted,
+                              actionTitle: "Allow…") {
+                    _ = CGRequestListenEventAccess()
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+                        NSWorkspace.shared.open(url)
+                    }
                 }
                 PermissionRow(title: "Automation", symbol: "applescript",
                               detail: "macOS asks the first time an AppleScript or a Dark Mode/Dock toggle controls another app. Review choices in System Settings.",
@@ -234,6 +291,7 @@ struct PermissionsView: View {
         .onReceive(Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()) { _ in
             axGranted = Permissions.accessibilityGranted
             loginEnabled = LoginItem.isEnabled
+            listenGranted = CGPreflightListenEventAccess()
         }
     }
 }

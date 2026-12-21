@@ -6,6 +6,13 @@ final class BarMenu: NSMenu {
     var isControlMenu = false
 }
 
+/// Identifies an app command in a menu item (app-centric bars).
+final class AppCommandPayload: NSObject {
+    let barID: UUID
+    let kind: AppActionKind
+    init(_ b: UUID, _ k: AppActionKind) { barID = b; kind = k }
+}
+
 /// Owns the NSStatusItems and builds their menus on demand.
 final class StatusBarController: NSObject, NSMenuDelegate {
     static let shared = StatusBarController()
@@ -16,8 +23,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     func start() {
         LiveScriptManager.shared.onUpdate = { [weak self] id in
-            guard let self = self, let bar = ConfigStore.shared.bar(id), let item = self.items[id] else { return }
-            self.applyAppearance(bar, to: item)
+            guard let self = self, let bar = ConfigStore.shared.bar(id) else { return }
+            if let item = self.items[id] { self.applyAppearance(bar, to: item) }
+            FloatingBarController.shared.refreshAppearance(of: id)
         }
         cancellable = ConfigStore.shared.$config
             .debounce(for: .milliseconds(150), scheduler: DispatchQueue.main)
@@ -25,8 +33,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         sync(ConfigStore.shared.config)
     }
 
+    /// Bars currently on screen in some form (menu bar, floating bar or the collapsed menu).
+    private(set) var shownBars: [UUID] = []
+
     func sync(_ config: Config) {
-        let visible = config.bars.filter { $0.isVisible }
+        let onScreen = ProfileManager.shared.visibleBars(config)
+        shownBars = onScreen.map { $0.id }
+        let mode = config.settings.displayMode
+        let visible = mode == .menuBar ? onScreen : []
         let visibleIDs = Set(visible.map { $0.id })
 
         for (id, item) in items where !visibleIDs.contains(id) {
@@ -45,7 +59,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             configure(item, for: bar)
         }
 
-        let wantControl = config.settings.showControlItem || visible.isEmpty
+        // The control item doubles as the "collapsed" icon and is the way back from the floating bar.
+        let wantControl = config.settings.showControlItem || visible.isEmpty || mode != .menuBar
         if wantControl && controlItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             item.autosaveName = "switchboard.control"
@@ -60,8 +75,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             NSStatusBar.system.removeStatusItem(c)
             controlItem = nil
         }
+        if let c = controlItem {
+            c.button?.image = SymbolImage.make(mode == .collapsed ? "switch.2" : "switch.2")
+            c.button?.toolTip = mode == .collapsed ? "Switchboard — all items" : "Switchboard"
+        }
 
-        LiveScriptManager.shared.sync(config.bars)
+        FloatingBarController.shared.update(bars: mode == .floating ? onScreen : nil, settings: config.settings)
+        LiveScriptManager.shared.sync(onScreen)
+        // Triggers first: the leader-key hotkey depends on which sequences exist.
+        TriggerCenter.shared.sync(config)
         HotkeyCenter.shared.sync(config)
     }
 
@@ -89,12 +111,36 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    func applyAppearance(_ bar: BarItem, to item: NSStatusItem) {
-        guard let button = item.button else { return }
-        var title = bar.showTitle ? bar.title : ""
-        var image: NSImage? = bar.symbol.isEmpty ? nil : SymbolImage.make(bar.symbol, tintHex: bar.tintHex)
-        var color: NSColor? = nil
+    /// The bar's own icon: custom image, then the app's icon (app items), then the SF Symbol.
+    static func barImage(_ bar: BarItem, size: CGFloat = 18) -> NSImage? {
+        if !bar.iconImage.isEmpty, let img = IconStore.image(named: bar.iconImage, size: size, template: bar.iconTemplate) {
+            return img
+        }
+        if bar.isAppItem {
+            let path = ScriptRunner.expandPath(bar.appPath)
+            if FileManager.default.fileExists(atPath: path) {
+                let icon = NSWorkspace.shared.icon(forFile: path)
+                let copy = icon.copy() as? NSImage ?? icon
+                copy.size = NSSize(width: size, height: size)
+                return copy
+            }
+        }
+        if bar.symbol.isEmpty { return nil }
+        return SymbolImage.make(bar.symbol, tintHex: bar.tintHex, pointSize: size > 18 ? size * 0.8 : 0)
+    }
 
+    static func nodeImage(_ n: MenuNode) -> NSImage? {
+        if !n.iconImage.isEmpty, let img = IconStore.image(named: n.iconImage, size: 16, template: false) {
+            return img
+        }
+        return n.symbol.isEmpty ? nil : SymbolImage.make(n.symbol, tintHex: n.tintHex)
+    }
+
+    /// Title, icon and color shown for a bar (status item, floating bar, collapsed menu).
+    static func appearance(_ bar: BarItem, iconSize: CGFloat = 18) -> (title: String, image: NSImage?, color: NSColor?) {
+        var title = bar.showTitle ? bar.title : ""
+        var image: NSImage? = barImage(bar, size: iconSize)
+        var color: NSColor? = nil
         if bar.live.enabled {
             if let header = LiveScriptManager.shared.currentHeader(bar.id) {
                 title = header.title
@@ -110,6 +156,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         if title.isEmpty && image == nil {
             image = SymbolImage.make("bolt.fill")
         }
+        return (title, image, color)
+    }
+
+    func applyAppearance(_ bar: BarItem, to item: NSStatusItem) {
+        guard let button = item.button else { return }
+        let look = StatusBarController.appearance(bar)
+        let title = look.title
+        let image = look.image
+        let color = look.color
         button.image = image
         button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
         if let c = color {
@@ -122,13 +177,57 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     // MARK: - Activation
 
     func activateBar(_ id: UUID) {
-        guard let bar = ConfigStore.shared.bar(id), let item = items[id] else { return }
-        switch bar.mode {
-        case .menu:
-            item.button?.performClick(nil)
-        case .button:
+        guard let bar = ConfigStore.shared.bar(id) else { return }
+        if bar.mode == .button && !bar.isAppItem {
             if let first = bar.firstAction { ActionRunner.shared.run(node: first) }
+            return
         }
+        if let item = items[id] {
+            if bar.mode == .button {
+                showMenuOnce(for: bar, item: item)
+            } else {
+                item.button?.performClick(nil)
+            }
+        } else if FloatingBarController.shared.popUpMenu(for: id) {
+            return
+        } else if let c = controlItem, shownBars.contains(id) {
+            // Collapsed mode: open the combined menu.
+            c.button?.performClick(nil)
+        }
+    }
+
+    /// Opens the full menu of a "click runs the first action" bar.
+    private func showMenuOnce(for bar: BarItem, item: NSStatusItem) {
+        let menu = BarMenu(title: bar.name)
+        menu.barID = bar.id
+        rebuild(menu)
+        item.menu = menu
+        item.button?.performClick(nil)
+        item.menu = nil
+    }
+
+    /// Opens the Switchboard icon's menu (the collapsed menu in collapsed mode).
+    func openControlMenu() {
+        controlItem?.button?.performClick(nil)
+    }
+
+    /// A ready-to-show menu for a bar (used by the floating bar).
+    func makeMenu(for barID: UUID) -> BarMenu {
+        let menu = BarMenu(title: ConfigStore.shared.bar(barID)?.name ?? "")
+        menu.barID = barID
+        rebuild(menu)
+        return menu
+    }
+
+    /// Screen rectangles of the bar items currently in the menu bar, left to right (keyboard navigation).
+    func menuBarTargets() -> [(UUID, NSRect)] {
+        var out: [(UUID, NSRect)] = []
+        for id in shownBars {
+            guard let item = items[id], let button = item.button, let window = button.window else { continue }
+            let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+            out.append((id, rect))
+        }
+        return out.sorted { $0.1.minX < $1.1.minX }
     }
 
     @objc func buttonClicked(_ sender: NSStatusBarButton) {
@@ -137,12 +236,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let event = NSApp.currentEvent
         let wantsMenu = event?.type == .rightMouseUp || (event?.modifierFlags.contains(.option) ?? false) || (event?.modifierFlags.contains(.control) ?? false)
         if wantsMenu {
-            let menu = BarMenu(title: bar.name)
-            menu.barID = id
-            rebuild(menu)
-            item.menu = menu
-            item.button?.performClick(nil)
-            item.menu = nil
+            showMenuOnce(for: bar, item: item)
+        } else if bar.isAppItem {
+            var step = Step(type: .appAction)
+            step.appPath = bar.appPath
+            step.appAction = .open
+            ActionRunner.shared.run(steps: [step], title: bar.name)
         } else if let first = bar.firstAction {
             ActionRunner.shared.run(node: first)
         } else {
@@ -165,10 +264,22 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             return
         }
         guard let id = menu.barID, let bar = ConfigStore.shared.bar(id) else { return }
+        buildBarContent(bar, into: menu, footer: true)
+    }
+
+    /// Fills a menu with a bar's content: app commands, live lines, the user's actions and the footer.
+    func buildBarContent(_ bar: BarItem, into menu: NSMenu, footer: Bool) {
+        let id = bar.id
         var hasContent = false
+        if bar.isAppItem {
+            addAppCommands(bar, to: menu)
+            hasContent = true
+            if !bar.nodes.filter({ !$0.isHidden }).isEmpty || bar.live.enabled { menu.addItem(.separator()) }
+        }
         if bar.live.enabled {
-            hasContent = LiveScriptManager.shared.appendMenuItems(for: id, to: menu)
-            if hasContent && !bar.nodes.isEmpty { menu.addItem(.separator()) }
+            let liveHas = LiveScriptManager.shared.appendMenuItems(for: id, to: menu)
+            if liveHas && !bar.nodes.isEmpty { menu.addItem(.separator()) }
+            hasContent = hasContent || liveHas
         }
         addNodes(bar.nodes.filter { !$0.isHidden }, to: menu)
         if !bar.nodes.isEmpty { hasContent = true }
@@ -177,8 +288,17 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             empty.isEnabled = false
             menu.addItem(empty)
         }
-        if bar.showFooter {
+        if footer && bar.showFooter {
             menu.addItem(.separator())
+            if controlItem == nil && !ConfigStore.shared.config.profiles.isEmpty {
+                let profiles = NSMenuItem(title: "Profile", action: nil, keyEquivalent: "")
+                profiles.image = SymbolImage.make("square.stack.3d.up")
+                let sub = NSMenu(title: "Profile")
+                sub.autoenablesItems = false
+                ProfileManager.shared.addSwitcher(to: sub, target: self, action: #selector(chooseProfile(_:)))
+                profiles.submenu = sub
+                menu.addItem(profiles)
+            }
             if bar.live.enabled {
                 let r = NSMenuItem(title: "Refresh", action: #selector(refreshLive(_:)), keyEquivalent: "r")
                 r.target = self
@@ -206,7 +326,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 menu.addItem(NSMenuItem.sectionHeader(title: n.title))
             case .submenu:
                 let item = NSMenuItem(title: n.title, action: nil, keyEquivalent: "")
-                item.image = n.symbol.isEmpty ? nil : SymbolImage.make(n.symbol, tintHex: n.tintHex)
+                item.image = StatusBarController.nodeImage(n)
                 let sub = NSMenu(title: n.title)
                 sub.autoenablesItems = false
                 addNodes(n.children, to: sub)
@@ -221,7 +341,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 let item = NSMenuItem(title: n.title, action: #selector(runNode(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = n.id.uuidString
-                item.image = n.symbol.isEmpty ? appIcon(for: n) : SymbolImage.make(n.symbol, tintHex: n.tintHex)
+                item.image = (n.symbol.isEmpty && n.iconImage.isEmpty) ? appIcon(for: n) : StatusBarController.nodeImage(n)
                 if let combo = n.hotkey, let ke = KeyNames.menuKeyEquivalent(for: combo.keyCode) {
                     item.keyEquivalent = ke
                     item.keyEquivalentModifierMask = combo.modifierFlags
@@ -247,7 +367,84 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         return icon
     }
 
+    /// The default app commands at the top of an app-centric item's menu.
+    private func addAppCommands(_ bar: BarItem, to menu: NSMenu) {
+        let path = ScriptRunner.expandPath(bar.appPath)
+        let name = AppInfo.displayName(forPath: path)
+        let running = AppTracker.runningApp(forPath: path)
+        menu.addItem(NSMenuItem.sectionHeader(title: running == nil ? "\(name) — not running" : name))
+        for kind in bar.appActions {
+            var title = kind.label
+            if kind == .open { title = running == nil ? "Open \(name)" : "Show \(name)" }
+            let item = NSMenuItem(title: title, action: #selector(runAppCommand(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = AppCommandPayload(bar.id, kind)
+            item.image = SymbolImage.make(kind.symbol)
+            switch kind {
+            case .hide, .quit, .forceQuit, .closeAllWindows:
+                item.isEnabled = running != nil
+            default:
+                item.isEnabled = true
+            }
+            menu.addItem(item)
+        }
+    }
+
+    @objc func runAppCommand(_ sender: NSMenuItem) {
+        guard let payload = sender.representedObject as? AppCommandPayload,
+              let bar = ConfigStore.shared.bar(payload.barID) else { return }
+        let path = bar.appPath
+        let kind = payload.kind
+        let title = "\(AppInfo.displayName(forPath: ScriptRunner.expandPath(path))) — \(kind.label)"
+        var step = Step(type: .appAction)
+        step.appPath = path
+        step.appAction = kind
+        ActionRunner.shared.run(steps: [step], title: title)
+    }
+
+    @objc func chooseProfile(_ sender: NSMenuItem) {
+        let raw = sender.representedObject as? String ?? ""
+        ProfileManager.shared.activate(UUID(uuidString: raw))
+    }
+
+    @objc func setDisplayMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let mode = DisplayMode(rawValue: raw) else { return }
+        DisplayModes.set(mode)
+    }
+
+    @objc func startKeyboardNavigation(_ sender: Any?) {
+        KeyNavController.shared.start()
+    }
+
+    /// Collapsed mode: every visible item becomes a submenu of the Switchboard icon.
+    private func addCollapsedBars(to menu: NSMenu) {
+        let config = ConfigStore.shared.config
+        let bars = shownBars.compactMap { id in config.bars.first(where: { $0.id == id }) }
+        if bars.isEmpty {
+            let none = NSMenuItem(title: "No items in this profile", action: nil, keyEquivalent: "")
+            none.isEnabled = false
+            menu.addItem(none)
+        }
+        for bar in bars {
+            let look = StatusBarController.appearance(bar, iconSize: 16)
+            var title = bar.name
+            if bar.live.enabled, !look.title.isEmpty { title = "\(bar.name)  ·  \(look.title)" }
+            let mi = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            mi.image = look.image
+            let sub = NSMenu(title: bar.name)
+            sub.autoenablesItems = false
+            buildBarContent(bar, into: sub, footer: true)
+            mi.submenu = sub
+            menu.addItem(mi)
+        }
+    }
+
     private func buildControlMenu(_ menu: NSMenu) {
+        let config = ConfigStore.shared.config
+        if config.settings.displayMode == .collapsed {
+            addCollapsedBars(to: menu)
+            menu.addItem(.separator())
+        }
         let header = NSMenuItem.sectionHeader(title: "Switchboard")
         menu.addItem(header)
         let search = NSMenuItem(title: "Search Actions…", action: #selector(openLauncher(_:)), keyEquivalent: "")
@@ -271,7 +468,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             menu.addItem(hh)
             for bar in hidden {
                 let mi = NSMenuItem(title: bar.name, action: nil, keyEquivalent: "")
-                mi.image = SymbolImage.make(bar.symbol, tintHex: bar.tintHex)
+                mi.image = StatusBarController.barImage(bar, size: 16) ?? SymbolImage.make("bolt.fill")
                 let sub = NSMenu(title: bar.name)
                 sub.autoenablesItems = false
                 addNodes(bar.nodes, to: sub)
@@ -280,7 +477,35 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             }
         }
 
+        if !config.profiles.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(NSMenuItem.sectionHeader(title: "Profile"))
+            ProfileManager.shared.addSwitcher(to: menu, target: self, action: #selector(chooseProfile(_:)))
+        }
+
         menu.addItem(.separator())
+        let display = NSMenuItem(title: "Display", action: nil, keyEquivalent: "")
+        display.image = SymbolImage.make("menubar.rectangle")
+        let dsub = NSMenu(title: "Display")
+        dsub.autoenablesItems = false
+        for m in DisplayMode.allCases {
+            let it = NSMenuItem(title: m.label, action: #selector(setDisplayMode(_:)), keyEquivalent: "")
+            it.target = self
+            it.representedObject = m.rawValue
+            it.state = config.settings.displayMode == m ? .on : .off
+            dsub.addItem(it)
+        }
+        dsub.addItem(.separator())
+        let nav = NSMenuItem(title: "Navigate Items with Keyboard", action: #selector(startKeyboardNavigation(_:)), keyEquivalent: "")
+        nav.target = self
+        if let combo = config.settings.focusBarHotkey, let ke = KeyNames.menuKeyEquivalent(for: combo.keyCode) {
+            nav.keyEquivalent = ke
+            nav.keyEquivalentModifierMask = combo.modifierFlags
+        }
+        dsub.addItem(nav)
+        display.submenu = dsub
+        menu.addItem(display)
+
         let refresh = NSMenuItem(title: "Refresh Live Items", action: #selector(refreshAll(_:)), keyEquivalent: "")
         refresh.target = self
         menu.addItem(refresh)

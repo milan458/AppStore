@@ -49,6 +49,7 @@ struct NodeInspectorContent: View {
                     TextField("Title", text: node.title)
                     LabeledContent("Icon") { SymbolPickerButton(symbol: node.symbol) }
                     LabeledContent("Icon color") { TintPicker(hex: node.tintHex) }
+                    LabeledContent("Custom image") { IconImagePicker(name: node.iconImage) }
                     Toggle("Hidden", isOn: node.isHidden)
                     Button("Open Submenu") {
                         state.path.append(nodeID)
@@ -68,9 +69,13 @@ struct NodeInspectorContent: View {
             TextField("Title", text: node.title)
             LabeledContent("Icon") { SymbolPickerButton(symbol: node.symbol) }
             LabeledContent("Icon color") { TintPicker(hex: node.tintHex) }
+            LabeledContent("Custom image") { IconImagePicker(name: node.iconImage) }
             LabeledContent("Global shortcut") { ShortcutField(combo: node.hotkey) }
             Toggle("Ask before running", isOn: node.confirm)
             Toggle("Hidden from menu (still runs by shortcut, link or search)", isOn: node.isHidden)
+        }
+        Section("Triggers") {
+            TriggersEditor(triggers: node.triggers)
         }
         let steps = node.wrappedValue.steps
         ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in

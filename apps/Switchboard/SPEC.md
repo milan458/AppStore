@@ -1,4 +1,4 @@
-# Switchboard — Product Spec (v1)
+# Switchboard — Product Spec (v1, v1.1)
 
 Switchboard is a menu-bar action launcher for macOS: you build your own menu bar items, fill them with precise actions (apps, deep links, scripts, Shortcuts, keystrokes, snippets, system toggles, multi-step chains) and trigger them from the bar, a global hotkey, a search panel or a URL.
 
@@ -82,17 +82,60 @@ Sources: ExtraBar docs (extrabar.app/docs/introduction, /actions, /scripts, /org
 - 7 starter templates; first-run defaults (System toggles, Quick Links).
 - Launch at login (SMAppService), onboarding, permissions page.
 
-## 5. Later (not in v1)
+## 5. v1.1 (implemented, version 1.1.0 build 2)
 
-- Presets/profiles with hotkeys and automatic switching per frontmost app (ExtraBar has manual presets; users asked for focus-based switching).
-- Floating bar, notch mode, collapse-all mode; keyboard navigation of the bar with number badges.
-- App-centric items (show an app's real icon, default app actions like New Window / Close All Windows via Accessibility).
-- Built-in deep-link template library with "paste a link → fill parameters" for Zoom/Figma/Notion.
-- Launcher extras: app search, System Settings panes, calculator, themes.
-- Leader-key sequences and multi-press (double-tap ⌥) triggers; app-specific hotkeys; other triggers (schedule, on wake, on app launch).
-- Streamable live scripts (`~~~`), webviews, SwiftBar `<swiftbar.*>` metadata, plugin folders.
-- Import of SwiftBar plugin folders / xbar files as live items.
-- Syntax highlighting in the script editor.
-- Custom image icons (PNG upload, URL).
-- iCloud sync, Sparkle auto-update, Developer ID signing + notarization.
+### 5.1 Robustness pass on v1
+v1 had never run on a Mac, so the riskiest code was re-read and hardened. Behavior for working setups is unchanged.
+
+| Area | Problem found | Fix |
+|---|---|---|
+| Script processes | After the process exited, output was read with `readToEnd()`. A background child that inherited stdout (`cmd &`, `open … &`, daemons) kept the pipe open, so the action **hung forever**; for live items the item froze (its "running" flag never cleared). | Read until EOF with a 2 s grace period after exit, then close our ends. |
+| Timeouts / Stop | `terminate()` only signalled the direct child (`zsh`), leaving the real work (`sleep`, `curl`, python) running and holding the pipe. | `ProcessTree.terminate`: SIGTERM to the process, its process group (if it leads one) and every descendant (via `sysctl` snapshot), SIGKILL 2 s later. Used by timeouts and the output window's Stop button. |
+| stdin | Writing stdin synchronously could block, and a script that exited early raised SIGPIPE, which kills the app. | `signal(SIGPIPE, SIG_IGN)` at launch; stdin written on a background queue with the throwing `write(contentsOf:)`. |
+| Output | Unlimited capture; multi-byte UTF-8 split across chunks was dropped. | 8 MB capture cap per stream, 2 M characters shown in the output window (then "[Output truncated]"); lossless UTF-8 decoding. |
+| Environment | `TERM`, `HOME`, `USER` can be missing for apps launched by launchd, breaking `tput`/some CLIs. | Defaults: `TERM=dumb`, `HOME`, `USER`. |
+| Live scripts | Every keystroke in the live-script editor saved the config, and saving restarted and **ran the half-typed script** (e.g. a partially typed `rm`). | The script is edited as a draft: **Apply & Run** (⌘S) commits it; Revert; it is also committed when leaving the tab. |
+| Live `bash=` params | Params were joined unquoted into `zsh -c`. | Params are shell-quoted. |
+| Hotkeys | All Carbon hotkeys were unregistered and re-registered on every config change (every keystroke in the editor), leaving brief windows where hotkeys didn't work. | A signature of (identity, key, modifiers) skips re-registration when nothing changed; providers for profiles, display modes and the leader key. |
+| Keystroke / Type Text focus | The synthetic keystroke merged with modifiers still held from the triggering hotkey (⌃⌥⌘H + ⌘T = garbage). `activate(options: [])` is often ignored under macOS 14 cooperative activation, so text went to the wrong app. | Wait (≤1.5 s) for ⌘⌥⌃⇧ to be released; `AppTracker.bringToFront` activates (all windows, unhides) and **verifies** the app is frontmost, falling back to Launch Services reopen; the step fails with a clear message instead of typing into the wrong app. "Return to previous app" uses the same path. Clipboard restore after Type Text compares `changeCount` instead of string contents. |
+| Status items | Live updates only reached menu bar items; bar icons ignored app/custom images. | Shared `appearance()` used by status items, floating bar and collapsed menu; live-script updates refresh all of them. A bug where an app item with a live script showed "No actions yet" was avoided by merging content flags. |
+| Config migration | No version handling. | `Config.currentVersion = 2`. Older files are backed up once as `config-v1-backup.json` before the upgrade; files from a *newer* version are backed up before being overwritten; profile references to deleted items are pruned. Save errors are logged instead of silently ignored. Every new field decodes leniently with v1-compatible defaults. |
+
+### 5.2 New features
+
+| Feature | Where it comes from | Notes |
+|---|---|---|
+| **Profiles** — named sets of menu bar items, a switch hotkey each, switcher in the Switchboard menu, the search panel, every item's footer (when the control icon is hidden) and a Profiles page in the editor | ExtraBar presets (docs/presets) | "All Items" = v1 behavior. A HUD confirms each switch. Only the active profile's hotkeys are live — this gives **app-specific hotkeys** for free. |
+| **Automatic switching by frontmost app** | Requested by ExtraBar users (Product Hunt comments / maker's "one month later" post); same idea as BetterTouchTool app-specific triggers | Runtime override, never saved; other apps fall back to the manually chosen profile. An app belongs to one profile. |
+| **Floating bar** (small/medium/large, drag handle, names optional, position remembered per display) | ExtraBar floating mode (docs/organizing) | Non-activating panel, so the app you work in keeps focus. Re-placed on display changes. |
+| **Collapsed mode** — every item becomes a submenu of the Switchboard icon (live titles included) | ExtraBar Collapse Mode; Bartender/Ice-style decluttering | Good for notched MacBooks. |
+| **Keyboard navigation of the bar** (default ⌃⌥K): badges 1–9 then A–Z under each item, ←→/Tab, Return/Space, Esc, auto-cancel after 10 s | ExtraBar "focus bar" (docs/keyboard) | Works for menu bar and floating bar; in collapsed mode it opens the combined menu. |
+| **Deep-link library** (~38 templates: Zoom, Slack, Teams, Discord, WhatsApp, Telegram, FaceTime, Messages, Mail, Meet, Figma, Notion, Obsidian, Bear, Drafts, Things, Todoist, OmniFocus, Linear, GitHub, Fantastical, VS Code, Raycast, Terminal ssh, Spotify, Apple Maps, Shortcuts, 1Password) plus 37 System Settings panes | ExtraBar built-in templates; schemes from each vendor's public docs (Zoom URL schemes, Slack deep linking, Teams deep links, Obsidian URI, Bear x-callback-url, Things URL scheme, VS Code "Opening VS Code with URLs", Linear "linear.new", Spotify URIs, Apple Map Links, Shortcuts URL scheme, wa.me) | Where a vendor has no documented scheme (Figma, 1Password) the app's own https link is opened **with the app**. Placeholders are asked at run time; the editor lists them. |
+| **Paste a link → detect parameters** for Zoom (`/j/<id>?pwd=`), Figma (`/file|design|board|proto/<key>?node-id=`) and Notion (32-hex page id) | ExtraBar "Detect Parameters" | Any other link: **Make Parameters** turns its query values into `{name=current value}` questions. Also as *Add → Deep Link → From a … Link*. |
+| **App-centric items**: an app as a menu bar item with its real icon; Open/Show, New Window, Close All Windows, Hide, Quit (+ optional Force Quit, Show in Finder) above your own actions; "click = open the app" mode | ExtraBar app items and window actions | New Window presses the app's own *New Window* menu item via Accessibility (title match, then the File-menu item bound to plain ⌘N — language independent), falling back to ⌘N. Close All Windows presses each window's close button, falling back to ⌥⌘W. Also available as an **App Command** step in any action. |
+| **Leader-key sequences** (e.g. ⌃Space then T) | ExtraBar leader-key presets; Vim/Hammerspoon "modal" hotkeys | Leader is a Carbon hotkey; the follow-up keys are *temporary* Carbon hotkeys, so **no permission** is needed and the key doesn't leak into the app. A HUD lists the available keys. |
+| **Double-tap a modifier** (⌘ ⌥ ⌃ ⇧) | ExtraBar multi-press (double ⌥) | Listen-only `CGEventTap` (flagsChanged + keyDown), only while some action uses it, gated on Accessibility (Input Monitoring row offered too). Never blocks events; re-enabled once on timeout, switched off for the session after >3 timeouts/minute with a notification. |
+| **Schedule** (time of day + weekdays), **interval**, **on wake**, **on app launch/quit** | Keyboard Maestro / BetterTouchTool triggers; ExtraBar "Later" requests | Checked every 10 s, once per minute; intervals count from launch; wake waits 3 s. These run regardless of profile. |
+| **Search panel extras**: installed apps (with real icons), System Settings panes, profiles, calculator (`+ − × ÷ % ^ ()`, ↩ copies) | ExtraBar Launcher; Raycast/Alfred | Extras only appear when you type and rank below your actions. Each extra can be turned off. Calculator is a small recursive-descent parser (no `NSExpression`, which can crash on bad input). |
+| **Custom image icons** (PNG/JPEG/PDF/ICNS file or a link, ≤5 MB) for items, actions and submenus; optional monochrome template rendering | ExtraBar custom icon upload | Copied to `Application Support/…/Icons/`. |
+| **Syntax highlighting** (keywords, strings, comments, `$variables`, numbers) for shell, Python, Ruby, Perl, JavaScript/JXA, AppleScript | SwiftBar users' most common editor complaint; every code-editing app | Regex based, < 80 k characters, recolored on each edit. |
+| **Import a SwiftBar/xbar plugin folder** as live items | SwiftBar plugin folders | Each file runs in place (`scriptFile`), so edits to the files show up. Interval from the `name.5m.sh` file name; name from `<swiftbar.title>`/`<xbar.title>` metadata or the file name. Executable files run directly (their `#!` picks the interpreter). `SWIFTBAR_PLUGIN_PATH` is set for compatibility. |
+
+### 5.3 Decisions
+- Default keyboard-navigation hotkey is **⌃⌥K** (ExtraBar uses ⌥⌘F; we avoid copying its bindings and ⌥⌘F is "Find in…" in many apps). Bundle-wide shortcuts are kept apart: Dogear uses ⌃⌥B (launcher) and ⌃⌥D (quick save), Harbor ⌃⌥⌘D, ⌃⌥⌘P and ⌃⌥⌘0–9. Early 1.1 nightlies defaulted to ⌃⌥B; `ConfigStore.migrate` moves a stored ⌃⌥B to ⌃⌥K unless `focusBarHotkeyUserSet` is true (set when the user records or clears the shortcut in Settings). No defaults for floating/collapse toggles or the leader key (⌃Space switches input sources on many Macs).
+- Profiles hold **references** to items, so one item can be in several profiles and editing it once updates every profile.
+- Leader keys/double-taps follow the active profile like hotkeys; schedules, wake and app triggers always run (they're automation, not shortcuts).
+- The search panel keeps searching **all** profiles' actions (same as v1).
+- App commands never target Switchboard itself.
+
+## 6. Later (not in v1.1)
+
+- Notch mode (items arranged around the notch).
+- Launcher themes, ⌘K item actions in the launcher, web search fallback.
+- Triple-press / press-and-hold triggers; file-watch and Wi-Fi-network triggers; per-trigger "only while app X is frontmost".
+- Streamable live scripts (`~~~`), webviews, the rest of SwiftBar `<swiftbar.*>` metadata (only the title is read), watching a plugin folder for new files.
+- iCloud sync (later), Sparkle auto-update, Developer ID signing + notarization (coordinator).
 - Local MCP server so an AI assistant can edit the configuration.
+- Multi-select in the editor, Sort A–Z, aliases (ExtraBar organizing extras).
+- Export with placeholders instead of real values; conflict handling on import (keep both / replace / skip).
+- Dimming an app item's icon when the app isn't running.

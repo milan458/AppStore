@@ -16,6 +16,10 @@ final class OutputSession: ObservableObject {
     @Published var exitStatus: Int32? = nil
     @Published var message: String? = nil
     var process: Process?
+    /// Characters shown so far; the window stops appending after `maxShown` to stay responsive.
+    private var shownCount = 0
+    private var truncated = false
+    private static let maxShown = 2_000_000
 
     init(title: String, subtitle: String) {
         self.title = title
@@ -24,6 +28,13 @@ final class OutputSession: ObservableObject {
 
     func append(_ text: String, isError: Bool) {
         DispatchQueue.main.async {
+            if self.truncated { return }
+            self.shownCount += text.count
+            if self.shownCount > OutputSession.maxShown {
+                self.truncated = true
+                self.chunks.append(OutputChunk(text: "\n[Output truncated — too much to display]\n", isError: true))
+                return
+            }
             self.chunks.append(OutputChunk(text: text, isError: isError))
         }
     }
@@ -40,7 +51,7 @@ final class OutputSession: ObservableObject {
     var fullText: String { chunks.map { $0.text }.joined() }
 
     func stop() {
-        if let p = process, p.isRunning { p.terminate() }
+        if let p = process, p.isRunning { ProcessTree.terminate(p.processIdentifier) }
     }
 }
 

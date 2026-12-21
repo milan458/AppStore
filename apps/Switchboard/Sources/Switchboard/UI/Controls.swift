@@ -160,6 +160,8 @@ struct ShortcutField: View {
 struct CodeEditor: NSViewRepresentable {
     @Binding var text: String
     var monospaced: Bool = true
+    /// v1.1: basic syntax coloring.
+    var language: CodeLanguage = .none
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
@@ -179,24 +181,38 @@ struct CodeEditor: NSViewRepresentable {
             tv.textContainerInset = NSSize(width: 4, height: 6)
             tv.string = text
             tv.delegate = context.coordinator
+            context.coordinator.language = language
+            if let storage = tv.textStorage { SyntaxHighlighter.apply(to: storage, language: language) }
         }
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
-        if let tv = scroll.documentView as? NSTextView, tv.string != text {
+        guard let tv = scroll.documentView as? NSTextView else { return }
+        var recolor = false
+        if tv.string != text {
             tv.string = text
+            recolor = true
         }
+        if context.coordinator.language != language {
+            context.coordinator.language = language
+            recolor = true
+        }
+        if recolor, let storage = tv.textStorage { SyntaxHighlighter.apply(to: storage, language: language) }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: CodeEditor
+        var language: CodeLanguage = .none
         init(_ p: CodeEditor) { parent = p }
         func textDidChange(_ notification: Notification) {
             guard let tv = notification.object as? NSTextView else { return }
+            if language != .none, let storage = tv.textStorage {
+                SyntaxHighlighter.apply(to: storage, language: language)
+            }
             parent.text = tv.string
         }
     }

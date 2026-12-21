@@ -9,8 +9,25 @@ struct StepEditor: View {
         switch step.type {
         case .openURL:
             TextField("URL", text: $step.target, prompt: Text("https://… or app://… — {query} asks at run time"))
+            HStack {
+                DeepLinkLibraryMenu { t in
+                    step.target = t.url
+                    let app = t.installedAppPath
+                    if !app.isEmpty { step.appPath = app }
+                }
+                PasteLinkButton(step: $step)
+                if !step.target.contains("{"), let p = DeepLinkLibrary.parameterize(step.target) {
+                    Button("Make Parameters") { step.target = p }
+                        .help("Turn the link's query values into questions asked when the action runs")
+                }
+                Spacer()
+            }
+            .controlSize(.small)
+            if !urlQuestions.isEmpty {
+                HelpText("Asks for: " + urlQuestions.map { Placeholders.prettify($0.name) + ($0.defaultValue.isEmpty ? "" : " (default “\($0.defaultValue)”)") }.joined(separator: ", ") + ". Empty answers stay empty.")
+            }
             AppPickerField(label: "Open with", path: $step.appPath, emptyLabel: "Default app")
-            HelpText("Deep links work with any app that has a URL scheme (zoommtg://, slack://, figma://, obsidian://, things:///…). Values are URL-encoded automatically.")
+            HelpText("Deep links work with any app that has a URL scheme (zoommtg://, slack://, obsidian://, things:///…). Values are URL-encoded automatically.")
 
         case .openApp:
             AppPickerField(label: "App", path: $step.appPath, emptyLabel: "Choose an app")
@@ -98,6 +115,18 @@ struct StepEditor: View {
         case .hideOthers:
             Text("Hides every app except the one you're using.").foregroundStyle(.secondary)
 
+        case .appAction:
+            Picker("Command", selection: $step.appAction) {
+                ForEach(AppActionKind.allCases) { k in
+                    Label(k.label, systemImage: k.symbol).tag(k)
+                }
+            }
+            AppPickerField(label: "App", path: $step.appPath, emptyLabel: "Frontmost app")
+            if step.appAction.needsAccessibility {
+                HelpText("Uses the app's own menu or window buttons through Accessibility; falls back to ⌘N / ⌥⌘W.")
+                AccessibilityHint()
+            }
+
         case .systemToggle:
             Picker("Setting", selection: $step.toggle) {
                 ForEach(SystemToggle.allCases) { t in
@@ -121,6 +150,10 @@ struct StepEditor: View {
                 Text(String(format: "%.1f s", step.delaySeconds)).monospacedDigit().frame(width: 50, alignment: .trailing)
             }
         }
+    }
+
+    var urlQuestions: [Placeholders.Found] {
+        Placeholders.find(in: step.target).filter { !Placeholders.isBuiltin($0.name) }
     }
 
     @ViewBuilder
@@ -173,9 +206,18 @@ struct ScriptSourceEditor: View {
                     .buttonStyle(.link)
                 }
             } else {
-                CodeEditor(text: $step.text)
+                CodeEditor(text: $step.text, language: language)
                     .frame(minHeight: 110, idealHeight: 140)
             }
+        }
+    }
+
+    var language: CodeLanguage {
+        switch step.type {
+        case .appleScript: return .applescript
+        case .jxa: return .javascript
+        case .shellScript: return CodeLanguage(interpreter: step.interpreter)
+        default: return .none
         }
     }
 
