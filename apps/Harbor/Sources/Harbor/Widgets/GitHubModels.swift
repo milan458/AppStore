@@ -25,7 +25,7 @@ enum GitHubKeychain {
     /// Replaces any stored token. Returns the Keychain status (errSecSuccess on success).
     @discardableResult
     static func save(_ token: String) -> OSStatus {
-        SecItemDelete(baseQuery as CFDictionary)
+        _ = SecItemDelete(baseQuery as CFDictionary)
         var query = baseQuery
         query[kSecAttrLabel as String] = "Harbor: GitHub token"
         query[kSecValueData as String] = Data(token.utf8)
@@ -110,6 +110,8 @@ struct GitHubSnapshot: Codable, Equatable {
     var followers = 0
 
     var fetchedAt = Date.distantPast
+    /// When the profile (name, avatar, counts) was last asked for.
+    var profileAt = Date.distantPast
     /// ETag / Last-Modified per request URL, for conditional requests.
     var validators: [String: String] = [:]
 

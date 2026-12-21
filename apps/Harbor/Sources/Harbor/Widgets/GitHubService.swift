@@ -583,7 +583,7 @@ final class GitHubService: ObservableObject {
                 item.updatedAt = GitHubService.parseDate(raw.updated_at)
                 let parts = (raw.repository_url ?? "").split(separator: "/")
                 if parts.count >= 2 {
-                    item.repo = parts[parts.count - 2] + "/" + parts[parts.count - 1]
+                    item.repo = String(parts[parts.count - 2]) + "/" + String(parts[parts.count - 1])
                 }
                 items.append(item)
             }
@@ -626,8 +626,9 @@ final class GitHubService: ObservableObject {
         var work = GitHubWork(snapshot: base)
         do {
             // The profile rarely changes; one request an hour is plenty without a token (60 an hour in all).
-            if work.snapshot.login.isEmpty || Date().timeIntervalSince(work.snapshot.fetchedAt) > 3600 {
+            if work.snapshot.login.isEmpty || Date().timeIntervalSince(work.snapshot.profileAt) > 3600 {
                 try await loadUser(path: "/users/" + name, token: nil, work: &work)
+                work.snapshot.profileAt = Date()
             }
             try await loadPublicEvents(name, work: &work)
             commit(work)

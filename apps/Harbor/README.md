@@ -1,11 +1,11 @@
 # Harbor
 
-Extra docks on every display, a library of live local widgets, and instant macOS Dock presets, all in one menu-bar app by Inertia Projects.
+Extra docks on every display, a library of live widgets (all local, except the optional GitHub widget), and instant macOS Dock presets, all in one menu-bar app by Inertia Projects.
 
 - **Product spec, research and scope:** [SPEC.md](SPEC.md)
 - **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
-- **Version:** 1.3.0 (build 4). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
-- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`). Voice memos go to `~/Music/Harbor Memos/`.
+- **Version:** 1.4.0 (build 5). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
+- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`; v1.4 adds `github-cache.json` and `github-avatar.png`, never the token). Voice memos go to `~/Music/Harbor Memos/`.
 
 ## Build
 CI builds a universal binary with `swift build -c release` and wraps it with `scripts/bundle-app.sh Harbor`. A green build is published as the GitHub prerelease **`nightly-Harbor`** (`Harbor.zip`). Locally on a Mac:
@@ -181,7 +181,7 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 **The spec's four checks**
 - [ ] **No layout shift.** Put Clock (with seconds: right-click › Show Seconds, medium size), Pomodoro (running), Stopwatch (running) and System Stats on one dock and watch for a minute: digits change in place and nothing to their right moves. Timers read `00:00` style (two-digit minutes).
 - [ ] **Popovers stay anchored.** Click a widget: its popover's arrow points at that tile. Press **Esc**: it closes. Open it again and click on the desktop or another app: it closes. Repeat with right-click › Customize….
-- [ ] **Search and category filter.** Open the Widget Gallery (the + tile). It lists 27 widgets. Type `stop` (Stopwatch), `stock` (Stocks), `battery` (Bluetooth Battery and System Stats). Pick a category chip, then type: the two filters combine, and the count next to "Widgets" follows.
+- [ ] **Search and category filter.** Open the Widget Gallery (the + tile). It lists 28 widgets (27 before v1.4). Type `stop` (Stopwatch), `stock` (Stocks), `battery` (Bluetooth Battery and System Stats). Pick a category chip, then type: the two filters combine, and the count next to "Widgets" follows.
 - [ ] **Contrast over water.** Log 4 of 8 glasses on Drink Water: the number and the line under it stay easy to read both above and below the waterline, in every theme. In Contrast (white tile) and Clear Glass the label is dark navy; elsewhere it is pale blue.
 
 **Look and motion (Dark Glass, the default)**
@@ -225,6 +225,48 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - [ ] Docks › Appearance › **Widget magnification**: 1.00× turns it off, 1.30× is the maximum. App icons keep their own Magnification slider.
 - [ ] A dock too long for the screen still pans with the pointer while tiles magnify.
 
+### 6e. New in v1.4: GitHub widget
+
+**What is sent, and where the token lives.** The GitHub widget is Harbor's only account-connected widget, and it is off until you connect it. Harbor then sends requests **only to GitHub**: to `https://api.github.com` (or the GitHub Enterprise URL you enter) with your own token as a Bearer header, and to the avatar address GitHub returns (without the token). Nothing goes to Inertia Projects or anyone else, and redirects to another host are refused. The token is stored **only in the macOS Keychain** (login keychain, service `com.inertiaprojects.harbor.github`); it is never written to `state.json`, `github-cache.json`, logs or an export. `state.json` keeps only your login, the server URL and whether a token exists. Disconnect deletes the Keychain item and the cached data.
+
+**Token permissions (read-only).**
+- *Classic token (recommended, the only kind that can read notifications):* scopes `repo`, `read:user`, `notifications`.
+- *Fine-grained token:* Repository access = the repositories to include (or All repositories); Repository permissions › **Pull requests: Read**, **Issues: Read**, **Metadata: Read**; optional **Commit statuses: Read** for the CI dots. GitHub does not let fine-grained tokens read notifications, so the unread count shows "–".
+
+**Connect with a token**
+- [ ] Add **GitHub** from the Widget Gallery: there is a new **Developer** category chip, and searching `git` finds it. Before connecting, the gallery previews show sample data and the dock tile says **Connect**.
+- [ ] Click the tile: the panel shows the sign-in form. **Create a token…** opens `https://github.com/settings/personal-access-tokens/new` in the browser. The note under the field lists the permissions above.
+- [ ] Paste a token and press **Connect**. The panel switches to your avatar, name and @login, a contribution grid with "n contributions in the last year", today / this week / streak / longest streak, and the sections **Needs your review**, **Your pull requests**, **Assigned issues**, then a **Notifications** row. macOS does not ask for anything at this point.
+- [ ] Open **Keychain Access** › login › search `harbor`: one item, "Harbor: GitHub token". Search `state.json` and `github-cache.json` in the data folder for the first characters of your token: no match.
+- [ ] Click a pull request or issue row: it opens in the browser and the panel closes. The coloured dot is its CI state (green passed, red failed, amber running, grey none). **Open all** and the Notifications row open the matching GitHub pages.
+- [ ] Press the refresh button: a spinner, then "Updated just now". Leave the tile in the dock for 5+ minutes: the time resets by itself.
+- [ ] Settings › Widgets › **GitHub** shows the same account (avatar, @login, Disconnect, Refresh). Settings › Permissions has a **GitHub** row under *Accounts* that says "Connected · @you"; its Account… button jumps to the GitHub section.
+- [ ] Quit and relaunch (same build): the tile shows the saved data at once, then refreshes. After installing a **new build**, macOS may ask to let Harbor use the Keychain item: choose Always Allow (test builds are unsigned, so each build is a new identity).
+
+**Username-only mode**
+- [ ] Disconnect. In the form's "Or start without a token", type a username and press **Show Public Data**: the panel shows the avatar, "@name · public data only", a five-week grid of public activity, public repository and follower counts, and what a token would add. A name that does not exist says so.
+- [ ] Tiles in the Contributions style work; Pull Requests and Notifications styles say **Needs a token**. The Permissions row says "Public data only".
+
+**Sizes and styles** (right-click › Size, Style)
+- [ ] **Contributions, Small**: today's count, "today", and a row of 7 dots for the last 7 days.
+- [ ] **Contributions, Medium**: "n day streak" over a grid of about 16 weeks.
+- [ ] **Contributions, Wide** (4 tiles): a grid of about 26 weeks and three counts: To review, My PRs, Notifs.
+- [ ] **Pull Requests**: Small = the number waiting for your review; Medium = that number with the top two titles and their CI dots; Wide = To review, My PRs, Issues.
+- [ ] **Notifications**: Small / Medium = unread count with a bell; Wide = Unread, To review, My PRs. With a fine-grained token the count is "–" with "classic token".
+- [ ] Switch through all four themes: the grid uses the theme's accent in four strengths (indigo on Dark Glass, orange or lime on Contrast, white on Frosted Blue, dark on Clear Glass) and the empty days stay visible. Right-click › Customize… › **GitHub green grid** switches to green; turn it off again.
+- [ ] Numbers do not make the tile jump when they change (tabular digits).
+
+**Right-click menu**
+- [ ] Show GitHub Panel, **Open GitHub** (your profile), **Open Notifications**, **Refresh**, Size ▸, Style ▸, Tile Background, Customize…, **Account…** (opens Settings › Widgets with GitHub first), Widget Gallery….
+
+**Bad token, offline, rate limit, disconnect**
+- [ ] **Bad token at sign-in**: paste `abc` and press Connect: "GitHub rejected that token (401)…" and nothing is saved.
+- [ ] **Token revoked later**: connect, then delete the token on github.com and press Refresh: the tile says **Token invalid**, and the panel explains and offers Account…. The cached data stays visible in the panel.
+- [ ] **Offline**: turn Wi-Fi off and press Refresh: the tile keeps its data with a small amber dot, and the panel says "Offline. Showing the last saved data." with the last-updated time. Wi-Fi back on, Refresh: the dot goes.
+- [ ] **Rate limit** (hard to trigger with a token; in username-only mode, press Refresh many times within an hour): the panel says "Rate limited by GitHub. Harbor will try again after hh:mm", and Refresh makes no request until then.
+- [ ] **Disconnect** (panel › person button › Disconnect, or Settings): the Keychain item is gone, `github-cache.json` and `github-avatar.png` are deleted, and the tile says **Connect** again.
+- [ ] **GitHub Enterprise (optional)**: while disconnected, open the disclosure, enter `https://HOSTNAME/api/v3`, Save, then connect with a token from that server. `http://` URLs are refused.
+
 ### 7. General
 - [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `harbor://` URLs.
 - [ ] Quit and relaunch: docks, items, presets and widget data all come back.
@@ -232,6 +274,7 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 ---
 
 ## Known gaps and risks
+- **v1.4 risks (GitHub widget):** it compiles on CI but has never run on a Mac, and no GitHub API call has been made from it. Most likely to need fixing: the Keychain on unsigned builds (each new build is a new identity, so macOS asks again to read the item, and a refused prompt reads as "couldn't read its token"); fine-grained tokens (GitHub decides which GraphQL fields and searches they can see; notifications never work with them); the contribution calendar's "today" when the Mac's date is ahead of GitHub's (shows 0 until GitHub's day catches up); username-only mode, which counts public events rather than real contributions and is limited to 60 requests an hour per IP address; the grid's density on small tiles (about 5 pt cells on a 56 pt tile); Enterprise Server, which is untested. The Settings › Widgets page shows the GitHub section first only when opened through Account….
 - **v1.3 risks:** nothing in v1.3 has run on a Mac yet. Most likely to need tuning: the look of each theme at real sizes (colours are from the catalogue mocks, layouts are the existing ones); widget magnification (spring feel, the amount of room around the dock, behaviour in vertical docks and notch-hang docks); the tinted popover frame (it colours AppKit's popover frame view directly); press feedback (sampled 30 times a second, so a very fast click may not show it); the "above the macOS Dock" placement without Accessibility (uses the screen's visible frame, so the whole edge counts as occupied). Clear Glass uses Liquid Glass only on macOS 26; on 14–15 the panes are plain white at 78% over the dock's blur. Stocks has no live quotes by design.
 - **Unsigned build.** It's ad-hoc signed and not notarised, so permissions may reset per build (see above). A Developer ID + notarisation step is needed before a real release (and a DMG; CI currently produces a zip).
 - **Presets restart the Dock** (`killall Dock`), which is the same technique DockFlow uses. Windows minimised into the Dock come back un-minimised on some macOS versions. Automatic switching is rate-limited and never re-applies the active preset.
@@ -241,7 +284,7 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - **Previews** match a thumbnail to its AX window by title and frame, so focusing can pick the wrong window when two windows share a title and position. Windows on other Spaces or minimised show placeholders (macOS can't capture them).
 - **Keyboard widgets** (Notes, Search, Converter…) briefly make Harbor the active app while their panel is open. That's expected.
 - **Desktop Icons / Hidden Files** restart Finder, and **Hide Dock** restarts the Dock.
-- **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, GitHub, Linear, Plausible…), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
+- **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, Linear, Plausible…; GitHub arrived in v1.4), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
 - **v1.1 risks:** Voice Memo needs the audio-input entitlement once Harbor is signed with the hardened runtime. Desktop widget mode relies on window levels, which Stage Manager may treat differently. Bluetooth levels depend on what `ioreg` and `system_profiler` report on each macOS version. Screenshots on the Desktop need Desktop folder access (macOS asks once).
 - **v1.2 risks:** the full-screen check without Accessibility relies on seeing the menu bar's or status items' windows in the window list; with "Automatically hide and show the menu bar" set to Always, an app filling the display counts as full screen. Swap mode's Dock region without Accessibility is estimated from the Dock's icon size across the whole display width. The notch-hang band is drawn in Harbor's window above the menu bar, so menu-bar items under a wide hanging dock are covered (use *Below the menu bar*, or a narrower dock, if that matters).
 

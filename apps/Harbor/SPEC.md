@@ -354,7 +354,7 @@ Approximations, all deliberate:
 | **Stocks** (Weather & Info) | Manual watchlist (`stocks.json`). **No live quotes**: no keyless source could be confirmed as reliable and permitted, and Harbor stays account-free. Add symbols and log prices by hand (last 30 kept); the tile shows the last price, the change between the last two entries and a sparkline of the entries, or "No data source" until a price is entered. |
 | System Stats styles | Storage ring, Battery / CPU / RAM rings, Network sparkline (see 10.5). |
 
-27 widget types in total. "Analytics" and other account-based widgets stay out (local only).
+27 widget types in total. "Analytics" and other account-based widgets stay out (local only; v1.4 adds GitHub as the first account-connected widget, see §11).
 
 ### 10.7 Motion and accessibility
 - **Press:** `TilePressStyle` on every button inside a tile; whole tiles scale to 0.97 while the primary button is held on them (`DockViewModel.pressedID`, latched in the 30 Hz tick so drag-to-reorder is untouched).
@@ -379,3 +379,77 @@ Approximations, all deliberate:
 - Frosted Blue's two-tone tile at catalogue height, if tall widget boards are added.
 - Dedicated tall layouts for vertical docks (still the small layout).
 
+
+---
+
+## 11. v1.4 GitHub widget (version 1.4.0, build 5)
+
+Milan asked for a GitHub widget: Harbor's first account-connected widget (27 → 28 widget types; new gallery category **Developer**). It is built on the v1.3 tile kit, reads every colour from the active theme, and adds no dependency. Clean-room: the contribution calendar is GitHub's public concept and comes from GitHub's own API; the layouts are Harbor's, the glyph is an SF Symbol (`chevron.left.forwardslash.chevron.right`), and GitHub's logo is not used.
+
+Files: `Widgets/GitHubModels.swift` (Keychain, cached snapshot, API reply types), `GitHubService.swift` (fetching, states), `GitHubWidget.swift` (tiles, grid), `GitHubPanel.swift` (panel, account form, Permissions row).
+
+### 11.1 Connecting (Settings › Widgets › GitHub; the widget's panel when not connected)
+- **Personal access token.** `SecureField` + **Connect**; **Create a token…** opens `https://github.com/settings/personal-access-tokens/new`. The token is validated with `GET /user` before anything is stored. When connected: avatar, @login, **Disconnect**, Refresh, last-updated time.
+- **Permissions shown in the form (read-only):** fine-grained: Pull requests: Read, Issues: Read, Metadata: Read, Notifications: Read where GitHub offers it (GitHub's REST docs say the notifications endpoints do not work with fine-grained tokens, so today that means a classic token), optional Commit statuses: Read for CI dots. Classic: `repo`, `read:user`, `notifications`.
+- **Username-only mode.** A username and no token: public data straight away, with a note on what a token adds.
+- **GitHub Enterprise.** Optional API base URL (default `https://api.github.com`; Enterprise Server `https://HOST/api/v3`, whose GraphQL endpoint is derived as `https://HOST/api/graphql`). Only `https` is accepted, and it can only be changed while disconnected.
+
+### 11.2 Token storage and privacy
+- The token is stored **only** in the macOS Keychain: generic password, service `com.inertiaprojects.harbor.github`, account `personal-access-token`, via `SecItemAdd` (login keychain; the data-protection keychain needs entitlements an unsigned build does not have). It is read off the main thread, kept in memory while Harbor runs, and never written to `state.json`, `github-cache.json`, `NSLog` or an export.
+- `state.json` holds only `githubLogin`, `githubTokenStored` (so Harbor never touches the Keychain for people who have not connected), `githubBaseURL`, `githubGreen`.
+- Requests go only to the API base (Bearer token) and to the avatar URL GitHub returns (no token). An ephemeral `URLSession` with no cookie or credential storage; a task delegate refuses redirects to another host, so the token cannot follow one.
+- **Disconnect** deletes the Keychain item, `github-cache.json` and `github-avatar.png`.
+- Settings › Permissions has a **GitHub** row under *Accounts*: Connected · @login / Public data only / Not connected, with Account….
+
+### 11.3 Data sources
+| Data | Request | Notes |
+|---|---|---|
+| Identity | `GET /user` (token) or `GET /users/{login}` (public) | login, name, avatar, public repos, followers. Without a token it is asked at most hourly. |
+| Contribution calendar, last year | GraphQL `viewer { contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { date contributionCount contributionLevel color weekday } } } } }` | `contributionLevel` gives the four intensity steps. Today = the entry for the Mac's date; this week = the last calendar week. |
+| Streaks | computed from the calendar | Current: days in a row ending today, or yesterday while today is still empty. Longest: within the year fetched. |
+| CI state of open PRs | same GraphQL request: two `search(type: ISSUE)` aliases (authored, review-requested) returning `url` and `commits(last: 1) … statusCheckRollup { state }` | One request for every dot. If the server rejects it, the calendar is asked for alone and rows have grey dots. |
+| Awaiting my review | `GET /search/issues?q=is:open is:pr review-requested:@me archived:false` | `total_count` + top 10 by last update. |
+| My open PRs | `GET /search/issues?q=is:open is:pr author:@me archived:false` | same |
+| Assigned issues | `GET /search/issues?q=is:open is:issue assignee:@me archived:false` | same |
+| Unread notifications | `GET /notifications?per_page=50` | Count of the first page, shown as "50+" when the `Link` header has a next page. 403 / 404 marks notifications as unavailable for this token. |
+| Public activity (no token) | `GET /users/{login}/events/public?per_page=100` | Counted per day for the last 35 days: pushes, opened PRs and issues, reviews, new repositories. Levels are relative to the busiest day. It is public activity, not the real contribution count, and the UI says "public". |
+
+### 11.4 Fetching
+- Every 5 minutes while a GitHub tile is in an enabled, shown dock (`HarborStore.hasWidget(.github)`, checked by a 60 s timer), when a tile first appears, when the panel opens (unless fetched in the last 30 s), and on Refresh.
+- **Conditional requests:** each GET stores its `ETag` (or `Last-Modified`) in the cache and sends `If-None-Match` / `If-Modified-Since`; a 304 keeps that part of the saved data.
+- **Rate limits:** every reply's `X-RateLimit-Remaining`, `X-RateLimit-Reset` and `Retry-After` are read. A 403 / 429 that is a rate limit, or a remaining quota of 2 or less, blocks all requests (including Refresh) until the reset time.
+- **Cache:** `github-cache.json` holds the last snapshot and the validators, never the token; `github-avatar.png` the avatar. The tile shows this at launch and offline, with "Updated n min ago" in the panel.
+- A failure in one part (say, notifications not allowed) costs only that part and is listed in the panel's footer; 401, a rate limit or no connection end the refresh and keep the previous data.
+
+### 11.5 States
+| State | Tile | Panel |
+|---|---|---|
+| Not connected | glyph + "Connect" | sign-in form |
+| Loading, nothing cached | "Loading…" | spinner |
+| OK | data | data + "Updated …" |
+| Bad token (401) | warning glyph + "Token invalid" | banner with Account…; cached data stays |
+| Rate limited | cached data + amber dot | "Rate limited by GitHub. Harbor will try again after hh:mm." |
+| Offline | cached data + amber dot ("Offline" if nothing cached) | "Offline. Showing the last saved data." |
+| Other error (403, 5xx, Keychain unreadable) | cached data + amber dot | the message |
+| Style needs a token (username-only) | key glyph + "Needs a token" | note on what a token adds |
+
+### 11.6 Tiles (each: one metric, one label, one compact visual)
+| Style | Small (1) | Medium (2) | Wide (4) |
+|---|---|---|---|
+| **Contributions** (default) | today's count · "today" · 7-day dot row | streak · "day streak" · grid of ~16 weeks | grid of ~26 weeks + To review, My PRs, Notifs (username-only: Today, Week, Streak) |
+| **Pull Requests** | count awaiting review · "to review" · pull glyph | count · "to review" · top two titles with CI dots | To review, My PRs, Issues |
+| **Notifications** | unread · "unread" · bell | bell · unread · "unread" | Unread, To review, My PRs |
+
+- `ContributionGrid` is a `Canvas`: weeks as columns, Sunday on top, rounded cells, cell size = the largest that fits the weeks asked for.
+- **Colour:** the theme's accent for this tile (`ctx.accent`: indigo on Dark Glass, the theme's line colour elsewhere) at 36 / 56 / 78 / 100% for levels 1–4, and the theme's track colour for empty days. **GitHub green** (Customize…, or Settings › Widgets › GitHub) swaps in a green ramp with a dark and a light variant.
+- Gallery and Settings previews show sample data until an account is connected; they never fetch.
+
+### 11.7 Panel and menu
+- **Panel (380 × 540):** header with avatar, name and @login (click opens the profile), Refresh, Account…; problem banner; grid of 30 weeks with the year's total and today / week / streak / longest; **Needs your review**, **Your pull requests**, **Assigned issues** (count pill, Open all, up to 5 rows: CI dot, title, `owner/repo #n`, age; a click opens the browser and closes the panel); **Notifications** row → `/notifications`; footer with the last-updated time and any partial failures.
+- **Right-click:** Show GitHub Panel, Open GitHub, Open Notifications, Refresh, Size ▸, Style ▸, Tile Background, Customize… (size, style, GitHub green grid, Account…), **Account…** (opens Settings › Widgets with the GitHub section moved to the top), Widget Gallery….
+
+### 11.8 Not done / later
+- OAuth device flow (would need a registered GitHub App / OAuth app client ID); sign-in is by token only.
+- Notifications for fine-grained tokens (GitHub does not offer it), a list of notification threads, marking as read.
+- Multiple accounts; per-repository filters; review-requested teams as a separate count.
+- Not run on a Mac yet: see README "Known gaps and risks".
