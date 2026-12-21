@@ -1,0 +1,101 @@
+# Harbor
+
+Extra docks on every display, a library of live local widgets, and instant macOS Dock presets, all in one menu-bar app by Inertia Projects.
+
+- **Product spec, research and scope:** [SPEC.md](SPEC.md)
+- **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
+- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`)
+
+## Build
+CI builds a universal binary with `swift build -c release` and wraps it with `scripts/bundle-app.sh Harbor`. A green build is published as the GitHub prerelease **`nightly-Harbor`** (`Harbor.zip`). Locally on a Mac:
+
+```sh
+cd apps/Harbor && swift build -c release && cd ../.. && scripts/bundle-app.sh Harbor && open dist/Harbor.app
+```
+
+---
+
+## Morning test checklist
+
+### 0. Install
+1. Download `Harbor.zip` from the `nightly-Harbor` prerelease, unzip it, and move `Harbor.app` to `/Applications`. Use /Applications, not Downloads: login items and permissions are more reliable there.
+2. **Right-click › Open** the first time. The build is ad-hoc signed, so Gatekeeper warns.
+   If macOS says it is "damaged", run `xattr -dr com.apple.quarantine /Applications/Harbor.app`.
+3. A dock icon appears in the **menu bar** (Harbor has no Dock icon). The **Welcome** window opens.
+
+### 1. Permissions (Welcome window, or menu bar › Permissions & Welcome…)
+Grant each one and watch its pill turn green. The window refreshes on its own.
+
+| Permission | Grant it to test |
+|---|---|
+| Accessibility | window focus/close/minimize from previews, notification badges, paste-on-click in Clipboard |
+| Screen Recording | window preview thumbnails (macOS may ask you to quit and reopen Harbor) |
+| Automation | Now Playing (Music/Spotify) and the Dark Mode toggle. Prompts appear on first use. |
+| Calendars / Reminders | Calendar and Reminders widgets |
+| Notifications | Pomodoro end and water reminders |
+| Open at login | switch in Welcome or General |
+
+> Each new nightly build is a new ad-hoc identity, so macOS may forget Accessibility and Screen Recording. If Harbor says a permission is missing but System Settings shows it on, remove Harbor from that list with **−** and add it again.
+
+### 2. Docks (priorities 1–2)
+- [ ] On first launch, a **"Widgets"** dock sits bottom-left beside the macOS Dock. A second **"Apps"** dock (right edge, vertical) exists but is off. Turn it on from menu bar › Docks › Apps.
+- [ ] Hover icons: they **magnify** and show a **name label**.
+- [ ] Click an app to launch or switch to it. Right-click it for Show/Hide/Quit, Show in Finder and Remove from Dock.
+- [ ] Drag apps, files or folders from Finder **onto the dock** to add them. Drop a file **on an app icon** to open it with that app. Drop on **Trash** to delete it.
+- [ ] Click the **Downloads** folder tile to open a pop-up grid. Drag a file out of it.
+- [ ] Settings › Docks: create a **floating** dock (+ › Floating dock), then drag it by its rim. Try **Vertical layout**.
+- [ ] Settings › Docks › + › **Dock on every display (apps)**: copies your macOS Dock apps into a Harbor dock shown on every screen, with running apps (ExtraDock-style). Pair it with General › "Auto-hide the macOS Dock".
+- [ ] Drag a tile along the dock to **reorder** it, or onto another Harbor dock to move it there. Drop a tile on the **Trash** tile to remove it.
+- [ ] Settings › Docks › Position › **Show on: Every display** with an external monitor connected: one dock per screen. Unplug and replug: docks follow. Try **Chosen displays**.
+- [ ] Appearance: icon size, Glass/Tinted/**Invisible**, tint colour, the style buttons (Midnight/Frost/Ocean/Sunset), running indicator dot/line.
+- [ ] Behavior: **Auto-hide** (push the mouse to that screen edge to reveal it), **Show running apps** (the Apps dock acts as a dock replacement), hide in full screen (open any app full screen: Harbor docks vanish).
+- [ ] App Group: Items › Add Item › App Group › Add Apps…; click the group tile in the dock.
+- [ ] Profiles: menu bar › Harbor Profiles › switch between "Widgets only" and "Everything". **⌃⌥⌘P** cycles. **⌃⌥⌘D** hides or shows all docks.
+- [ ] Badges: with Accessibility on, an app showing a red badge in the macOS Dock (Mail/Messages) also shows it in Harbor.
+
+### 3. macOS Dock presets (priority 3)
+- [ ] Settings › macOS Dock Presets shows **"Original Dock (backup)"**, captured at first launch.
+- [ ] Rearrange the real Dock, then press **+** to save it as "Coding". Change the Dock again and save "Meetings".
+- [ ] Menu bar › click a preset (or **⌃⌥⌘1/2/3**): the Dock restarts with that layout. **⌃⌥⌘0** restores the backup.
+- [ ] Edit a preset: remove/reorder apps, **Add Spacer**, Add Apps…, "Apply these Dock settings too" (auto-hide/size/position), "Open apps" on apply, wallpaper, Harbor profile.
+- [ ] Settings › Automation › Add Rule: "When an app launches" + Xcode (or any app) → preset "Coding". Launch the app and the Dock switches once.
+- [ ] Shortcuts app: an "Open URL" action with `harbor://preset?name=Coding` switches the preset. It can be attached to a Focus automation.
+
+### 4. Window previews (priority 4)
+- [ ] With Screen Recording on, hover a running app with several windows (Finder, Safari) for about ½ s to see thumbnail cards.
+- [ ] Click a card to focus that window. Use the **–** and **×** buttons (needs Accessibility).
+- [ ] Without Screen Recording, cards show titles only. General › Window previews has the delay, size and "current Space only" settings.
+
+### 5. Widgets (click a tile for its panel; right-click › Make Wide/Compact)
+- [ ] **Clipboard**: copy a few things, then search, pin, and click to copy. Paste-on-click is in the ⋯ menu.
+- [ ] **Shelf**: drop files on the tile, then drag them out of the panel. AirDrop all, Clear.
+- [ ] **Pomodoro**: start, then pause/skip/reset. Set durations in Settings › Widgets (set Focus to 1 min to test the notification).
+- [ ] **System Stats**: CPU ring, wide bars, panel with sparkline, RAM, disk, battery, network.
+- [ ] **Now Playing**: play something in Music or Spotify, then play/pause/next. Allow Automation when prompted.
+- [ ] **Calendar** and **Reminders**: allow access, then check upcoming events (Join button for Zoom/Meet/Teams links), tick off a reminder, and add one.
+- [ ] **Quick Toggles**: Dark Mode, Keep Awake, Hidden Files (restarts Finder), Desktop Icons, Hide Dock, Mute, Sleep Display.
+- [ ] **Sound**: volume slider, mute, output device switch.
+- [ ] **Notes**: add a note and type; it persists after you quit and relaunch.
+- [ ] **Clock**: add world clocks (type a city), 24h switch. **Day & Year Progress** (add from Add Widget).
+- [ ] **Drink Water**: add glasses, 7-day bars, reminders toggle.
+- [ ] **Color Picker**: Pick, then click anywhere on screen. The HEX is copied; click RGB/HSL/SwiftUI to copy those.
+- [ ] **Converter**, **Emoji** (search "heart"), **Downloads** (allow folder access), **Search** (type an app name, then Return).
+- [ ] **Weather**: search a city in the panel (or Settings › Widgets), °C/°F.
+
+### 6. General
+- [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `harbor://` URLs.
+- [ ] Quit and relaunch: docks, items, presets and widget data all come back.
+
+---
+
+## Known gaps and risks
+- **Unsigned build.** It's ad-hoc signed and not notarised, so permissions may reset per build (see above). A Developer ID + notarisation step is needed before a real release (and a DMG; CI currently produces a zip).
+- **Presets restart the Dock** (`killall Dock`), which is the same technique DockFlow uses. Windows minimised into the Dock come back un-minimised on some macOS versions. Automatic switching is rate-limited and never re-applies the active preset.
+- **Preset tiles for URLs or folders on the left side** are kept as the raw Dock entries, so they round-trip, but they can't be added from the editor in v1.
+- **Drag-to-reorder on the dock** uses SwiftUI drag and drop inside a non-activating panel. If it feels unreliable, reorder in Settings › Docks › Items (drag the list).
+- **Badges** depend on the macOS Dock's accessibility labels. Apps that are hidden from the macOS Dock won't report badges.
+- **Previews** match a thumbnail to its AX window by title and frame, so focusing can pick the wrong window when two windows share a title and position. Windows on other Spaces or minimised show placeholders (macOS can't capture them).
+- **Keyboard widgets** (Notes, Search, Converter…) briefly make Harbor the active app while their panel is open. That's expected.
+- **Desktop Icons / Hidden Files** restart Finder, and **Hide Dock** restarts the Dock.
+- **Not in v1** (see SPEC §5): account-connected widgets (Stripe, Shopify, GitHub, Linear, Plausible…), currency conversion, screenshots/voice memo/photos/bookmarks widgets, custom icon packs, notch layout, Sparkle updates.
+- Built and CI-compiled on Linux without running it on a Mac, so the first real run is Milan's morning test. UI spacing may need polish.
