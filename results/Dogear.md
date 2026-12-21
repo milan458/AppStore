@@ -1,7 +1,7 @@
-# Dogear: PASSED
+# Dogear: FAILED
 branch: app/Dogear
-commit: b67602f5fe3ae38e88b9ae0ff0f4d5eaea7aa8f3
-date: 2026-12-21T07:39:02Z
+commit: 280ddf88bb4c77cf844409b53aba6fb7162129b0
+date: 2026-12-21T07:42:59Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 7486d67a8634bd860a0a19af5e4d0c22
+Build description signature: 7d54498557594defb1fd5da319c334a0
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/7486d67a8634bd860a0a19af5e4d0c22.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/7d54498557594defb1fd5da319c334a0.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -24,8 +24,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Write Dogear_const_extract_protocols.json (x86_64)
 0%: Write Dogear.SwiftFileList (x86_64)
+0%: Write Dogear_const_extract_protocols.json (x86_64)
 0%: Write Dogear.LinkFileList (x86_64)
 0%: Write Dogear-OutputFileMap.json (x86_64)
 0%: Write Dogear_const_extract_protocols.json (arm64)
@@ -36,14 +36,3 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Write Dogear.DependencyMetadataFileList
 51%: Planning Swift module Dogear (arm64)
 51%: Planning Swift module Dogear (x86_64)
-91%: Link Dogear (arm64)
-93%: Link Dogear (x86_64)
-98%: Create universal binary Dogear
-98%: Generate Dogear.dSYM for Dogear
-99%: Register execution policy exception for Dogear
-100%: Build succeeded
-Build complete!
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: replacing existing signature
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: valid on disk
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: satisfies its Designated Requirement
-Bundled /Users/runner/work/AppStore/AppStore/dist/Dogear.app
