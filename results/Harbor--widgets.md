@@ -1,7 +1,7 @@
 # Harbor--widgets: PASSED
 branch: app/Harbor--widgets
-commit: bded8ca41800f526466157ec75b95ef7564aff8f
-date: 2026-12-21T09:57:09Z
+commit: ba64ccbd51f4750dbeee818297f285d76c9b2a41
+date: 2026-12-21T10:01:50Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: ec580a36eb591508985a5c6e6d40aa86
+Build description signature: dc170cad0c2adaa39fa2eb3fb1e53ea0
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/ec580a36eb591508985a5c6e6d40aa86.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/dc170cad0c2adaa39fa2eb3fb1e53ea0.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -36,8 +36,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write Harbor.DependencyMetadataFileList
 51%: Planning Swift module Harbor (arm64)
 51%: Planning Swift module Harbor (x86_64)
-92%: Link Harbor (arm64)
-94%: Link Harbor (x86_64)
+92%: Link Harbor (x86_64)
+95%: Link Harbor (arm64)
 98%: Create universal binary Harbor
 98%: Generate Harbor.dSYM for Harbor
 99%: Register execution policy exception for Harbor
