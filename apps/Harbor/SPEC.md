@@ -190,3 +190,38 @@ v1 was built without running on a Mac, so v1.1 starts with a robustness pass. Ev
 - Writing to Dogear from Harbor (pin/unpin or save the current tab). It's read-only on purpose, so Dogear stays the only writer to its files.
 - An icon library (bundled icon packs); v1.1 supports single images and SF Symbols.
 - Signing, notarisation, Sparkle and DMG are handled by the release pipeline, not in app code. For a hardened-runtime signature, Harbor needs `com.apple.security.device.audio-input` (Voice Memo) and `com.apple.security.automation.apple-events` (Now Playing, Dark Mode toggle).
+
+---
+
+## 8. v1.2 dock behaviour (version 1.2.0, build 3)
+
+Driven by Milan's first test of v1.1 on a notched MacBook (and the CoolDock screen recording). New settings decode with defaults, so v1.1 `state.json` files load unchanged.
+
+### 8.1 Fixes
+| Report | Cause | v1.2 fix |
+|---|---|---|
+| "Why won't the dock attach to the top?" A top dock sat ~32 pt down even with *Stay clear of the macOS Dock and menu bar* off. | `NSWindow.constrainFrameRect(_:to:)` pushed the panel out from under the menu bar, and the panel's `.floating` level is below the menu bar's. | `DockPanel` overrides `constrainFrameRect` and returns the frame unchanged. A top dock that overlaps the menu-bar strip (flush or hanging from the notch) uses a level just above status items (`CGWindowLevelForKey(.statusWindow) + 1`). Popovers from such a dock are raised above it; window previews (`.popUpMenu`) and menus were already higher. |
+| "Visible on some windows, absent in others" (hidden over Claude, shown over Chrome). | Full-screen detection treated *any* frontmost window whose bounds equal the screen frame as full screen, so apps that size their window to the whole display hid the dock. | `FullScreenDetector`: candidate windows are layer-0 windows that span the display's width and height (allowing for the notch band, since full-screen windows start below it on notched Macs). **With Accessibility**, a candidate counts only if its app has a window with `AXFullScreen = true` on that display. **Without Accessibility**, it must belong to the frontmost app **and** that display's menu bar must be off screen (no menu-bar or status-item window in the display's top strip). The window list is on-screen only, so full-screen apps on other Spaces never hide docks on the current one. |
+
+### 8.2 Notch: "Hang from the notch" (default)
+- Applies to top-edge docks (with *Stay clear…* off) whose band crosses the camera notch. The notch is the gap between `auxiliaryTopLeftArea` and `auxiliaryTopRightArea`, `safeAreaInsets.top` tall.
+- The dock attaches flush to the very top. Its band grows by the notch height; that band is solid black (with a short fade below the notch line) so the dock reads as a wider camera housing. Items sit just below the notch line.
+- Top corners are square with small inward "ears" like the notch's own; bottom corners use the dock's corner radius.
+- Position › **Around the notch**: *Hang from notch* (default) or *Below the menu bar*.
+- On displays without a notch, or where the dock doesn't reach the notch, a top dock is simply flush with the top edge (minus *Distance from edge*), over the menu bar.
+
+### 8.3 Swap with the macOS Dock (CoolDock-style)
+- Behavior › **Swap with the macOS Dock** (bottom-edge docks), plus a template **+ › Replace my Dock with widgets**. The dock is centred in the macOS Dock's slot.
+- While any shown dock swaps, Harbor turns on macOS Dock auto-hide (coalesced `killall Dock`), remembering the previous value. It restores it when the last swapping dock is turned off, deleted or hidden, and on quit (synchronously, since the coalesced restart would never run after exit). SIGTERM/SIGINT/SIGHUP are routed through a normal quit.
+- Crash safety: the "swap active" flag and the previous value are stored in UserDefaults (`v12.swap.active`, `v12.swap.previousAutohide`). On the next launch Harbor adopts that state and the first dock sync keeps or restores it.
+- Pointer hits the bottom edge where the Dock reveals (inside the Dock's AX frame when Accessibility is on, anywhere along the edge otherwise): Harbor's dock slides down out of view (ease-in, 0.26 s). It slides back up 0.45 s after the pointer leaves the Dock region: the Dock's AX frame plus a margin, or the Dock's `tilesize` (+ magnification) plus 24 pt across the display. It never leaves while a popover, preview or menu of its own is open, and stays away while a mouse button is down (dragging to the Dock).
+- Swap replaces collapse and auto-hide while it's on. It only triggers while the macOS Dock is on the bottom edge (Settings warns otherwise).
+
+### 8.4 Auto-hide slides
+- Auto-hide and swap now slide the panel along the edge normal (frame animation, 0.26 s ease-in out, 0.24 s ease-out in) until the band and its shadow are off screen; alpha drops to 0 only when the slide ends. If a neighbouring display lies along the slide path, alpha fades with the slide so the dock never flashes on the other display. Full-screen hiding and floating docks still fade.
+- Auto-hide waits 0.5 s after the pointer leaves (was 0.7 s), closer to the macOS Dock.
+- Collapse mode's re-expand slides the dock body out from its edge instead of scaling it.
+
+### 8.5 Scrolling wide dock
+- A dock whose row is longer than its edge allows keeps to the screen length minus margins. The row pans with the pointer's position along the band (linear map with a dead zone of one tile at each end, eased at 30 Hz), with no scroll bar. The ends fade when there are more items beyond them.
+- `DockMetrics.itemRects` always hold panned positions, so hit-testing, magnification, window previews and popover anchors follow the pan. Panning pauses while the dock's popover is open.
