@@ -35,6 +35,12 @@ struct WidgetTile: View {
         case .downloads: DownloadsTile(wide: wide, tile: tile)
         case .search: SearchTile(wide: wide, tile: tile)
         case .weather: WeatherTile(wide: wide, tile: tile)
+        case .screenshots: ScreenshotsTile(wide: wide, tile: tile)
+        case .voiceMemo: VoiceMemoTile(wide: wide, tile: tile)
+        case .bookmarks: BookmarksTile(wide: wide, tile: tile)
+        case .currency: CurrencyTile(wide: wide, tile: tile)
+        case .calculator: CalculatorTile(wide: wide, tile: tile)
+        case .bluetooth: BluetoothTile(wide: wide, tile: tile)
         }
     }
 }
@@ -65,6 +71,12 @@ struct WidgetDetailView: View {
             case .downloads: DownloadsDetail()
             case .search: SearchDetail()
             case .weather: WeatherDetail()
+            case .screenshots: ScreenshotsDetail()
+            case .voiceMemo: VoiceMemoDetail()
+            case .bookmarks: BookmarksDetail()
+            case .currency: CurrencyDetail()
+            case .calculator: CalculatorDetail()
+            case .bluetooth: BluetoothDetail()
             }
         }
     }

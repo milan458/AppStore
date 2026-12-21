@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -68,5 +68,13 @@
 	<string>Harbor shows and completes your reminders in the Reminders widget.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Harbor lists your most recent downloads in the Downloads widget.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Harbor lists your recent screenshots, which macOS saves to the Desktop by default, in the Screenshots widget.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Harbor lists your recent screenshots in the Screenshots widget when they are saved in your Documents folder.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Harbor records voice memos with the Voice Memo widget. The microphone is only used while you are recording.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Harbor shows the battery level of your AirPods, Magic Mouse and Magic Keyboard in the Bluetooth Battery widget.</string>
 </dict>
 </plist>

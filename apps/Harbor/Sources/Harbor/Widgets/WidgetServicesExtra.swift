@@ -10,5 +10,10 @@ extension WidgetServices {
         DownloadsService.shared.start()
         WeatherService.shared.start()
         TogglesService.shared.refresh()
+        // v1.1
+        ScreenshotsService.shared.start()
+        BookmarksService.shared.start()
+        CurrencyService.shared.start()
+        BluetoothBatteryService.shared.start()
     }
 }

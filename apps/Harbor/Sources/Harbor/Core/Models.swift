@@ -374,6 +374,16 @@ struct WidgetSettings: Codable, Equatable {
     var downloadsCount = 12
     // Calendar
     var calendarDaysAhead = 3
+    // v1.1: Currency
+    var currencyFrom = WidgetSettings.localCurrency
+    var currencyTo = WidgetSettings.localCurrency == "EUR" ? "USD" : "EUR"
+    var currencyFavorites: [String] = ["USD", "EUR", "GBP", "JPY", "INR", "CNY"]
+    // v1.1: Screenshots
+    var screenshotsCount = 24
+
+    static var localCurrency: String {
+        Locale.current.currency?.identifier ?? "USD"
+    }
 
     init() {}
 
@@ -384,6 +394,7 @@ struct WidgetSettings: Codable, Equatable {
         case worldClocks, clock24Hour, clockShowSeconds
         case clipboardMaxItems, clipboardIgnoreConcealed, clipboardPasteOnClick
         case downloadsCount, calendarDaysAhead
+        case currencyFrom, currencyTo, currencyFavorites, screenshotsCount
     }
 
     init(from decoder: Decoder) throws {
@@ -411,6 +422,10 @@ struct WidgetSettings: Codable, Equatable {
         clipboardPasteOnClick = c.value(.clipboardPasteOnClick, d.clipboardPasteOnClick)
         downloadsCount = c.value(.downloadsCount, d.downloadsCount)
         calendarDaysAhead = c.value(.calendarDaysAhead, d.calendarDaysAhead)
+        currencyFrom = c.value(.currencyFrom, d.currencyFrom)
+        currencyTo = c.value(.currencyTo, d.currencyTo)
+        currencyFavorites = c.value(.currencyFavorites, d.currencyFavorites)
+        screenshotsCount = c.value(.screenshotsCount, d.screenshotsCount)
     }
 }
 

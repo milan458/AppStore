@@ -4,13 +4,14 @@ import EventKit
 import ServiceManagement
 import UserNotifications
 import CoreServices
+import AVFoundation
 
 extension Notification.Name {
     static let harborPermissionsChanged = Notification.Name("HarborPermissionsChanged")
 }
 
 enum PermissionKind: String, CaseIterable, Identifiable {
-    case accessibility, screenRecording, automation, calendars, reminders, notifications
+    case accessibility, screenRecording, automation, calendars, reminders, notifications, microphone
 
     var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         case .calendars: return "Calendars"
         case .reminders: return "Reminders"
         case .notifications: return "Notifications"
+        case .microphone: return "Microphone"
         }
     }
 
@@ -33,6 +35,7 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         case .calendars: return "calendar"
         case .reminders: return "checklist"
         case .notifications: return "bell.badge"
+        case .microphone: return "mic"
         }
     }
 
@@ -50,6 +53,8 @@ enum PermissionKind: String, CaseIterable, Identifiable {
             return "Show and tick off reminders in the Reminders widget."
         case .notifications:
             return "Alert you when a Pomodoro ends and remind you to drink water."
+        case .microphone:
+            return "Record voice memos with the Voice Memo widget. Only used while you are recording."
         }
     }
 
@@ -62,6 +67,7 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         case .calendars: return URL(string: base + "Privacy_Calendars")
         case .reminders: return URL(string: base + "Privacy_Reminders")
         case .notifications: return URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+        case .microphone: return URL(string: base + "Privacy_Microphone")
         }
     }
 }
@@ -118,6 +124,7 @@ final class PermissionCenter: ObservableObject {
         s[.screenRecording] = CGPreflightScreenCaptureAccess() ? .granted : .notDetermined
         s[.calendars] = PermissionCenter.map(EKEventStore.authorizationStatus(for: .event))
         s[.reminders] = PermissionCenter.map(EKEventStore.authorizationStatus(for: .reminder))
+        s[.microphone] = PermissionCenter.map(AVCaptureDevice.authorizationStatus(for: .audio))
         s[.automation] = states[.automation] ?? .unknown
         s[.notifications] = states[.notifications] ?? .unknown
         if s != states { states = s }
@@ -160,6 +167,15 @@ final class PermissionCenter: ObservableObject {
         switch status {
         case .fullAccess, .authorized: return .granted
         case .writeOnly: return .granted
+        case .denied, .restricted: return .denied
+        case .notDetermined: return .notDetermined
+        @unknown default: return .unknown
+        }
+    }
+
+    static func map(_ status: AVAuthorizationStatus) -> PermissionState {
+        switch status {
+        case .authorized: return .granted
         case .denied, .restricted: return .denied
         case .notDetermined: return .notDetermined
         @unknown default: return .unknown
@@ -219,6 +235,18 @@ final class PermissionCenter: ObservableObject {
                         NotificationCenter.default.post(name: .harborPermissionsChanged, object: nil)
                     }
                 }
+            }
+        case .microphone:
+            if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+                AVCaptureDevice.requestAccess(for: .audio) { _ in
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated {
+                            PermissionCenter.shared.refresh()
+                        }
+                    }
+                }
+            } else {
+                open(kind)
             }
         case .notifications:
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
