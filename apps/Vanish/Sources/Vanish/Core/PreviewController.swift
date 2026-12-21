@@ -55,7 +55,8 @@ final class PreviewController {
             if kind == .genie {
                 target = DockLocator.target(forPID: 0, minimize: true) ?? DockLocator.fallback(for: frame)
             }
-            OverlayController.shared.play(style, image: image, frame: frame, target: target, duration: settings.duration)
+            OverlayController.shared.play(style, image: image, frame: frame, target: target, duration: settings.duration,
+                                          preferMetal: settings.useMetal)
             if settings.soundEnabled && !reduce {
                 SoundEngine.shared.play(kind, duration: settings.duration, volume: settings.volume)
             }

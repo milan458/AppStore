@@ -309,6 +309,18 @@ struct GeneralPage: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                Section("Rendering") {
+                    Toggle("Use the GPU (Metal) for per-pixel effects", isOn: $store.settings.useMetal)
+                    Text("Disintegrate and Melt break the window into up to 100,000 pixel particles on the GPU. Turn this off to use the lighter Core Animation versions.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    LabeledContent("Metal renderer") {
+                        Text(MetalRenderer.shared.statusText)
+                            .font(.caption)
+                            .foregroundStyle(MetalRenderer.shared.isReady ? Color.secondary : Color.orange)
+                            .textSelection(.enabled)
+                    }
+                }
                 Section("Windows") {
                     Toggle("Also animate dialogs, sheets and floating panels", isOn: $store.settings.animateDialogs)
                     Text("Off by default: only standard document windows vanish with style.")

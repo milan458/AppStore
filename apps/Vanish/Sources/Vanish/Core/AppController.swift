@@ -67,6 +67,11 @@ final class AppController: WindowTrackerDelegate {
             }
         }
 
+        MetalRenderer.shared.onStateChange = { [weak self] in self?.store.objectWillChange.send() }
+        mainAfter(0.5) {
+            MetalRenderer.shared.prepare()
+        }
+
         permissions.onChange = { [weak self] in self?.startServicesIfPossible() }
         permissions.startPolling()
         startServicesIfPossible()
@@ -287,7 +292,8 @@ final class AppController: WindowTrackerDelegate {
                 ?? DockLocator.fallback(for: frame)
         }
         OverlayController.shared.play(gentle ? .gentleFade : .effect(kind),
-                                      image: image, frame: frame, target: target, duration: s.duration)
+                                      image: image, frame: frame, target: target, duration: s.duration,
+                                      preferMetal: s.useMetal)
         if s.soundEnabled && !gentle {
             SoundEngine.shared.play(kind, duration: s.duration, volume: s.volume)
         }

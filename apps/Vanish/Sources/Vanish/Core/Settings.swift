@@ -175,6 +175,9 @@ struct VanishSettings: Codable, Equatable {
     var snapshotRefresh: SnapshotRefresh = .frequent
     var showMenuBarIcon: Bool = true
     var hasCompletedOnboarding: Bool = false
+    // v1.1
+    /// Draw Disintegrate / Melt / Materialise per pixel on the GPU (falls back to Core Animation).
+    var useMetal: Bool = true
 
     init() {}
 
@@ -208,6 +211,7 @@ struct VanishSettings: Codable, Equatable {
         snapshotRefresh = value(.snapshotRefresh, d.snapshotRefresh)
         showMenuBarIcon = value(.showMenuBarIcon, d.showMenuBarIcon)
         hasCompletedOnboarding = value(.hasCompletedOnboarding, d.hasCompletedOnboarding)
+        useMetal = value(.useMetal, d.useMetal)
         duration = min(max(duration, 0.3), 3.0)
     }
 

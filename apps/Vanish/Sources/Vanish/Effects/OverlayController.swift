@@ -17,7 +17,8 @@ final class OverlayController {
 
     /// Plays `style` for an image occupying `frame` (Cocoa global coordinates).
     /// `target` (Cocoa global) is where the genie effect pours into.
-    func play(_ style: RenderStyle, image: CGImage, frame: CGRect, target: CGPoint?, duration: Double) {
+    func play(_ style: RenderStyle, image: CGImage, frame: CGRect, target: CGPoint?, duration: Double,
+              preferMetal: Bool = true) {
         guard frame.width >= 4, frame.height >= 4 else { return }
         guard let screen = ScreenGeometry.screen(for: frame) else { return }
         let screenFrame = screen.frame
@@ -36,15 +37,20 @@ final class OverlayController {
         panel.hidesOnDeactivate = false
         panel.setFrame(screenFrame, display: false)
 
+        // v1.1: a plain container with two siblings, the Core Animation canvas host and (for
+        // GPU effects) an MTKView on top, so their stacking order is well defined.
         let view = NSView(frame: NSRect(origin: .zero, size: screenFrame.size))
         view.wantsLayer = true
         panel.contentView = view
+        let host = NSView(frame: view.bounds)
+        host.wantsLayer = true
+        view.addSubview(host)
 
         let canvas = CALayer()
-        canvas.frame = view.bounds
+        canvas.frame = host.bounds
         canvas.isGeometryFlipped = true
         canvas.contentsScale = screen.backingScaleFactor
-        view.layer?.addSublayer(canvas)
+        host.layer?.addSublayer(canvas)
 
         let local = CGRect(x: frame.minX - screenFrame.minX,
                            y: screenFrame.maxY - frame.maxY,
@@ -74,6 +80,28 @@ final class OverlayController {
         let scale = screen.backingScaleFactor
         let bounds = view.bounds
 
+        if preferMetal, let effect = OverlayController.metalEffect(for: style), MetalRenderer.shared.isReady,
+           let metalView = MetalEffectView(frame: view.bounds, effect: effect, image: image, rect: local,
+                                           duration: duration, scale: scale) {
+            view.addSubview(metalView)
+            metalView.onFirstFrame = {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                cover.removeFromSuperlayer()
+                CATransaction.commit()
+            }
+            metalView.begin(at: CACurrentMediaTime())
+            let total = MetalRenderer.totalDuration(effect, duration: duration)
+            mainAfter(min(max(total, 0.2), 6) + 0.15) {
+                metalView.stop()
+                metalView.removeFromSuperview()
+                panel.orderOut(nil)
+                panel.contentView = nil
+                OverlayController.shared.active.removeAll { $0 === panel }
+            }
+            return
+        }
+
         mainAsync {
             let context = EffectContext(canvas: canvas,
                                         image: image,
@@ -93,6 +121,19 @@ final class OverlayController {
                 panel.contentView = nil
                 OverlayController.shared.active.removeAll { $0 === panel }
             }
+        }
+    }
+
+    /// The GPU version of a style, if there is one.
+    static func metalEffect(for style: RenderStyle) -> MetalEffect? {
+        switch style {
+        case .effect(let kind):
+            switch kind {
+            case .dust: return .dust
+            default: return nil
+            }
+        default:
+            return nil
         }
     }
 }
