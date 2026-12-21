@@ -145,12 +145,17 @@ final class HUD {
         }
         if panel == nil { build() }
         guard let p = panel, let label = label else { return }
+        let lines = text.components(separatedBy: "\n").count
+        let multiline = lines > 1
+        label.font = multiline ? NSFont.monospacedSystemFont(ofSize: 13, weight: .medium) : NSFont.systemFont(ofSize: 15, weight: .semibold)
+        label.alignment = multiline ? .left : .center
         label.stringValue = text
         imageView?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 26, weight: .regular))
-        label.sizeToFit()
-        let width = max(180, min(520, label.frame.width + 48))
-        let height: CGFloat = text.contains("\n") ? CGFloat(90 + 16 * text.components(separatedBy: "\n").count) : 110
+        let attrs: [NSAttributedString.Key: Any] = [.font: label.font ?? NSFont.systemFont(ofSize: 15)]
+        let textWidth = text.components(separatedBy: "\n").map { ($0 as NSString).size(withAttributes: attrs).width }.max() ?? 100
+        let width = max(180, min(560, textWidth + 56))
+        let height: CGFloat = multiline ? CGFloat(76 + 19 * lines) : 110
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main
         if let vf = screen?.visibleFrame {
@@ -201,7 +206,7 @@ final class HUD {
     }
 
     private func layout(width: CGFloat, height: CGFloat) {
-        imageView?.frame = NSRect(x: width / 2 - 20, y: height - 52, width: 40, height: 36)
-        label?.frame = NSRect(x: 12, y: 12, width: width - 24, height: height - 66)
+        imageView?.frame = NSRect(x: width / 2 - 20, y: height - 50, width: 40, height: 36)
+        label?.frame = NSRect(x: 20, y: 12, width: width - 40, height: height - 64)
     }
 }

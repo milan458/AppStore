@@ -1,6 +1,6 @@
 # Switchboard
 
-A menu-bar action launcher for macOS 14+ by Inertia Projects. Build your own menu bar items, fill them with actions (apps, deep links, scripts, Shortcuts, keystrokes, text snippets, system toggles, multi-step chains), and trigger them from the bar, a global hotkey, the search panel or a `switchboard://` link. Live script items show command output right in the menu bar (SwiftBar-style).
+A menu-bar action launcher for macOS 14+ by Inertia Projects (version 1.1.0). Build your own menu bar items, fill them with actions (apps, deep links, scripts, Shortcuts, keystrokes, text snippets, system toggles, multi-step chains), and trigger them from the bar, a global hotkey, the search panel or a `switchboard://` link. Live script items show command output right in the menu bar (SwiftBar-style).
 
 See [SPEC.md](SPEC.md) for the research, the competitor features adopted, the UI decisions and the roadmap.
 
@@ -53,6 +53,60 @@ Config file: `~/Library/Application Support/com.inertiaprojects.switchboard/conf
 23. Settings: toggle *Launch at login* (app must be in /Applications); hide the Switchboard icon (each menu keeps an *Edit…* entry).
 24. Quit and relaunch → everything is restored; ⌘-dragged positions are kept.
 
+## v1.1 test checklist
+
+Start from a v1 config if you have one (to check migration): after the first launch of 1.1, `config-v1-backup.json` sits next to `config.json` and everything looks as before.
+
+**Robustness (regressions to watch for)**
+25. New action → shell step `sleep 100 & echo started` → Run. The output window shows “started” and finishes within ~2 s (v1 hung here).
+26. Shell step `sleep 300` → Run → **Stop** in the output window → finishes at once; `pgrep sleep` in Terminal shows no leftover `sleep 300`.
+27. Live item with script `sleep 40; echo hi` → after ~30 s the item shows a timeout warning in its menu and keeps refreshing afterwards (not frozen).
+28. Record ⌃⌥⌘T on a *Send Keyboard Shortcut* step (keys ⌘T, Send to = Safari). Press the hotkey while in Notes → Safari comes forward and opens a tab (no stray ⌃⌥ characters).
+29. *Type Text* step triggered by a hotkey while in TextEdit → text lands in TextEdit; clipboard restored.
+30. Live item → *Live Output* tab: typing in the script does **not** run it; the orange “not applied” label shows; **Apply & Run** (⌘S) runs it.
+
+**Profiles**
+31. Editor → *Profiles* → *New Profile* (“Work”, all visible items ticked). Untick *System* → it disappears from the menu bar. Set a switch shortcut; pressing it shows a HUD.
+32. Switchboard icon → *Profile* section → *All Items* brings everything back.
+33. Add a second profile, add *Safari* under “Switch automatically…”, turn on automatic switching. Click into Safari → its items appear; click into Finder → back to the active profile.
+34. An action hotkey of an item that is not in the active profile does nothing; switching to a profile containing it makes it work.
+
+**Display modes & keyboard navigation**
+35. Switchboard icon → *Display → Floating bar*: items move into a floating bar near the top. Drag it by the ⋮⋮ handle; quit and relaunch → it returns to the same place. On a second display, its own position is remembered. Settings → Display → Large/Small resizes it.
+36. Click a floating item → its menu drops down; run an action → the app you were in stays focused.
+37. *Display → Collapsed*: only the Switchboard icon remains; its menu lists each item as a submenu (live items show their current text).
+38. Back to *Menu bar*. Press **⌃⌥B** → numbers appear under each item; press 2 → the second item's menu opens. Again ⌃⌥B → ← → moves the highlight, Return opens, Esc cancels.
+
+**Deep links**
+39. Add → *Deep Link → Zoom → Join Meeting* → Run → dialog asks for Meeting Id and Passcode → Zoom opens (if installed).
+40. Copy a `https://…zoom.us/j/123456789?pwd=abc` link → Add → *Deep Link → From a … Link…* → action “Join Zoom 123456789” with `zoommtg://zoom.us/join?confno=123456789&pwd=abc`.
+41. Same with a Figma file link (opens in the Figma app) and a Notion page link (`notion://www.notion.so/<id>`).
+42. In an *Open URL* step paste `https://www.google.com/search?q=cats` → *Make Parameters* → becomes `…?q={q=cats}`; running asks “Q” pre-filled with “cats”.
+43. *Library → System Settings → Displays* opens that pane.
+
+**App items**
+44. Sidebar + → *New App Item…* → choose Safari. The menu bar shows Safari's icon; its menu starts with “Show Safari / New Window / Close All Windows / Hide / Quit”.
+45. *New Window* (Accessibility granted) opens a new Safari window; *Close All Windows* closes them; with Safari quit, the header says “not running” and Hide/Quit are greyed.
+46. *Menu Bar Item* tab → When clicked → *Open the app*: left-click opens Safari, right-click shows the menu.
+
+**Triggers**
+47. Settings → Keyboard Triggers → set Leader key ⌃⌥Space. On an action add trigger *Leader key sequence*, record **T**. Press ⌃⌥Space → HUD lists “T  <action>”; press T → it runs and the T doesn't reach the frontmost app.
+48. Add trigger *Double-tap ⌥* (Accessibility on). Settings shows “Double-tap monitor: Running (listen-only)”. Double-tap ⌥ → runs; typing normally never triggers it.
+49. *At a time of day*: set it two minutes ahead, today's weekday on → runs within ~10 s of that minute.
+50. *Every N minutes* = 1 → runs about every minute. *When the Mac wakes* → sleep/wake → runs ~3 s after wake.
+51. *When an app launches* = Calculator → open Calculator → runs. *When an app quits* similarly.
+52. *Pause Hotkeys* in the Switchboard menu also pauses leader keys and double-taps (schedules keep running).
+
+**Search panel**
+53. ⌃⌥Space → type `safa` → Safari (with its real icon) appears below your matching actions → Return opens it.
+54. Type `displays` → *Displays* (System Settings). Type `12*(3+4)` → “= 84” on top; Return copies 84 (HUD confirms).
+55. Settings → Search Actions: turning off apps/settings/calculator removes them.
+
+**Editor polish**
+56. Item → *Menu Bar Item* tab → Custom image → *Choose Image File…* (a PNG) → the menu bar shows it; tick *Monochrome* for template rendering. *From a Link…* with an https PNG works too. Same for actions/submenus.
+57. Shell/Python/AppleScript editors color keywords, strings (orange), comments (grey) and `$vars` (teal).
+58. Sidebar ⇪ → *Import SwiftBar/xbar Plugin Folder…* → choose a folder with e.g. `cpu.10s.sh` → a live item per file, refreshing every 10 s, named from `<xbar.title>` or the file name; editing the file changes the item.
+
 ## Known gaps / risks
 
 - **Not notarized** (ad-hoc signature). Gatekeeper needs right-click → Open. Each new build has a new signature, so macOS may ask again for Accessibility: remove the old Switchboard entry in Privacy & Security → Accessibility and add the new one if keystrokes stop working.
@@ -63,5 +117,10 @@ Config file: `~/Library/Application Support/com.inertiaprojects.switchboard/conf
 - The default search hotkey is ⌃⌥Space; if another app already owns it, it is listed under *Permissions → Shortcuts that couldn't be registered*. Change it in Settings.
 - Live scripts are run with a 30 s timeout and the user's login shell profile by default; streamable SwiftBar plugins (`~~~`) and `<swiftbar.*>` metadata are not supported.
 - Notifications use UserNotifications; the very first notification may be dropped while macOS asks for permission.
-- The app icon is a first draft generated for this build. No presets/profiles, floating bar, notch mode or keyboard navigation of the bar (see SPEC “Later”).
+- The app icon is a first draft generated for this build. No notch mode yet (see SPEC “Later”).
+- v1.1 adds a default ⌃⌥B hotkey (keyboard navigation). If another app owns it, it's listed under *Permissions → Shortcuts that couldn't be registered*; change it in Settings → Display.
+- Double-tap triggers use a listen-only keyboard monitor; some macOS versions also ask for **Input Monitoring** (Permissions page has a row for it). It turns itself off for the session if macOS keeps pausing it.
+- New Window / Close All Windows depend on the app's menus and window buttons being accessible; apps with custom UI (some Electron apps) fall back to ⌘N / ⌥⌘W.
+- Some System Settings pane links differ between macOS versions; a wrong one just opens System Settings.
+- Scheduled/wake/app triggers run actions unattended: an action that asks for placeholders or confirmation will pop its dialog when the trigger fires.
 - Untested on real hardware: everything compiles in CI, but behavior has only been reasoned about, not clicked through.

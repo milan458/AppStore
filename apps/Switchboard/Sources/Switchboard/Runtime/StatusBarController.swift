@@ -468,7 +468,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             menu.addItem(hh)
             for bar in hidden {
                 let mi = NSMenuItem(title: bar.name, action: nil, keyEquivalent: "")
-                mi.image = SymbolImage.make(bar.symbol, tintHex: bar.tintHex)
+                mi.image = StatusBarController.barImage(bar, size: 16) ?? SymbolImage.make("bolt.fill")
                 let sub = NSMenu(title: bar.name)
                 sub.autoenablesItems = false
                 addNodes(bar.nodes, to: sub)
