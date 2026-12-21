@@ -1,0 +1,593 @@
+import AppKit
+import ApplicationServices
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct DocksSettingsView: View {
+    @ObservedObject var model: SettingsModel
+    @ObservedObject private var store = HarborStore.shared
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                List(selection: $model.selectedDockID) {
+                    ForEach(store.state.docks) { dock in
+                        HStack(spacing: 8) {
+                            Image(systemName: dock.isVertical ? "sidebar.left" : "dock.rectangle")
+                                .foregroundStyle(dock.enabled ? Color.accentColor : Color.secondary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(dock.name).lineLimit(1)
+                                Text(summary(dock)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            Toggle("", isOn: Binding(
+                                get: { dock.enabled },
+                                set: { value in store.updateDock(dock.id) { $0.enabled = value } }
+                            ))
+                            .toggleStyle(.switch)
+                            .controlSize(.mini)
+                            .labelsHidden()
+                        }
+                        .tag(dock.id)
+                        .padding(.vertical, 2)
+                    }
+                    .onMove { from, to in store.state.docks.move(fromOffsets: from, toOffset: to) }
+                }
+                .listStyle(.inset)
+                Divider()
+                HStack(spacing: 2) {
+                    Menu {
+                        Button("Floating dock") { addDock(template: .floating) }
+                        Button("Bottom-edge widget dock") { addDock(template: .widgets) }
+                        Button("Dock on every display (apps)") { addDock(template: .everyDisplay) }
+                        Button("Vertical side dock") { addDock(template: .side) }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("New dock")
+                    Button {
+                        duplicateSelected()
+                    } label: {
+                        Image(systemName: "plus.square.on.square")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Duplicate dock")
+                    .disabled(model.selectedDockID == nil)
+                    Button {
+                        deleteSelected()
+                    } label: {
+                        Image(systemName: "minus")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Delete dock")
+                    .disabled(model.selectedDockID == nil)
+                    Spacer()
+                }
+                .padding(8)
+            }
+            .frame(width: 230)
+            Divider()
+            if let id = model.selectedDockID, store.dockIndex(id) != nil {
+                DockEditorView(dockID: id)
+                    .id(id)
+            } else {
+                VStack(spacing: 10) {
+                    Image(systemName: "dock.rectangle").font(.system(size: 40)).foregroundStyle(.secondary)
+                    Text("Select a dock to edit it, or press + to create one.").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onAppear {
+            if model.selectedDockID == nil {
+                model.selectedDockID = store.state.docks.first?.id
+            }
+        }
+    }
+
+    private func summary(_ dock: DockConfig) -> String {
+        let place = dock.placement == .floating ? "Floating" : dock.edge.title
+        let screens: String
+        switch dock.displayMode {
+        case .main: screens = "main display"
+        case .all: screens = "every display"
+        case .specific: screens = "\(dock.displayIDs.count) display(s)"
+        }
+        return "\(place) · \(dock.items.count) items · \(screens)"
+    }
+
+    enum Template { case floating, widgets, everyDisplay, side }
+
+    private func addDock(template: Template) {
+        var dock = DockConfig()
+        dock.name = "Dock \(store.state.docks.count + 1)"
+        switch template {
+        case .floating:
+            dock.placement = .floating
+        case .widgets:
+            dock.edge = .bottom
+            dock.alignment = .trailing
+            dock.items = [.widget(.clock), .widget(.weather), .widget(.pomodoro)]
+        case .everyDisplay:
+            dock.displayMode = .all
+            dock.edge = .bottom
+            dock.alignment = .center
+            dock.avoidSystemDock = true
+            dock.showRunningApps = true
+            dock.name = "Every Display"
+        case .side:
+            dock.edge = .left
+            dock.alignment = .center
+            dock.tileSize = 42
+        }
+        store.state.docks.append(dock)
+        model.selectedDockID = dock.id
+    }
+
+    private func duplicateSelected() {
+        guard let id = model.selectedDockID, let i = store.dockIndex(id) else { return }
+        var copy = store.state.docks[i]
+        copy.id = UUID()
+        copy.name += " copy"
+        copy.items = copy.items.map { item in
+            var c = item
+            c.id = UUID()
+            return c
+        }
+        if copy.placement == .floating {
+            copy.floatX = min(0.9, copy.floatX + 0.05)
+            copy.floatY = max(0.05, copy.floatY - 0.05)
+        }
+        store.state.docks.append(copy)
+        model.selectedDockID = copy.id
+    }
+
+    private func deleteSelected() {
+        guard let id = model.selectedDockID, let dock = store.state.docks.first(where: { $0.id == id }) else { return }
+        if Prompt.confirm(title: "Delete “\(dock.name)”?", message: "Its items and layout are removed. This can't be undone.", confirm: "Delete") {
+            store.state.docks.removeAll { $0.id == id }
+            for i in store.state.profiles.indices {
+                store.state.profiles[i].enabledDockIDs.removeAll { $0 == id }
+            }
+            model.selectedDockID = store.state.docks.first?.id
+        }
+    }
+}
+
+enum DockEditorTab: String, CaseIterable, Identifiable {
+    case items, position, appearance, behavior
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
+struct DockEditorView: View {
+    let dockID: UUID
+    @ObservedObject private var store = HarborStore.shared
+    @State private var tab: DockEditorTab = .items
+
+    private var dock: Binding<DockConfig> {
+        Binding(
+            get: { HarborStore.shared.state.docks.first { $0.id == dockID } ?? DockConfig() },
+            set: { newValue in
+                if let i = HarborStore.shared.dockIndex(dockID) {
+                    HarborStore.shared.state.docks[i] = newValue
+                }
+            }
+        )
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                TextField("Dock name", text: dock.name)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 18, weight: .semibold))
+                Spacer()
+                Toggle("Enabled", isOn: dock.enabled).toggleStyle(.switch)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            Picker("", selection: $tab) {
+                ForEach(DockEditorTab.allCases) { t in
+                    Text(t.title).tag(t)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            Divider()
+            switch tab {
+            case .items: DockItemsEditor(dock: dock)
+            case .position: DockPositionEditor(dock: dock)
+            case .appearance: DockAppearanceEditor(dock: dock)
+            case .behavior: DockBehaviorEditor(dock: dock)
+            }
+        }
+    }
+}
+
+// MARK: - Items
+
+struct DockItemsEditor: View {
+    @Binding var dock: DockConfig
+    @ObservedObject private var running = RunningAppsMonitor.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Menu {
+                    Button("Applications…") { addApps() }
+                    Menu("Running App") {
+                        ForEach(running.apps, id: \.processIdentifier) { app in
+                            Button(app.localizedName ?? "App") {
+                                if let url = app.bundleURL { dock.items.append(.app(url: url)) }
+                            }
+                        }
+                    }
+                    Button("Folder…") { addFileSystem(directories: true) }
+                    Button("File…") { addFileSystem(directories: false) }
+                    Button("Web Link") {
+                        var link = DockItem(kind: .link)
+                        link.link = "https://"
+                        link.title = "Link"
+                        dock.items.append(link)
+                    }
+                    Button("App Group") {
+                        var group = DockItem(kind: .group)
+                        group.title = "Group"
+                        dock.items.append(group)
+                    }
+                    Divider()
+                    Button("Separator") { dock.items.append(DockItem(kind: .separator)) }
+                    Button("Spacer") { dock.items.append(DockItem(kind: .spacer)) }
+                    Button("Trash") { dock.items.append(DockItem(kind: .trash)) }
+                    Divider()
+                    Button("Copy Apps from macOS Dock") { importSystemDock() }
+                } label: {
+                    Label("Add Item", systemImage: "plus")
+                }
+                .fixedSize()
+                Menu {
+                    ForEach(WidgetKind.categories, id: \.self) { category in
+                        Section(category) {
+                            ForEach(WidgetKind.allCases.filter { $0.category == category }) { kind in
+                                Button {
+                                    dock.items.append(.widget(kind))
+                                } label: {
+                                    Label(kind.title, systemImage: kind.symbol)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Label("Add Widget", systemImage: "square.grid.2x2")
+                }
+                .fixedSize()
+                Spacer()
+                Text("Drag to reorder · drop apps or files on the dock itself")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+
+            List {
+                ForEach($dock.items) { $item in
+                    DockItemRow(item: $item) {
+                        let id = item.id
+                        dock.items.removeAll { $0.id == id }
+                    }
+                }
+                .onMove { from, to in dock.items.move(fromOffsets: from, toOffset: to) }
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
+                DropLoader.loadFileURLs(providers) { urls in
+                    for url in urls { dock.items.append(DockItem.fileSystem(url: url)) }
+                }
+                return true
+            }
+        }
+    }
+
+    private func addApps() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = "Add"
+        if panel.runModal() == .OK {
+            for url in panel.urls { dock.items.append(.app(url: url)) }
+        }
+    }
+
+    private func addFileSystem(directories: Bool) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = directories
+        panel.canChooseFiles = !directories
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        if panel.runModal() == .OK {
+            for url in panel.urls { dock.items.append(.fileSystem(url: url)) }
+        }
+    }
+
+    private func importSystemDock() {
+        let tiles = SystemDock.tiles(from: SystemDock.persistentApps)
+        for tile in tiles where tile.kind == .app && tile.path.hasSuffix(".app") {
+            let url = URL(fileURLWithPath: tile.path)
+            if !dock.items.contains(where: { $0.path == url.path }) {
+                dock.items.append(.app(url: url))
+            }
+        }
+    }
+}
+
+struct DockItemRow: View {
+    @Binding var item: DockItem
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+            icon.frame(width: 26, height: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                switch item.kind {
+                case .link:
+                    TextField("Title", text: $item.title).textFieldStyle(.plain).font(.system(size: 13, weight: .medium))
+                    TextField("https://example.com", text: $item.link).textFieldStyle(.roundedBorder).font(.caption)
+                case .group:
+                    TextField("Group name", text: $item.title).textFieldStyle(.plain).font(.system(size: 13, weight: .medium))
+                    Text("\(item.children.count) apps").font(.caption).foregroundStyle(.secondary)
+                default:
+                    Text(item.displayName).font(.system(size: 13, weight: .medium))
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+            }
+            Spacer()
+            if item.kind == .widget {
+                Toggle("Wide", isOn: $item.wide).toggleStyle(.checkbox)
+            }
+            if item.kind == .group {
+                Button("Add Apps…") { addGroupApps() }.controlSize(.small)
+                if !item.children.isEmpty {
+                    Button("Clear") { item.children.removeAll() }.controlSize(.small)
+                }
+            }
+            Button(action: onRemove) {
+                Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Remove from dock")
+        }
+        .padding(.vertical, 3)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        switch item.kind {
+        case .app, .folder, .file:
+            Image(nsImage: IconCache.icon(forPath: item.path)).resizable()
+        case .widget:
+            Image(systemName: item.widget.symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(WidgetStyle.gradient(for: item.widget)))
+        case .link: Image(systemName: "link.circle.fill").resizable().foregroundStyle(Color.accentColor)
+        case .group: Image(systemName: "square.grid.2x2.fill").resizable().foregroundStyle(Color.accentColor)
+        case .separator: Image(systemName: "poweron").resizable().aspectRatio(contentMode: .fit).foregroundStyle(.secondary)
+        case .spacer: Image(systemName: "arrow.left.and.right").resizable().aspectRatio(contentMode: .fit).foregroundStyle(.secondary)
+        case .trash: Image(nsImage: NSImage(named: NSImage.trashEmptyName) ?? NSImage()).resizable()
+        }
+    }
+
+    private var subtitle: String {
+        switch item.kind {
+        case .app, .folder, .file: return item.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+        case .widget: return "Widget · \(item.widget.category)"
+        case .separator: return "Thin divider"
+        case .spacer: return "Empty gap"
+        case .trash: return "Drop files to move them to the Trash"
+        default: return ""
+        }
+    }
+
+    private func addGroupApps() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = "Add to Group"
+        if panel.runModal() == .OK {
+            for url in panel.urls { item.children.append(.app(url: url)) }
+        }
+    }
+}
+
+// MARK: - Position
+
+struct DockPositionEditor: View {
+    @Binding var dock: DockConfig
+
+    var body: some View {
+        Form {
+            Section("Placement") {
+                Picker("Placement", selection: $dock.placement) {
+                    ForEach(DockPlacement.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if dock.placement == .edge {
+                    Picker("Screen edge", selection: $dock.edge) {
+                        ForEach(DockEdge.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Picker("Alignment", selection: $dock.alignment) {
+                        ForEach(DockAlignment.allCases) { Text($0.title(vertical: dock.edge.isVertical)).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    LabeledSlider(title: "Distance from edge", value: $dock.edgeGap, range: 0...120, unit: "pt")
+                    LabeledSlider(title: "Offset along edge", value: $dock.alongOffset, range: -600...600, unit: "pt")
+                    Toggle("Stay clear of the macOS Dock and menu bar", isOn: $dock.avoidSystemDock)
+                } else {
+                    Toggle("Vertical layout", isOn: $dock.floatVertical)
+                    LabeledSlider(title: "Horizontal position", value: $dock.floatX, range: 0...1, unit: "%", percent: true)
+                    LabeledSlider(title: "Vertical position", value: $dock.floatY, range: 0...1, unit: "%", percent: true)
+                    Text("Tip: drag the dock by its rim to move it anywhere.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Section("Displays") {
+                Picker("Show on", selection: $dock.displayMode) {
+                    ForEach(DisplayMode.allCases) { Text($0.title).tag($0) }
+                }
+                if dock.displayMode == .specific {
+                    ForEach(NSScreen.screens, id: \.harborID) { screen in
+                        Toggle(isOn: Binding(
+                            get: { dock.displayIDs.contains(screen.harborID) },
+                            set: { on in
+                                if on {
+                                    if !dock.displayIDs.contains(screen.harborID) { dock.displayIDs.append(screen.harborID) }
+                                } else {
+                                    dock.displayIDs.removeAll { $0 == screen.harborID }
+                                }
+                            }
+                        )) {
+                            VStack(alignment: .leading) {
+                                Text(screen.localizedName)
+                                Text("\(Int(screen.frame.width))×\(Int(screen.frame.height))\(screen.isBuiltIn ? " · built-in" : "")")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Text("Docks assigned to a disconnected display reappear when it reconnects.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Picker("Spaces", selection: $dock.spaceMode) {
+                    ForEach(SpaceMode.allCases) { Text($0.title).tag($0) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct LabeledSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var unit: String = ""
+    var percent: Bool = false
+    var step: Double? = nil
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                if let step = step {
+                    Slider(value: $value, in: range, step: step)
+                } else {
+                    Slider(value: $value, in: range)
+                }
+                Text(percent ? "\(Int(value * 100))\(unit)" : "\(Int(value))\(unit.isEmpty ? "" : " " + unit)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 56, alignment: .trailing)
+            }
+        }
+    }
+}
+
+// MARK: - Appearance
+
+struct DockAppearanceEditor: View {
+    @Binding var dock: DockConfig
+
+    var body: some View {
+        Form {
+            Section("Size") {
+                LabeledSlider(title: "Icon size", value: $dock.tileSize, range: 24...112, unit: "pt", step: 1)
+                LabeledSlider(title: "Spacing", value: $dock.spacing, range: 0...24, unit: "pt", step: 1)
+                LabeledSlider(title: "Padding", value: $dock.padding, range: 2...24, unit: "pt", step: 1)
+                Toggle("Magnify icons on hover", isOn: $dock.magnification)
+                if dock.magnification {
+                    LabeledSlider(title: "Magnification", value: $dock.magnificationScale, range: 1.1...2.2, unit: "×")
+                }
+            }
+            Section("Background") {
+                Picker("Style", selection: $dock.background) {
+                    ForEach(DockBackground.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if dock.background != .invisible {
+                    ColorPicker("Tint", selection: Binding(
+                        get: { Color(hex: dock.tintHex) },
+                        set: { dock.tintHex = NSColor($0).hexString }
+                    ), supportsOpacity: false)
+                    LabeledSlider(title: "Tint strength", value: $dock.tintOpacity, range: 0...1, unit: "%", percent: true)
+                    LabeledSlider(title: "Corner radius", value: $dock.cornerRadius, range: 0...40, unit: "pt", step: 1)
+                    Toggle("Border", isOn: $dock.showBorder)
+                    Toggle("Shadow", isOn: $dock.showShadow)
+                } else {
+                    Text("Invisible docks show only their icons, with no background.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Text("Presets")
+                    Spacer()
+                    Button("Midnight") { style("#101014", 0.75, .tinted) }
+                    Button("Frost") { style("#FFFFFF", 0.25, .glass) }
+                    Button("Ocean") { style("#0B4F8A", 0.6, .tinted) }
+                    Button("Sunset") { style("#C2410C", 0.55, .tinted) }
+                }
+                .controlSize(.small)
+            }
+            Section("Labels & indicators") {
+                Toggle("Show name on hover", isOn: $dock.showLabels)
+                Picker("Running indicator", selection: $dock.indicator) {
+                    ForEach(IndicatorStyle.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("Show notification badges", isOn: $dock.showBadges)
+                if dock.showBadges && !AXIsProcessTrusted() {
+                    Text("Badges are read from the macOS Dock and need Accessibility permission.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func style(_ hex: String, _ opacity: Double, _ bg: DockBackground) {
+        dock.tintHex = hex
+        dock.tintOpacity = opacity
+        dock.background = bg
+    }
+}
+
+// MARK: - Behavior
+
+struct DockBehaviorEditor: View {
+    @Binding var dock: DockConfig
+
+    var body: some View {
+        Form {
+            Section("Visibility") {
+                Toggle("Automatically hide and show", isOn: $dock.autoHide)
+                Toggle("Hide when an app is full screen", isOn: $dock.hideInFullScreen)
+                Toggle("Keep above other windows", isOn: $dock.alwaysOnTop)
+            }
+            Section("Apps") {
+                Toggle("Show running apps that aren't pinned", isOn: $dock.showRunningApps)
+                Toggle("Window previews on hover", isOn: $dock.windowPreviews)
+                if dock.windowPreviews && !CGPreflightScreenCaptureAccess() {
+                    Text("Thumbnails need Screen Recording permission. Without it Harbor lists window titles (with Accessibility).")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

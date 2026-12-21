@@ -10,8 +10,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Harbor",
-            path: "Sources/Harbor",
-            swiftSettings: [.unsafeFlags(["-swift-version", "5"])]
+            path: "Sources/Harbor"
         )
     ]
 )

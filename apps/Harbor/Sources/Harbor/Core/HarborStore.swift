@@ -1,0 +1,164 @@
+import AppKit
+import Combine
+
+/// Single source of truth for everything Harbor persists in state.json.
+@MainActor
+final class HarborStore: ObservableObject {
+    static let shared = HarborStore()
+
+    @Published var state: HarborState {
+        didSet {
+            if state != oldValue {
+                saver.schedule { [weak self] in
+                    guard let self = self else { return }
+                    Persistence.save(self.state, to: HarborStore.fileName)
+                }
+            }
+        }
+    }
+
+    static let fileName = "state.json"
+    private let saver = Debouncer(delay: 0.6)
+
+    private init() {
+        if let loaded = Persistence.load(HarborState.self, from: HarborStore.fileName) {
+            state = loaded
+        } else {
+            state = HarborStore.makeDefaultState()
+            Persistence.save(state, to: HarborStore.fileName)
+        }
+    }
+
+    func saveNow() {
+        saver.flush {
+            Persistence.save(state, to: HarborStore.fileName)
+        }
+    }
+
+    // MARK: Convenience accessors
+
+    var settings: AppSettings {
+        get { state.settings }
+        set { state.settings = newValue }
+    }
+
+    var widgets: WidgetSettings {
+        get { state.widgets }
+        set { state.widgets = newValue }
+    }
+
+    func dockIndex(_ id: UUID) -> Int? {
+        state.docks.firstIndex { $0.id == id }
+    }
+
+    func updateDock(_ id: UUID, _ change: (inout DockConfig) -> Void) {
+        guard let i = dockIndex(id) else { return }
+        var dock = state.docks[i]
+        change(&dock)
+        state.docks[i] = dock
+    }
+
+    func addItems(_ items: [DockItem], toDock id: UUID, at index: Int? = nil) {
+        updateDock(id) { dock in
+            let fresh = items.filter { new in
+                guard new.kind == .app || new.kind == .folder || new.kind == .file else { return true }
+                return !dock.items.contains { $0.path == new.path && $0.kind == new.kind }
+            }
+            if let index = index, index >= 0, index <= dock.items.count {
+                dock.items.insert(contentsOf: fresh, at: index)
+            } else {
+                dock.items.append(contentsOf: fresh)
+            }
+        }
+    }
+
+    func removeItem(_ itemID: UUID, fromDock id: UUID) {
+        updateDock(id) { dock in
+            dock.items.removeAll { $0.id == itemID }
+        }
+    }
+
+    // MARK: Profiles
+
+    func applyProfile(_ profileID: UUID) {
+        guard let profile = state.profiles.first(where: { $0.id == profileID }) else { return }
+        var docks = state.docks
+        for i in docks.indices {
+            docks[i].enabled = profile.enabledDockIDs.contains(docks[i].id)
+        }
+        state.docks = docks
+        state.activeProfileID = profileID
+    }
+
+    func saveCurrentAsProfile(named name: String) {
+        var profile = DockProfile()
+        profile.name = name
+        profile.enabledDockIDs = state.docks.filter { $0.enabled }.map { $0.id }
+        state.profiles.append(profile)
+        state.activeProfileID = profile.id
+    }
+
+    // MARK: Defaults
+
+    static func makeDefaultState() -> HarborState {
+        var s = HarborState()
+
+        var widgetDock = DockConfig()
+        widgetDock.name = "Widgets"
+        widgetDock.edge = .bottom
+        widgetDock.alignment = .leading
+        widgetDock.items = [
+            .widget(.clock),
+            .widget(.weather),
+            .widget(.systemStats),
+            .widget(.nowPlaying),
+            DockItem(kind: .separator),
+            .widget(.pomodoro),
+            .widget(.clipboard),
+            .widget(.shelf),
+            .widget(.notes)
+        ]
+
+        var appDock = DockConfig()
+        appDock.name = "Apps"
+        appDock.placement = .edge
+        appDock.edge = .right
+        appDock.alignment = .center
+        appDock.tileSize = 44
+        appDock.showRunningApps = true
+        var apps: [DockItem] = []
+        let candidates = [
+            "/System/Library/CoreServices/Finder.app",
+            "/Applications/Safari.app",
+            "/System/Applications/Mail.app",
+            "/System/Applications/Calendar.app",
+            "/System/Applications/Notes.app",
+            "/System/Applications/Music.app",
+            "/System/Applications/System Settings.app"
+        ]
+        for path in candidates where FileManager.default.fileExists(atPath: path) {
+            apps.append(.app(url: URL(fileURLWithPath: path)))
+        }
+        var downloads = DockItem(kind: .folder)
+        downloads.path = (NSHomeDirectory() as NSString).appendingPathComponent("Downloads")
+        apps.append(DockItem(kind: .separator))
+        apps.append(downloads)
+        apps.append(DockItem(kind: .trash))
+        appDock.items = apps
+        appDock.enabled = false
+
+        s.docks = [widgetDock, appDock]
+
+        var everything = DockProfile()
+        everything.name = "Everything"
+        everything.symbol = "square.grid.2x2"
+        everything.enabledDockIDs = [widgetDock.id, appDock.id]
+        var widgetsOnly = DockProfile()
+        widgetsOnly.name = "Widgets only"
+        widgetsOnly.symbol = "rectangle.3.group"
+        widgetsOnly.enabledDockIDs = [widgetDock.id]
+        s.profiles = [widgetsOnly, everything]
+        s.activeProfileID = widgetsOnly.id
+        return s
+    }
+}

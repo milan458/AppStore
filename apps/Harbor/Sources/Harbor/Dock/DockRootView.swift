@@ -1,0 +1,437 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct DockRootView: View {
+    @ObservedObject var model: DockViewModel
+
+    var body: some View {
+        let m = model.metrics
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            DockBackgroundView(config: model.config, targeted: model.dropTargeted)
+                .frame(width: m.bandRect.width, height: m.bandRect.height)
+                .offset(x: m.bandRect.minX, y: m.bandRect.minY)
+                .gesture(
+                    DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                        .onChanged { _ in
+                            if model.config.placement == .floating {
+                                model.controller?.dragChanged()
+                            }
+                        }
+                        .onEnded { _ in
+                            model.controller?.dragEnded()
+                        }
+                )
+                .onDrop(of: [UTType.fileURL], isTargeted: Binding(
+                    get: { model.dropTargeted },
+                    set: { model.dropTargeted = $0 }
+                )) { providers in
+                    let dockID = model.config.id
+                    DropLoader.loadFileURLs(providers) { urls in
+                        let items = urls.map { DockItem.fileSystem(url: $0) }
+                        HarborStore.shared.addItems(items, toDock: dockID)
+                    }
+                    return true
+                }
+            ForEach(model.items) { display in
+                if let rect = m.itemRects[display.id] {
+                    DockTileView(display: display, model: model)
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .zIndex(model.hoveredID == display.id ? 10 : 0)
+                }
+            }
+        }
+        .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
+    }
+}
+
+struct DockBackgroundView: View {
+    let config: DockConfig
+    let targeted: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CGFloat(config.cornerRadius), style: .continuous)
+        ZStack {
+            switch config.background {
+            case .glass:
+                VisualEffectBlur(material: .hudWindow)
+                    .clipShape(shape)
+                shape.fill(Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35))
+            case .tinted:
+                shape.fill(Color(hex: config.tintHex).opacity(config.tintOpacity))
+            case .invisible:
+                // Nearly transparent so the band still receives drops and drags.
+                shape.fill(Color.black.opacity(0.001))
+            }
+            if targeted {
+                shape.strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            } else if config.showBorder && config.background != .invisible {
+                shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
+            }
+        }
+        .compositingGroup()
+        .shadow(color: .black.opacity(config.showShadow && config.background != .invisible ? 0.28 : 0), radius: 8, y: 2)
+    }
+}
+
+struct VisualEffectBlur: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = material
+    }
+}
+
+/// One tile: icon (with magnification), label, running dot, badge, drops, context menu.
+struct DockTileView: View {
+    let display: DisplayItem
+    @ObservedObject var model: DockViewModel
+    @ObservedObject private var running = RunningAppsMonitor.shared
+    @ObservedObject private var badges = BadgeService.shared
+    @State private var dropTargeted = false
+
+    private var item: DockItem { display.item }
+
+    var body: some View {
+        let m = model.metrics
+        let magnifiable = !display.isPlaceholder && item.kind != .widget && item.kind != .separator && item.kind != .spacer
+        let scale = m.scale(for: display.id, mouseMain: model.mouseMain, magnifiable: magnifiable)
+        let hovered = model.hoveredID == display.id
+        let runningApp = running.runningApp(for: item)
+
+        tileContent(runningApp: runningApp, hovered: hovered)
+            .scaleEffect(item.kind == .widget && hovered ? 1.04 : scale, anchor: scaleAnchor(m.anchor))
+            .overlay(alignment: indicatorAlignment(m.anchor)) {
+                if runningApp != nil && model.config.indicator != .none {
+                    RunningIndicator(style: model.config.indicator, vertical: m.anchor.isVertical)
+                        .offset(indicatorOffset(m))
+                }
+            }
+            .overlay(alignment: labelAlignment(m.anchor)) {
+                if hovered && model.config.showLabels && item.kind != .separator && item.kind != .spacer && !display.isPlaceholder {
+                    labelView
+                        .fixedSize()
+                        .alignmentGuide(labelGuide(m.anchor).horizontal) { d in
+                            horizontalGuide(d, anchor: m.anchor, extra: m.tile * (scale - 1) + 8)
+                        }
+                        .alignmentGuide(labelGuide(m.anchor).vertical) { d in
+                            verticalGuide(d, anchor: m.anchor, extra: m.tile * (scale - 1) + 8)
+                        }
+                        .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if display.isPlaceholder {
+                    DockActions.showSettings(dockID: model.config.id)
+                } else {
+                    DockActions.primaryClick(display, controller: model.controller)
+                }
+            }
+            .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in
+                handleDrop(providers)
+            }
+            .contextMenu { contextMenu(runningApp: runningApp) }
+    }
+
+    // MARK: Content
+
+    @ViewBuilder
+    private func tileContent(runningApp: NSRunningApplication?, hovered: Bool) -> some View {
+        let m = model.metrics
+        if display.isPlaceholder {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                .overlay(
+                    VStack(spacing: 2) {
+                        Image(systemName: "plus")
+                        Text("Drop apps").font(.system(size: 9))
+                    }
+                    .foregroundStyle(.secondary)
+                )
+        } else {
+            switch item.kind {
+            case .app, .folder, .file:
+                ZStack(alignment: .topTrailing) {
+                    Image(nsImage: IconCache.icon(forPath: item.path))
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .opacity(item.kind == .app && !FileManager.default.fileExists(atPath: item.path) ? 0.35 : 1)
+                        .brightness(dropTargeted ? -0.15 : 0)
+                    if model.config.showBadges, item.kind == .app,
+                       let badge = badges.badge(for: item, running: runningApp) {
+                        BadgeView(text: badge, tile: m.tile)
+                    }
+                }
+            case .link:
+                LinkTileIcon(item: item)
+            case .group:
+                GroupTileIcon(item: item)
+            case .trash:
+                Image(nsImage: NSImage(named: NSImage.trashEmptyName) ?? NSImage())
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .brightness(dropTargeted ? -0.2 : 0)
+            case .separator:
+                if m.anchor.isVertical {
+                    Capsule().fill(Color.primary.opacity(0.25)).frame(width: m.tile * 0.8, height: 1.5)
+                } else {
+                    Capsule().fill(Color.primary.opacity(0.25)).frame(width: 1.5, height: m.tile * 0.8)
+                }
+            case .spacer:
+                Color.clear
+            case .widget:
+                WidgetTile(kind: item.widget, wide: item.wide, tile: m.tile, vertical: m.anchor.isVertical)
+            }
+        }
+    }
+
+    private var labelView: some View {
+        Text(item.kind == .app && display.isRunningExtra ? (item.title.isEmpty ? item.displayName : item.title) : item.displayName)
+            .font(.system(size: 12, weight: .medium))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.15)))
+    }
+
+    // MARK: Drops
+
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        let item = self.item
+        switch item.kind {
+        case .app:
+            DropLoader.loadFileURLs(providers) { urls in DockActions.open(urls: urls, withApp: item) }
+            return true
+        case .trash:
+            DropLoader.loadFileURLs(providers) { urls in DockActions.moveToTrash(urls) }
+            return true
+        case .folder:
+            DropLoader.loadFileURLs(providers) { urls in DockActions.copy(urls: urls, into: item.path) }
+            return true
+        case .widget where item.widget == .shelf:
+            DropLoader.loadFileURLs(providers) { urls in ShelfStore.shared.add(urls) }
+            return true
+        default:
+            let dockID = model.config.id
+            let index = model.config.items.firstIndex { $0.id == item.id }
+            DropLoader.loadFileURLs(providers) { urls in
+                let items = urls.map { DockItem.fileSystem(url: $0) }
+                HarborStore.shared.addItems(items, toDock: dockID, at: index.map { $0 + 1 })
+            }
+            return true
+        }
+    }
+
+    // MARK: Context menu
+
+    @ViewBuilder
+    private func contextMenu(runningApp: NSRunningApplication?) -> some View {
+        let dockID = model.config.id
+        if display.isPlaceholder {
+            Button("Dock Settings…") { DockActions.showSettings(dockID: dockID) }
+        } else {
+            switch item.kind {
+            case .app:
+                Button(runningApp == nil ? "Open" : "Show") { DockActions.openApp(item) }
+                if runningApp != nil {
+                    Button("Hide") { DockActions.hide(item) }
+                    Button("Quit") { DockActions.quit(item) }
+                }
+                Divider()
+                Button("Show in Finder") { DockActions.revealInFinder(item.path) }
+            case .folder, .file:
+                Button("Open") { NSWorkspace.shared.open(URL(fileURLWithPath: item.path)) }
+                Button("Show in Finder") { DockActions.revealInFinder(item.path) }
+            case .trash:
+                Button("Open Trash") { DockActions.openTrash() }
+            case .link:
+                Button("Open Link") { DockActions.primaryClick(display, controller: model.controller) }
+            case .widget:
+                Button("Open \(item.widget.title)") { DockActions.primaryClick(display, controller: model.controller) }
+                Button(item.wide ? "Make Compact" : "Make Wide") {
+                    HarborStore.shared.updateDock(dockID) { dock in
+                        if let i = dock.items.firstIndex(where: { $0.id == item.id }) {
+                            dock.items[i].wide.toggle()
+                        }
+                    }
+                }
+            default:
+                EmptyView()
+            }
+            Divider()
+            if display.isRunningExtra {
+                if item.kind == .app {
+                    Button("Keep in Dock") {
+                        var pinned = item
+                        pinned.id = UUID()
+                        pinned.title = ""
+                        HarborStore.shared.addItems([pinned], toDock: dockID)
+                    }
+                }
+            } else {
+                Button("Remove from Dock") { HarborStore.shared.removeItem(item.id, fromDock: dockID) }
+            }
+            Divider()
+            Button("Dock Settings…") { DockActions.showSettings(dockID: dockID) }
+        }
+    }
+
+    // MARK: Geometry helpers
+
+    private func scaleAnchor(_ a: AnchorSide) -> UnitPoint {
+        switch a {
+        case .bottom: return .bottom
+        case .top: return .top
+        case .left: return .leading
+        case .right: return .trailing
+        }
+    }
+
+    private func indicatorAlignment(_ a: AnchorSide) -> Alignment {
+        switch a {
+        case .bottom: return .bottom
+        case .top: return .top
+        case .left: return .leading
+        case .right: return .trailing
+        }
+    }
+
+    private func indicatorOffset(_ m: DockMetrics) -> CGSize {
+        let d = m.padding * 0.55
+        switch m.anchor {
+        case .bottom: return CGSize(width: 0, height: d)
+        case .top: return CGSize(width: 0, height: -d)
+        case .left: return CGSize(width: -d, height: 0)
+        case .right: return CGSize(width: d, height: 0)
+        }
+    }
+
+    private func labelAlignment(_ a: AnchorSide) -> Alignment {
+        switch a {
+        case .bottom: return .top
+        case .top: return .bottom
+        case .left: return .trailing
+        case .right: return .leading
+        }
+    }
+
+    private func labelGuide(_ a: AnchorSide) -> (horizontal: HorizontalAlignment, vertical: VerticalAlignment) {
+        switch a {
+        case .bottom: return (.center, .top)
+        case .top: return (.center, .bottom)
+        case .left: return (.trailing, .center)
+        case .right: return (.leading, .center)
+        }
+    }
+
+    private func horizontalGuide(_ d: ViewDimensions, anchor: AnchorSide, extra: CGFloat) -> CGFloat {
+        switch anchor {
+        case .bottom, .top: return d[HorizontalAlignment.center]
+        case .left: return d[HorizontalAlignment.leading] - extra
+        case .right: return d[HorizontalAlignment.trailing] + extra
+        }
+    }
+
+    private func verticalGuide(_ d: ViewDimensions, anchor: AnchorSide, extra: CGFloat) -> CGFloat {
+        switch anchor {
+        case .bottom: return d[VerticalAlignment.bottom] + extra
+        case .top: return d[VerticalAlignment.top] - extra
+        case .left, .right: return d[VerticalAlignment.center]
+        }
+    }
+}
+
+struct RunningIndicator: View {
+    let style: IndicatorStyle
+    let vertical: Bool
+
+    var body: some View {
+        switch style {
+        case .dot:
+            Circle().fill(Color.primary.opacity(0.75)).frame(width: 4, height: 4)
+        case .line:
+            if vertical {
+                Capsule().fill(Color.accentColor).frame(width: 3, height: 14)
+            } else {
+                Capsule().fill(Color.accentColor).frame(width: 14, height: 3)
+            }
+        case .none:
+            EmptyView()
+        }
+    }
+}
+
+struct BadgeView: View {
+    let text: String
+    let tile: CGFloat
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: max(9, tile * 0.22), weight: .bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .frame(minWidth: tile * 0.36, minHeight: tile * 0.36)
+            .background(Capsule().fill(Color.red))
+            .offset(x: tile * 0.08, y: -tile * 0.06)
+    }
+}
+
+struct LinkTileIcon: View {
+    let item: DockItem
+
+    var body: some View {
+        let host = URL(string: item.link.contains("://") ? item.link : "https://" + item.link)?.host ?? item.link
+        let hue = Double(host.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 360 }) / 360
+        let letter = String(host.replacingOccurrences(of: "www.", with: "").prefix(1)).uppercased()
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hue: hue, saturation: 0.55, brightness: 0.85),
+                                              Color(hue: hue, saturation: 0.7, brightness: 0.6)],
+                                     startPoint: .top, endPoint: .bottom))
+            VStack(spacing: 0) {
+                Text(letter.isEmpty ? "?" : letter)
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                Image(systemName: "link")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+        }
+        .padding(3)
+    }
+}
+
+struct GroupTileIcon: View {
+    let item: DockItem
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(.ultraThinMaterial)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.2))
+            let kids = Array(item.children.prefix(4))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)], spacing: 2) {
+                ForEach(kids) { child in
+                    Image(nsImage: IconCache.icon(forPath: child.path))
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                }
+            }
+            .padding(5)
+        }
+        .padding(2)
+    }
+}

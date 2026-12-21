@@ -1,15 +1,130 @@
 import AppKit
 import SwiftUI
+import Combine
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    var statusItem: NSStatusItem?
+    static weak var shared: AppDelegate?
+
+    private var menuBar: MenuBarController?
+    private var settingsWindow: NSWindow?
+    private var onboardingWindow: NSWindow?
+    let settingsModel = SettingsModel()
+    private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "Harbor")
-        let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Quit Harbor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-        item.menu = menu
-        statusItem = item
+        AppDelegate.shared = self
+        _ = HarborStore.shared
+        PresetManager.shared.ensureBackup()
+
+        menuBar = MenuBarController()
+        DockManager.shared.start()
+        BadgeService.shared.start()
+        ClipboardStore.shared.start()
+        AutomationEngine.shared.start()
+        WidgetServices.startAll()
+        HotkeyCenter.shared.applySettings()
+
+        HarborStore.shared.$state
+            .map { $0.settings.hotkeysEnabled }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { _ in
+                DispatchQueue.main.async {
+                    HotkeyCenter.shared.applySettings()
+                }
+            }
+            .store(in: &cancellables)
+
+        if !HarborStore.shared.settings.onboardingDone {
+            showOnboarding()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        HarborStore.shared.saveNow()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings(section: .general, dockID: nil)
+        return true
+    }
+
+    /// harbor://preset?name=Coding · harbor://profile?name=Work · harbor://toggle-docks · harbor://settings
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme?.lowercased() == "harbor" {
+            let host = url.host?.lowercased() ?? ""
+            let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            let name = comps?.queryItems?.first(where: { $0.name == "name" })?.value ?? ""
+            switch host {
+            case "preset":
+                PresetManager.shared.apply(named: name)
+            case "profile":
+                if let p = HarborStore.shared.state.profiles.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                    HarborStore.shared.applyProfile(p.id)
+                }
+            case "toggle-docks":
+                HarborStore.shared.state.settings.docksHidden.toggle()
+            case "show-docks":
+                HarborStore.shared.state.settings.docksHidden = false
+            case "hide-docks":
+                HarborStore.shared.state.settings.docksHidden = true
+            default:
+                showSettings(section: .general, dockID: nil)
+            }
+        }
+    }
+
+    // MARK: Windows
+
+    func showSettings(section: SettingsSection, dockID: UUID?) {
+        PopoverController.shared.close()
+        settingsModel.section = section
+        if let dockID = dockID {
+            settingsModel.selectedDockID = dockID
+        }
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 640),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.title = "Harbor Settings"
+            window.titlebarAppearsTransparent = true
+            window.toolbarStyle = .unified
+            window.isReleasedWhenClosed = false
+            window.minSize = NSSize(width: 820, height: 560)
+            window.contentViewController = NSHostingController(rootView: SettingsView(model: settingsModel))
+            window.setContentSize(NSSize(width: 920, height: 640))
+            window.center()
+            window.setFrameAutosaveName("HarborSettings")
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func showOnboarding() {
+        if onboardingWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 640),
+                                  styleMask: [.titled, .closable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.title = "Welcome to Harbor"
+            window.titlebarAppearsTransparent = true
+            window.isReleasedWhenClosed = false
+            window.contentViewController = NSHostingController(rootView: OnboardingView(onFinish: { [weak self] in
+                self?.finishOnboarding()
+            }))
+            window.setContentSize(NSSize(width: 640, height: 640))
+            window.center()
+            onboardingWindow = window
+        }
+        PermissionCenter.shared.startPolling()
+        NSApp.activate()
+        onboardingWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func finishOnboarding() {
+        HarborStore.shared.state.settings.onboardingDone = true
+        PermissionCenter.shared.stopPolling()
+        onboardingWindow?.close()
     }
 }

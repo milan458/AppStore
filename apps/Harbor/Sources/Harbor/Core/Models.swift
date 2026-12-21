@@ -1,0 +1,501 @@
+import Foundation
+import CoreGraphics
+
+// MARK: - Dock items
+
+enum DockItemKind: String, Codable, CaseIterable {
+    case app, folder, file, link, group, separator, spacer, trash, widget
+}
+
+struct DockItem: Codable, Identifiable, Equatable, Hashable {
+    var id = UUID()
+    var kind: DockItemKind = .app
+    /// File-system path for app, folder and file items.
+    var path: String = ""
+    /// Bundle identifier for app items (used to match running apps).
+    var bundleID: String = ""
+    /// URL string for link items.
+    var link: String = ""
+    /// Display name. Empty means "derive from path".
+    var title: String = ""
+    var widget: WidgetKind = .clock
+    /// Widgets can take two tiles.
+    var wide: Bool = false
+    /// Apps inside an app group.
+    var children: [DockItem] = []
+
+    init(kind: DockItemKind) {
+        self.kind = kind
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, path, bundleID, link, title, widget, wide, children
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = DockItem(kind: .app)
+        id = c.value(.id, d.id)
+        kind = c.value(.kind, d.kind)
+        path = c.value(.path, d.path)
+        bundleID = c.value(.bundleID, d.bundleID)
+        link = c.value(.link, d.link)
+        title = c.value(.title, d.title)
+        widget = c.value(.widget, d.widget)
+        wide = c.value(.wide, d.wide)
+        children = c.value(.children, d.children)
+    }
+
+    static func app(url: URL) -> DockItem {
+        var item = DockItem(kind: .app)
+        item.path = url.path
+        item.bundleID = Bundle(url: url)?.bundleIdentifier ?? ""
+        return item
+    }
+
+    static func fileSystem(url: URL) -> DockItem {
+        if url.pathExtension.lowercased() == "app" {
+            return .app(url: url)
+        }
+        var isDir: ObjCBool = false
+        FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+        var item = DockItem(kind: isDir.boolValue ? .folder : .file)
+        item.path = url.path
+        return item
+    }
+
+    static func widget(_ kind: WidgetKind) -> DockItem {
+        var item = DockItem(kind: .widget)
+        item.widget = kind
+        item.wide = kind.defaultWide
+        return item
+    }
+
+    var displayName: String {
+        if !title.isEmpty { return title }
+        switch kind {
+        case .app:
+            let name = (path as NSString).lastPathComponent
+            return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+        case .folder, .file:
+            return FileManager.default.displayName(atPath: path)
+        case .link:
+            return URL(string: link)?.host ?? link
+        case .group:
+            return "App Group"
+        case .separator:
+            return "Separator"
+        case .spacer:
+            return "Spacer"
+        case .trash:
+            return "Trash"
+        case .widget:
+            return widget.title
+        }
+    }
+}
+
+// MARK: - Dock configuration
+
+enum DockPlacement: String, Codable, CaseIterable, Identifiable {
+    case edge, floating
+    var id: String { rawValue }
+    var title: String { self == .edge ? "Screen edge" : "Floating" }
+}
+
+enum DockEdge: String, Codable, CaseIterable, Identifiable {
+    case bottom, top, left, right
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var isVertical: Bool { self == .left || self == .right }
+}
+
+enum DockAlignment: String, Codable, CaseIterable, Identifiable {
+    case leading, center, trailing
+    var id: String { rawValue }
+    func title(vertical: Bool) -> String {
+        switch self {
+        case .leading: return vertical ? "Top" : "Left"
+        case .center: return "Center"
+        case .trailing: return vertical ? "Bottom" : "Right"
+        }
+    }
+}
+
+enum DisplayMode: String, Codable, CaseIterable, Identifiable {
+    case main, all, specific
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .main: return "Main display"
+        case .all: return "Every display"
+        case .specific: return "Chosen displays"
+        }
+    }
+}
+
+enum SpaceMode: String, Codable, CaseIterable, Identifiable {
+    case allSpaces, currentSpace
+    var id: String { rawValue }
+    var title: String { self == .allSpaces ? "All Spaces" : "Only the Space it opened on" }
+}
+
+enum DockBackground: String, Codable, CaseIterable, Identifiable {
+    case glass, tinted, invisible
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .glass: return "Glass"
+        case .tinted: return "Tinted"
+        case .invisible: return "Invisible"
+        }
+    }
+}
+
+enum IndicatorStyle: String, Codable, CaseIterable, Identifiable {
+    case dot, line, none
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
+struct DockConfig: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name = "Dock"
+    var enabled = true
+    var items: [DockItem] = []
+
+    // Placement
+    var placement: DockPlacement = .edge
+    var edge: DockEdge = .bottom
+    var alignment: DockAlignment = .leading
+    var edgeGap: Double = 4
+    var alongOffset: Double = 8
+    var avoidSystemDock = false
+    var floatX: Double = 0.35
+    var floatY: Double = 0.45
+    var floatVertical = false
+
+    // Displays and Spaces
+    var displayMode: DisplayMode = .main
+    var displayIDs: [String] = []
+    var spaceMode: SpaceMode = .allSpaces
+
+    // Appearance
+    var tileSize: Double = 48
+    var spacing: Double = 6
+    var padding: Double = 8
+    var cornerRadius: Double = 18
+    var background: DockBackground = .glass
+    var tintHex = "#1C1C1E"
+    var tintOpacity: Double = 0.6
+    var showBorder = true
+    var showShadow = true
+    var magnification = true
+    var magnificationScale: Double = 1.45
+    var showLabels = true
+    var indicator: IndicatorStyle = .dot
+
+    // Behavior
+    var autoHide = false
+    var hideInFullScreen = true
+    var showRunningApps = false
+    var showBadges = true
+    var windowPreviews = true
+    var alwaysOnTop = true
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, enabled, items, placement, edge, alignment, edgeGap, alongOffset, avoidSystemDock
+        case floatX, floatY, floatVertical, displayMode, displayIDs, spaceMode
+        case tileSize, spacing, padding, cornerRadius, background, tintHex, tintOpacity, showBorder, showShadow
+        case magnification, magnificationScale, showLabels, indicator
+        case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = DockConfig()
+        id = c.value(.id, d.id)
+        name = c.value(.name, d.name)
+        enabled = c.value(.enabled, d.enabled)
+        items = c.value(.items, d.items)
+        placement = c.value(.placement, d.placement)
+        edge = c.value(.edge, d.edge)
+        alignment = c.value(.alignment, d.alignment)
+        edgeGap = c.value(.edgeGap, d.edgeGap)
+        alongOffset = c.value(.alongOffset, d.alongOffset)
+        avoidSystemDock = c.value(.avoidSystemDock, d.avoidSystemDock)
+        floatX = c.value(.floatX, d.floatX)
+        floatY = c.value(.floatY, d.floatY)
+        floatVertical = c.value(.floatVertical, d.floatVertical)
+        displayMode = c.value(.displayMode, d.displayMode)
+        displayIDs = c.value(.displayIDs, d.displayIDs)
+        spaceMode = c.value(.spaceMode, d.spaceMode)
+        tileSize = c.value(.tileSize, d.tileSize)
+        spacing = c.value(.spacing, d.spacing)
+        padding = c.value(.padding, d.padding)
+        cornerRadius = c.value(.cornerRadius, d.cornerRadius)
+        background = c.value(.background, d.background)
+        tintHex = c.value(.tintHex, d.tintHex)
+        tintOpacity = c.value(.tintOpacity, d.tintOpacity)
+        showBorder = c.value(.showBorder, d.showBorder)
+        showShadow = c.value(.showShadow, d.showShadow)
+        magnification = c.value(.magnification, d.magnification)
+        magnificationScale = c.value(.magnificationScale, d.magnificationScale)
+        showLabels = c.value(.showLabels, d.showLabels)
+        indicator = c.value(.indicator, d.indicator)
+        autoHide = c.value(.autoHide, d.autoHide)
+        hideInFullScreen = c.value(.hideInFullScreen, d.hideInFullScreen)
+        showRunningApps = c.value(.showRunningApps, d.showRunningApps)
+        showBadges = c.value(.showBadges, d.showBadges)
+        windowPreviews = c.value(.windowPreviews, d.windowPreviews)
+        alwaysOnTop = c.value(.alwaysOnTop, d.alwaysOnTop)
+    }
+
+    /// Orientation of the item row.
+    var isVertical: Bool {
+        placement == .edge ? edge.isVertical : floatVertical
+    }
+}
+
+// MARK: - Harbor dock profiles (which Harbor docks are on)
+
+struct DockProfile: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name = "Profile"
+    var symbol = "square.stack.3d.up"
+    var enabledDockIDs: [UUID] = []
+}
+
+// MARK: - App settings
+
+struct AppSettings: Codable, Equatable {
+    var onboardingDone = false
+    var docksHidden = false
+    var hotkeysEnabled = true
+    var clickFrontmostAppHides = false
+    var previewHoverDelay: Double = 0.45
+    var previewCurrentSpaceOnly = false
+    var previewSize: Double = 200
+    var confirmBeforeApplyingPreset = false
+    var restartDockQuietly = true
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
+        case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AppSettings()
+        onboardingDone = c.value(.onboardingDone, d.onboardingDone)
+        docksHidden = c.value(.docksHidden, d.docksHidden)
+        hotkeysEnabled = c.value(.hotkeysEnabled, d.hotkeysEnabled)
+        clickFrontmostAppHides = c.value(.clickFrontmostAppHides, d.clickFrontmostAppHides)
+        previewHoverDelay = c.value(.previewHoverDelay, d.previewHoverDelay)
+        previewCurrentSpaceOnly = c.value(.previewCurrentSpaceOnly, d.previewCurrentSpaceOnly)
+        previewSize = c.value(.previewSize, d.previewSize)
+        confirmBeforeApplyingPreset = c.value(.confirmBeforeApplyingPreset, d.confirmBeforeApplyingPreset)
+        restartDockQuietly = c.value(.restartDockQuietly, d.restartDockQuietly)
+    }
+}
+
+// MARK: - Widget settings
+
+struct WidgetSettings: Codable, Equatable {
+    // Weather
+    var weatherCity = ""
+    var weatherLatitude: Double = 0
+    var weatherLongitude: Double = 0
+    var weatherFahrenheit = false
+    // Pomodoro
+    var pomodoroWork: Double = 25
+    var pomodoroShortBreak: Double = 5
+    var pomodoroLongBreak: Double = 15
+    var pomodoroRoundsBeforeLong = 4
+    var pomodoroAutoStartNext = false
+    var pomodoroSound = true
+    // Water
+    var waterGoalGlasses = 8
+    var waterGlassML = 250
+    var waterReminderMinutes = 60
+    var waterRemindersOn = false
+    // Clock
+    var worldClocks: [String] = ["America/New_York", "Europe/London", "Asia/Tokyo"]
+    var clock24Hour = false
+    var clockShowSeconds = false
+    // Clipboard
+    var clipboardMaxItems = 50
+    var clipboardIgnoreConcealed = true
+    var clipboardPasteOnClick = false
+    // Downloads
+    var downloadsCount = 12
+    // Calendar
+    var calendarDaysAhead = 3
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case weatherCity, weatherLatitude, weatherLongitude, weatherFahrenheit
+        case pomodoroWork, pomodoroShortBreak, pomodoroLongBreak, pomodoroRoundsBeforeLong, pomodoroAutoStartNext, pomodoroSound
+        case waterGoalGlasses, waterGlassML, waterReminderMinutes, waterRemindersOn
+        case worldClocks, clock24Hour, clockShowSeconds
+        case clipboardMaxItems, clipboardIgnoreConcealed, clipboardPasteOnClick
+        case downloadsCount, calendarDaysAhead
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = WidgetSettings()
+        weatherCity = c.value(.weatherCity, d.weatherCity)
+        weatherLatitude = c.value(.weatherLatitude, d.weatherLatitude)
+        weatherLongitude = c.value(.weatherLongitude, d.weatherLongitude)
+        weatherFahrenheit = c.value(.weatherFahrenheit, d.weatherFahrenheit)
+        pomodoroWork = c.value(.pomodoroWork, d.pomodoroWork)
+        pomodoroShortBreak = c.value(.pomodoroShortBreak, d.pomodoroShortBreak)
+        pomodoroLongBreak = c.value(.pomodoroLongBreak, d.pomodoroLongBreak)
+        pomodoroRoundsBeforeLong = c.value(.pomodoroRoundsBeforeLong, d.pomodoroRoundsBeforeLong)
+        pomodoroAutoStartNext = c.value(.pomodoroAutoStartNext, d.pomodoroAutoStartNext)
+        pomodoroSound = c.value(.pomodoroSound, d.pomodoroSound)
+        waterGoalGlasses = c.value(.waterGoalGlasses, d.waterGoalGlasses)
+        waterGlassML = c.value(.waterGlassML, d.waterGlassML)
+        waterReminderMinutes = c.value(.waterReminderMinutes, d.waterReminderMinutes)
+        waterRemindersOn = c.value(.waterRemindersOn, d.waterRemindersOn)
+        worldClocks = c.value(.worldClocks, d.worldClocks)
+        clock24Hour = c.value(.clock24Hour, d.clock24Hour)
+        clockShowSeconds = c.value(.clockShowSeconds, d.clockShowSeconds)
+        clipboardMaxItems = c.value(.clipboardMaxItems, d.clipboardMaxItems)
+        clipboardIgnoreConcealed = c.value(.clipboardIgnoreConcealed, d.clipboardIgnoreConcealed)
+        clipboardPasteOnClick = c.value(.clipboardPasteOnClick, d.clipboardPasteOnClick)
+        downloadsCount = c.value(.downloadsCount, d.downloadsCount)
+        calendarDaysAhead = c.value(.calendarDaysAhead, d.calendarDaysAhead)
+    }
+}
+
+// MARK: - System Dock presets (the real macOS Dock)
+
+enum PresetTileKind: String, Codable {
+    case app, spacer, smallSpacer, other
+}
+
+struct PresetTile: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var kind: PresetTileKind = .app
+    var label = ""
+    var path = ""
+    /// The original tile dictionary from com.apple.dock, as a binary plist.
+    var raw: Data? = nil
+}
+
+struct SystemDockPreset: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name = "Preset"
+    var symbol = "dock.rectangle"
+    var tiles: [PresetTile] = []
+    /// Right-hand side of the Dock (folders, stacks), as a binary plist array.
+    var others: Data? = nil
+    var includeOthers = true
+    // Optional Dock settings applied with the preset.
+    var applySettings = false
+    var autohide = false
+    var tileSize: Double = 48
+    var magnification = false
+    var orientation = "bottom"
+    var showRecents = false
+    // Extras
+    var launchApps: [String] = []
+    var wallpaperPath = ""
+    var harborProfileID: UUID? = nil
+    var createdAt = Date()
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, symbol, tiles, others, includeOthers, applySettings, autohide, tileSize, magnification
+        case orientation, showRecents, launchApps, wallpaperPath, harborProfileID, createdAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = SystemDockPreset()
+        id = c.value(.id, d.id)
+        name = c.value(.name, d.name)
+        symbol = c.value(.symbol, d.symbol)
+        tiles = c.value(.tiles, d.tiles)
+        others = c.value(.others, d.others)
+        includeOthers = c.value(.includeOthers, d.includeOthers)
+        applySettings = c.value(.applySettings, d.applySettings)
+        autohide = c.value(.autohide, d.autohide)
+        tileSize = c.value(.tileSize, d.tileSize)
+        magnification = c.value(.magnification, d.magnification)
+        orientation = c.value(.orientation, d.orientation)
+        showRecents = c.value(.showRecents, d.showRecents)
+        launchApps = c.value(.launchApps, d.launchApps)
+        wallpaperPath = c.value(.wallpaperPath, d.wallpaperPath)
+        harborProfileID = c.value(.harborProfileID, d.harborProfileID)
+        createdAt = c.value(.createdAt, d.createdAt)
+    }
+}
+
+// MARK: - Automation rules
+
+enum RuleTrigger: String, Codable, CaseIterable, Identifiable {
+    case appLaunched, appActivated, externalDisplayConnected, externalDisplayDisconnected, time
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .appLaunched: return "When an app launches"
+        case .appActivated: return "When an app comes to the front"
+        case .externalDisplayConnected: return "When an external display connects"
+        case .externalDisplayDisconnected: return "When the last external display disconnects"
+        case .time: return "At a time of day"
+        }
+    }
+}
+
+struct AutomationRule: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var enabled = true
+    var trigger: RuleTrigger = .appLaunched
+    var appBundleID = ""
+    var appName = ""
+    var hour = 9
+    var minute = 0
+    /// 1 = Sunday ... 7 = Saturday (Calendar weekday numbers).
+    var weekdays: [Int] = [2, 3, 4, 5, 6]
+    var presetID: UUID? = nil
+    var profileID: UUID? = nil
+}
+
+// MARK: - Whole persisted state
+
+struct HarborState: Codable, Equatable {
+    var settings = AppSettings()
+    var docks: [DockConfig] = []
+    var profiles: [DockProfile] = []
+    var activeProfileID: UUID? = nil
+    var presets: [SystemDockPreset] = []
+    var rules: [AutomationRule] = []
+    var widgets = WidgetSettings()
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case settings, docks, profiles, activeProfileID, presets, rules, widgets
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = HarborState()
+        settings = c.value(.settings, d.settings)
+        docks = c.value(.docks, d.docks)
+        profiles = c.value(.profiles, d.profiles)
+        activeProfileID = c.value(.activeProfileID, d.activeProfileID)
+        presets = c.value(.presets, d.presets)
+        rules = c.value(.rules, d.rules)
+        widgets = c.value(.widgets, d.widgets)
+    }
+}
