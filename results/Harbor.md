@@ -1,7 +1,7 @@
 # Harbor: PASSED
 branch: main
-commit: c7757569b96ad9851bc690a4eb9a119ee331b49c
-date: 2026-12-21T10:10:59Z
+commit: eba8d108d51c50a3cc87b562d029687cf27e0cce
+date: 2026-12-21T12:20:03Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: a6112307c886ed66292a9304cd50ebb8
+Build description signature: bfff5490e890348bc93dbab8e4d1085a
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/a6112307c886ed66292a9304cd50ebb8.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/bfff5490e890348bc93dbab8e4d1085a.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -22,8 +22,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Write Harbor_const_extract_protocols.json (x86_64)
 0%: Write Harbor.SwiftFileList (x86_64)
 0%: Write Harbor.LinkFileList (x86_64)
@@ -34,10 +34,10 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write Harbor-OutputFileMap.json (arm64)
 0%: Write Harbor.DependencyStaticMetadataFileList
 0%: Write Harbor.DependencyMetadataFileList
-51%: Planning Swift module Harbor (arm64)
 51%: Planning Swift module Harbor (x86_64)
-92%: Link Harbor (x86_64)
-95%: Link Harbor (arm64)
+51%: Planning Swift module Harbor (arm64)
+92%: Link Harbor (arm64)
+95%: Link Harbor (x86_64)
 98%: Create universal binary Harbor
 98%: Generate Harbor.dSYM for Harbor
 99%: Register execution policy exception for Harbor
