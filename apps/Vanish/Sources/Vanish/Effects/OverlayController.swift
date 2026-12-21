@@ -81,8 +81,8 @@ final class OverlayController {
         let bounds = view.bounds
 
         if preferMetal, let effect = OverlayController.metalEffect(for: style), MetalRenderer.shared.isReady,
-           let metalView = MetalEffectView(frame: view.bounds, effect: effect, image: image, rect: local,
-                                           duration: duration, scale: scale) {
+           let metalView = MetalRenderer.makeView(effect, image: image, rect: local, bounds: view.bounds,
+                                                  duration: duration, scale: scale) {
             view.addSubview(metalView)
             metalView.onFirstFrame = {
                 CATransaction.begin()

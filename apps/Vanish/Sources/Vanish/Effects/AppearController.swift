@@ -144,8 +144,8 @@ extension OverlayController {
         var total = d
         var metalView: MetalEffectView?
         if effect == .materialise, covered, preferMetal, MetalRenderer.shared.isReady,
-           let mv = MetalEffectView(frame: view.bounds, effect: .materialise, image: image, rect: rect,
-                                    duration: d, scale: screen.backingScaleFactor) {
+           let mv = MetalRenderer.makeView(.materialise, image: image, rect: rect, bounds: view.bounds,
+                                           duration: d, scale: screen.backingScaleFactor) {
             view.addSubview(mv)
             mv.begin(at: CACurrentMediaTime())
             metalView = mv

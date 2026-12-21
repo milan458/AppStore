@@ -162,6 +162,32 @@ final class MetalRenderer {
         }
     }
 
+    /// The part of the overlay (top-left coordinates, like `rect`) the effect can draw into,
+    /// so the MTKView's drawable is no bigger than needed.
+    static func region(_ effect: MetalEffect, rect: CGRect, bounds: CGRect) -> CGRect {
+        let area: CGRect
+        switch effect {
+        case .dust, .materialise:
+            area = rect.insetBy(dx: -230, dy: -230)
+        case .melt:
+            area = CGRect(x: rect.minX - 10, y: rect.minY, width: rect.width + 20, height: max(bounds.maxY - rect.minY, 1))
+        }
+        let clipped = area.intersection(bounds).integral
+        return clipped.isNull || clipped.width < 1 || clipped.height < 1 ? bounds : clipped
+    }
+
+    /// Builds the MTKView for `effect` over `rect` (top-left coordinates in a container view of
+    /// size `bounds`), sized to the effect's region. Nil when Metal is not ready.
+    static func makeView(_ effect: MetalEffect, image: CGImage, rect: CGRect, bounds: CGRect,
+                         duration: Double, scale: CGFloat) -> MetalEffectView? {
+        let area = region(effect, rect: rect, bounds: bounds)
+        // AppKit views are bottom-left based; the shaders work in the region's top-left space.
+        let frame = CGRect(x: area.minX, y: bounds.height - area.maxY, width: area.width, height: area.height)
+        let localRect = rect.offsetBy(dx: -area.minX, dy: -area.minY)
+        return MetalEffectView(frame: frame, effect: effect, image: image, rect: localRect,
+                               duration: duration, scale: scale)
+    }
+
     /// The `dur` uniform the shaders get.
     static func shaderDuration(_ effect: MetalEffect, duration: Double) -> Double {
         switch effect {
