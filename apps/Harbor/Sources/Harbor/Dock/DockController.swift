@@ -201,14 +201,23 @@ final class DockController {
             } else {
                 y = area.maxY - gap - size.height + m.margin
             }
-            if m.anchor == .bottom && c.besideSystemDock && !c.avoidSystemDock,
-               let dockFrame = SystemDockGeometry.frame,
-               dockFrame.width > dockFrame.height,
-               dockFrame.intersects(screenFrame),
-               dockFrame.minY < screenFrame.minY + screenFrame.height / 4 {
-                let candidate = dockFrame.minX - 10 - size.width + m.margin
-                if candidate >= screenFrame.minX - m.margin {
-                    x = candidate
+            if m.anchor == .bottom && c.besideSystemDock && !c.avoidSystemDock {
+                var placed = false
+                if let dockFrame = SystemDockGeometry.frame,
+                   dockFrame.width > dockFrame.height,
+                   dockFrame.intersects(screenFrame),
+                   dockFrame.minY < screenFrame.minY + screenFrame.height / 4 {
+                    let candidate = dockFrame.minX - 10 - size.width + m.margin
+                    if candidate >= screenFrame.minX - m.margin {
+                        x = candidate
+                        placed = true
+                    }
+                }
+                if !placed {
+                    // Can't see the macOS Dock (no Accessibility, or no room beside it):
+                    // sit just above it so the two never overlap.
+                    return NSPoint(x: min(max(x, screenFrame.minX - m.margin), screenFrame.maxX - size.width + m.margin),
+                                   y: visibleFrame.minY + gap - m.margin)
                 }
             }
             x = min(max(x, screenFrame.minX - m.margin), screenFrame.maxX - size.width + m.margin)

@@ -43,12 +43,15 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
         }
+        // Detach first so the old popover's delayed didClose can't clear a newer one.
+        popover?.delegate = nil
         popover?.performClose(nil)
         popover = nil
         ownerDockID = nil
     }
 
     func popoverDidClose(_ notification: Notification) {
+        guard let closed = notification.object as? NSPopover, closed === popover else { return }
         if let monitor = monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
