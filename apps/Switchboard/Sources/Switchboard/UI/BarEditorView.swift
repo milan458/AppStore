@@ -1,0 +1,421 @@
+import AppKit
+import SwiftUI
+
+struct BarEditorView: View {
+    @ObservedObject var store: ConfigStore
+    @ObservedObject var state: EditorState
+    let barID: UUID
+
+    var bar: Binding<BarItem> { store.barBinding(barID) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            switch state.tab {
+            case .menu:
+                HStack(spacing: 0) {
+                    MenuLevelView(store: store, state: state, barID: barID)
+                        .frame(minWidth: 300, maxWidth: .infinity)
+                    Divider()
+                    NodeInspector(store: store, state: state, barID: barID)
+                        .frame(width: 400)
+                }
+            case .item:
+                BarSettingsForm(bar: bar)
+            case .live:
+                LiveSettingsForm(store: store, bar: bar)
+            }
+        }
+    }
+
+    var header: some View {
+        HStack(spacing: 12) {
+            SymbolView(name: bar.wrappedValue.symbol.isEmpty ? "text.alignleft" : bar.wrappedValue.symbol, tintHex: bar.wrappedValue.tintHex, size: 18)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.12)))
+            TextField("Name", text: bar.name)
+                .textFieldStyle(.plain)
+                .font(.title3.weight(.semibold))
+                .frame(maxWidth: 260)
+            Spacer()
+            Picker("", selection: $state.tab) {
+                ForEach(BarTab.allCases) { t in
+                    Text(t.rawValue).tag(t)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 330)
+            Toggle("Visible", isOn: bar.isVisible)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+}
+
+// MARK: - Menu level (list of nodes)
+
+struct MenuLevelView: View {
+    @ObservedObject var store: ConfigStore
+    @ObservedObject var state: EditorState
+    let barID: UUID
+
+    var parentID: UUID? { state.path.last }
+    var nodes: [MenuNode] { store.nodes(bar: barID, parent: parentID) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            breadcrumb
+            List(selection: $state.selectedNode) {
+                ForEach(nodes) { node in
+                    NodeRow(node: node, openSubmenu: { open(node) })
+                        .tag(node.id)
+                        .contextMenu { contextMenu(for: node) }
+                }
+                .onMove { from, to in
+                    var list = nodes
+                    list.move(fromOffsets: from, toOffset: to)
+                    store.setNodes(bar: barID, parent: parentID, list)
+                }
+                .onDelete { offsets in
+                    var list = nodes
+                    list.remove(atOffsets: offsets)
+                    store.setNodes(bar: barID, parent: parentID, list)
+                }
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: false))
+            .overlay {
+                if nodes.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "list.bullet.rectangle").font(.largeTitle).foregroundStyle(.tertiary)
+                        Text(parentID == nil ? "This menu is empty" : "This submenu is empty").foregroundStyle(.secondary)
+                        Text("Add an action below.").font(.caption).foregroundStyle(.tertiary)
+                    }
+                }
+            }
+            Divider()
+            bottomBar
+        }
+    }
+
+    var breadcrumb: some View {
+        HStack(spacing: 4) {
+            Button {
+                state.path = []
+                state.selectedNode = nil
+            } label: {
+                Label(store.bar(barID)?.name ?? "Menu", systemImage: "menubar.rectangle")
+            }
+            .buttonStyle(.borderless)
+            .disabled(state.path.isEmpty)
+            ForEach(Array(state.path.enumerated()), id: \.element) { idx, id in
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                Button(store.node(id)?.title ?? "Submenu") {
+                    state.path = Array(state.path.prefix(idx + 1))
+                    state.selectedNode = nil
+                }
+                .buttonStyle(.borderless)
+                .disabled(idx == state.path.count - 1)
+            }
+            Spacer()
+        }
+        .font(.callout)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+    }
+
+    var bottomBar: some View {
+        HStack(spacing: 8) {
+            Menu {
+                Button("Action") { add(MenuNode(kind: .action, title: "New Action", symbol: "bolt", steps: [])) }
+                Button("Submenu") { add(MenuNode(kind: .submenu, title: "New Submenu", symbol: "folder")) }
+                Button("Section Header") { add(.header("Section")) }
+                Button("Separator") { add(.separator()) }
+                Divider()
+                Menu("Quick Add") {
+                    ForEach(StepCategory.allCases, id: \.self) { cat in
+                        Section(cat.rawValue) {
+                            ForEach(StepType.allCases.filter { $0.category == cat }) { t in
+                                Button(t.label) { quickAdd(t) }
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label("Add", systemImage: "plus")
+            }
+            .fixedSize()
+            Button {
+                if let id = state.selectedNode, let newID = store.duplicateNode(id) { state.selectedNode = newID }
+            } label: {
+                Image(systemName: "plus.square.on.square")
+            }
+            .help("Duplicate")
+            .disabled(state.selectedNode == nil)
+            Button {
+                if let id = state.selectedNode {
+                    store.removeNode(id)
+                    state.selectedNode = nil
+                }
+            } label: {
+                Image(systemName: "trash")
+            }
+            .help("Delete")
+            .disabled(state.selectedNode == nil)
+            Spacer()
+            if let id = state.selectedNode, let n = store.node(id), n.kind == .action {
+                Button {
+                    ActionRunner.shared.run(node: n)
+                } label: {
+                    Label("Run", systemImage: "play.fill")
+                }
+                .help("Run this action now")
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .padding(10)
+    }
+
+    @ViewBuilder
+    func contextMenu(for node: MenuNode) -> some View {
+        if node.kind == .action {
+            Button("Run Now") { ActionRunner.shared.run(node: node) }
+            Button("Copy Link") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(URLRouter.link(for: node), forType: .string)
+            }
+            Divider()
+        }
+        if node.kind == .submenu {
+            Button("Open Submenu") { open(node) }
+            Divider()
+        }
+        Button("Duplicate") {
+            if let newID = store.duplicateNode(node.id) { state.selectedNode = newID }
+        }
+        Menu("Move To") {
+            moveTargets(for: node)
+        }
+        Button(node.isHidden ? "Show in Menu" : "Hide from Menu") {
+            store.updateNode(node.id) { $0.isHidden.toggle() }
+        }
+        Divider()
+        Button("Delete", role: .destructive) {
+            store.removeNode(node.id)
+            if state.selectedNode == node.id { state.selectedNode = nil }
+        }
+    }
+
+    @ViewBuilder
+    func moveTargets(for node: MenuNode) -> some View {
+        let forbidden = Set([node.id] + node.children.allNodes().map { $0.id })
+        ForEach(store.config.bars) { bar in
+            Section(bar.name) {
+                Button("Top Level") { move(node, toBar: bar.id, parent: nil) }
+                    .disabled(bar.id == barID && parentID == nil)
+                ForEach(bar.nodes.allNodes().filter { $0.kind == .submenu && !forbidden.contains($0.id) }) { sub in
+                    Button("› " + sub.title) { move(node, toBar: bar.id, parent: sub.id) }
+                        .disabled(bar.id == barID && parentID == sub.id)
+                }
+            }
+        }
+    }
+
+    func move(_ node: MenuNode, toBar: UUID, parent: UUID?) {
+        guard let current = store.node(node.id) else { return }
+        store.removeNode(node.id)
+        store.appendNode(bar: toBar, parent: parent, current)
+        if state.selectedNode == node.id { state.selectedNode = nil }
+    }
+
+    func open(_ node: MenuNode) {
+        guard node.kind == .submenu else { return }
+        state.path.append(node.id)
+        state.selectedNode = nil
+    }
+
+    func add(_ node: MenuNode) {
+        store.appendNode(bar: barID, parent: parentID, node)
+        state.selectedNode = node.id
+    }
+
+    func quickAdd(_ type: StepType) {
+        var step = Step(type: type)
+        if type == .shellScript { step.text = "echo \"Hello from Switchboard\"" }
+        let node = MenuNode(kind: .action, title: type.label, symbol: type.symbol, steps: [step])
+        add(node)
+    }
+}
+
+struct NodeRow: View {
+    let node: MenuNode
+    var openSubmenu: () -> Void
+
+    var body: some View {
+        switch node.kind {
+        case .separator:
+            HStack {
+                Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
+                Text("Separator").font(.caption2).foregroundStyle(.tertiary)
+                Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
+            }
+            .padding(.vertical, 4)
+            .opacity(node.isHidden ? 0.4 : 1)
+        case .header:
+            Text(node.title.isEmpty ? "Header" : node.title.uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+                .opacity(node.isHidden ? 0.4 : 1)
+        case .submenu, .action:
+            HStack(spacing: 10) {
+                SymbolView(name: node.symbol.isEmpty ? (node.kind == .submenu ? "folder" : "circle.dashed") : node.symbol, tintHex: node.tintHex)
+                    .frame(width: 20)
+                    .opacity(node.symbol.isEmpty ? 0.4 : 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(node.title.isEmpty ? "Untitled" : node.title).lineLimit(1)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                if node.confirm {
+                    Image(systemName: "checkmark.shield").foregroundStyle(.secondary).help("Asks before running")
+                }
+                if let hk = node.hotkey {
+                    Text(hk.displayString)
+                        .font(.caption.monospaced())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.4)))
+                }
+                if node.kind == .submenu {
+                    Button(action: openSubmenu) {
+                        Image(systemName: "chevron.right.circle.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Open submenu")
+                }
+            }
+            .padding(.vertical, 2)
+            .opacity(node.isHidden ? 0.4 : 1)
+        }
+    }
+
+    var subtitle: String {
+        if node.kind == .submenu {
+            let c = node.children.filter { $0.kind == .action || $0.kind == .submenu }.count
+            return c == 1 ? "Submenu · 1 item" : "Submenu · \(c) items"
+        }
+        if node.steps.isEmpty { return "No steps — add one in the inspector" }
+        if node.steps.count == 1 { return node.steps[0].type.label + " · " + node.steps[0].summary }
+        return "\(node.steps.count) steps: " + node.steps.map { $0.type.label }.joined(separator: " → ")
+    }
+}
+
+// MARK: - Bar settings
+
+struct BarSettingsForm: View {
+    @Binding var bar: BarItem
+
+    var body: some View {
+        Form {
+            Section("Appearance") {
+                LabeledContent("Icon") { SymbolPickerButton(symbol: $bar.symbol) }
+                LabeledContent("Icon color") { TintPicker(hex: $bar.tintHex) }
+                TextField("Title", text: $bar.title, prompt: Text("Optional text next to the icon"))
+                Toggle("Show title in the menu bar", isOn: $bar.showTitle)
+                HelpText("Tip: hold ⌘ and drag the icon in the menu bar to change its position.")
+            }
+            Section("Behavior") {
+                Picker("When clicked", selection: $bar.mode) {
+                    ForEach(BarMode.allCases) { m in Text(m.label).tag(m) }
+                }
+                if bar.mode == .button {
+                    HelpText("Clicking runs the first action. Right-click or ⌥-click still opens the full menu.")
+                }
+                LabeledContent("Global shortcut") {
+                    ShortcutField(combo: $bar.hotkey)
+                }
+                HelpText(bar.mode == .menu ? "Opens this menu from anywhere." : "Runs the first action from anywhere.")
+                Toggle("Show “Edit…” and “Refresh” at the bottom of the menu", isOn: $bar.showFooter)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct LiveSettingsForm: View {
+    @ObservedObject var store: ConfigStore
+    @Binding var bar: BarItem
+    @State private var testOutput: String = ""
+    @State private var testing = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Show script output in the menu bar", isOn: $bar.live.enabled)
+                HelpText("Runs a script on a timer. The first line(s) appear in the menu bar; lines after “---” become menu items. Compatible with the common SwiftBar/xbar line format: `Title | href=… bash=… param1=… terminal=false refresh=true color=… sfimage=…`, and `--` prefixes for submenus.")
+            }
+            Section("Script") {
+                Picker("Language", selection: $bar.live.interpreter) {
+                    ForEach(ScriptInterpreter.allCases) { i in Text(i.label).tag(i) }
+                }
+                Picker("Environment", selection: $bar.live.shellEnvironment) {
+                    ForEach(ShellEnvironment.allCases) { e in Text(e.label).tag(e) }
+                }
+                CodeEditor(text: $bar.live.script)
+                    .frame(minHeight: 180)
+                HStack {
+                    Stepper(value: $bar.live.intervalSeconds, in: 1...86_400, step: intervalStep) {
+                        Text("Refresh every \(formatInterval(bar.live.intervalSeconds))")
+                    }
+                    Spacer()
+                    Stepper(value: $bar.live.cycleSeconds, in: 1...60, step: 1) {
+                        Text("Cycle lines every \(Int(bar.live.cycleSeconds)) s")
+                    }
+                }
+            }
+            Section("Test") {
+                HStack {
+                    Button(testing ? "Running…" : "Run Script Now") {
+                        testing = true
+                        LiveScriptManager.test(bar.live) { out in
+                            testOutput = out
+                            testing = false
+                            LiveScriptManager.shared.refresh(bar.id)
+                        }
+                    }
+                    .disabled(testing)
+                    Spacer()
+                }
+                if !testOutput.isEmpty {
+                    ScrollView {
+                        Text(testOutput)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: 80, maxHeight: 160)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    var intervalStep: Double {
+        let v = bar.live.intervalSeconds
+        if v < 60 { return 5 }
+        if v < 3600 { return 60 }
+        return 3600
+    }
+
+    func formatInterval(_ s: Double) -> String {
+        let v = Int(s)
+        if v < 60 { return "\(v) s" }
+        if v < 3600 { return "\(v / 60) min" }
+        return "\(v / 3600) h"
+    }
+}

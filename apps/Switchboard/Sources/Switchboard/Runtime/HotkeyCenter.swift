@@ -13,7 +13,13 @@ final class HotkeyCenter {
     private(set) var failed: [String] = []
     var isSuspended = false {
         didSet {
-            if isSuspended { unregisterAll() } else { sync(ConfigStore.shared.config) }
+            if oldValue != isSuspended { sync(ConfigStore.shared.config) }
+        }
+    }
+    /// Set while a shortcut recorder is capturing keys, so existing hotkeys don't fire.
+    var isRecording = false {
+        didSet {
+            if oldValue != isRecording { sync(ConfigStore.shared.config) }
         }
     }
 
@@ -64,7 +70,7 @@ final class HotkeyCenter {
     func sync(_ config: Config) {
         unregisterAll()
         failed = []
-        if isSuspended { return }
+        if isSuspended || isRecording { return }
         if let combo = config.settings.launcherHotkey {
             register(combo, label: "Search Actions") { LauncherController.shared.toggle() }
         }
