@@ -8,10 +8,10 @@ let package = Package(
         .executableTarget(
             name: "Switchboard",
             path: "Sources/Switchboard",
-            swiftSettings: [.unsafeFlags(["-parse-as-library"])],
             linkerSettings: [
                 .linkedFramework("Carbon"),
-                .linkedFramework("ServiceManagement")
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("ApplicationServices")
             ]
         )
     ]

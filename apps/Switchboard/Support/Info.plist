@@ -16,6 +16,13 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Inertia Projects</string>
     <key>NSAppleEventsUsageDescription</key><string>Switchboard sends Apple Events when you run AppleScript actions or toggle system settings such as Dark Mode.</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>com.inertiaprojects.switchboard</string>
+            <key>CFBundleURLSchemes</key><array><string>switchboard</string></array>
+        </dict>
+    </array>
     <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
 </plist>
