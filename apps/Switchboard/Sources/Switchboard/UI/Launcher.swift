@@ -9,6 +9,10 @@ struct LauncherEntry: Identifiable {
     let tintHex: String
     let hotkey: KeyCombo?
     let run: () -> Void
+    /// v1.1: show this file's icon (apps) instead of a symbol.
+    var iconPath: String? = nil
+    /// v1.1: apps, settings panes and the calculator — only listed when searching.
+    var isExtra: Bool = false
 }
 
 final class LauncherModel: ObservableObject {
@@ -18,18 +22,30 @@ final class LauncherModel: ObservableObject {
     @Published var selected: Int = 0
     var entries: [LauncherEntry] = []
 
+    /// Stable id for the calculator row so selection and scrolling work.
+    static let calculatorID = UUID()
+
     var results: [LauncherEntry] {
         let q = query.trimmingCharacters(in: .whitespaces)
-        if q.isEmpty { return entries }
+        if q.isEmpty { return entries.filter { !$0.isExtra } }
+        var out: [LauncherEntry] = []
+        if ConfigStore.shared.config.settings.launcherCalculator, let v = Calculator.evaluate(q) {
+            let text = Calculator.format(v)
+            out.append(LauncherEntry(id: LauncherModel.calculatorID, title: "= " + text, subtitle: "Calculator · ↩ copies the result",
+                                     symbol: "function", tintHex: "", hotkey: nil,
+                                     run: { KeySender.copy(text); HUD.shared.show(symbol: "doc.on.clipboard", text: "Copied \(text)") }))
+        }
         var scored: [(Int, LauncherEntry)] = []
         for e in entries {
             let s1 = LauncherModel.score(q, e.title)
             let s2 = LauncherModel.score(q, e.subtitle).map { $0 / 3 }
-            if let best = [s1, s2].compactMap({ $0 }).max() {
+            if var best = [s1, s2].compactMap({ $0 }).max() {
+                if e.isExtra { best -= 60 }
                 scored.append((best, e))
             }
         }
-        return scored.sorted { $0.0 > $1.0 }.prefix(100).map { $0.1 }
+        out += scored.sorted { $0.0 > $1.0 }.prefix(100).map { $0.1 }
+        return out
     }
 
     static func score(_ query: String, _ text: String) -> Int? {
@@ -63,6 +79,37 @@ final class LauncherModel: ObservableObject {
         }
         list.append(LauncherEntry(id: UUID(), title: "Open Switchboard Editor", subtitle: "Switchboard", symbol: "switch.2", tintHex: "", hotkey: nil,
                                   run: { EditorWindowController.shared.show(selecting: nil) }))
+        let config = ConfigStore.shared.config
+        for p in config.profiles {
+            let id = p.id
+            list.append(LauncherEntry(id: UUID(), title: "Switch to Profile: \(p.name)", subtitle: "Switchboard · Profile", symbol: p.symbol, tintHex: "", hotkey: p.hotkey,
+                                      run: { ProfileManager.shared.activate(id) }, isExtra: true))
+        }
+        if config.settings.launcherSettingsPanes {
+            for pane in SettingsPanes.all {
+                let url = SettingsPanes.url(pane.id)
+                list.append(LauncherEntry(id: UUID(), title: pane.name, subtitle: "System Settings", symbol: pane.symbol, tintHex: "", hotkey: nil,
+                                          run: { if let u = URL(string: url) { NSWorkspace.shared.open(u) } }, isExtra: true))
+            }
+        }
+        if config.settings.launcherApps {
+            for app in AppIndex.shared.apps {
+                let path = app.path
+                list.append(LauncherEntry(id: UUID(), title: app.name, subtitle: "Application", symbol: "app", tintHex: "", hotkey: nil,
+                                          run: {
+                                              let cfg = NSWorkspace.OpenConfiguration()
+                                              cfg.activates = true
+                                              NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: cfg, completionHandler: nil)
+                                          }, iconPath: path, isExtra: true))
+            }
+            AppIndex.shared.refreshIfNeeded { [weak self] in
+                guard let self = self, LauncherController.shared.isVisible else { return }
+                let q = self.query
+                self.rebuild()
+                self.query = q
+                self.objectWillChange.send()
+            }
+        }
         list.append(LauncherEntry(id: UUID(), title: "Refresh Live Items", subtitle: "Switchboard", symbol: "arrow.clockwise", tintHex: "", hotkey: nil,
                                   run: { LiveScriptManager.shared.refreshAll() }))
         entries = list
@@ -162,7 +209,7 @@ struct LauncherSearchField: NSViewRepresentable {
         tf.drawsBackground = false
         tf.focusRingType = .none
         tf.font = NSFont.systemFont(ofSize: 22, weight: .regular)
-        tf.placeholderString = "Search actions…"
+        tf.placeholderString = "Search actions, apps, settings…"
         tf.delegate = context.coordinator
         tf.cell?.usesSingleLineMode = true
         tf.cell?.wraps = false
@@ -260,7 +307,7 @@ struct LauncherView: View {
                 Text("↩ Run")
                 Text("⎋ Close")
                 Spacer()
-                Text("\(results.count) actions")
+                Text(model.query.isEmpty ? "\(results.count) actions" : "\(results.count) results")
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -279,9 +326,17 @@ struct LauncherRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            SymbolView(name: entry.symbol, tintHex: entry.tintHex, size: 15)
-                .frame(width: 26, height: 26)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.12)))
+            Group {
+                if let path = entry.iconPath {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                        .resizable()
+                        .frame(width: 24, height: 24)
+                } else {
+                    SymbolView(name: entry.symbol, tintHex: entry.tintHex, size: 15)
+                }
+            }
+            .frame(width: 26, height: 26)
+            .background(RoundedRectangle(cornerRadius: 6).fill(entry.iconPath == nil ? Color.secondary.opacity(0.12) : Color.clear))
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.title).font(.body.weight(.medium)).lineLimit(1)
                 Text(entry.subtitle).font(.caption).foregroundStyle(selected ? Color.white.opacity(0.8) : Color.secondary).lineLimit(1)

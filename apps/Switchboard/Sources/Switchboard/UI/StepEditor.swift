@@ -9,8 +9,25 @@ struct StepEditor: View {
         switch step.type {
         case .openURL:
             TextField("URL", text: $step.target, prompt: Text("https://… or app://… — {query} asks at run time"))
+            HStack {
+                DeepLinkLibraryMenu { t in
+                    step.target = t.url
+                    let app = t.installedAppPath
+                    if !app.isEmpty { step.appPath = app }
+                }
+                PasteLinkButton(step: $step)
+                if !step.target.contains("{"), let p = DeepLinkLibrary.parameterize(step.target) {
+                    Button("Make Parameters") { step.target = p }
+                        .help("Turn the link's query values into questions asked when the action runs")
+                }
+                Spacer()
+            }
+            .controlSize(.small)
+            if !urlQuestions.isEmpty {
+                HelpText("Asks for: " + urlQuestions.map { Placeholders.prettify($0.name) + ($0.defaultValue.isEmpty ? "" : " (default “\($0.defaultValue)”)") }.joined(separator: ", ") + ". Empty answers stay empty.")
+            }
             AppPickerField(label: "Open with", path: $step.appPath, emptyLabel: "Default app")
-            HelpText("Deep links work with any app that has a URL scheme (zoommtg://, slack://, figma://, obsidian://, things:///…). Values are URL-encoded automatically.")
+            HelpText("Deep links work with any app that has a URL scheme (zoommtg://, slack://, obsidian://, things:///…). Values are URL-encoded automatically.")
 
         case .openApp:
             AppPickerField(label: "App", path: $step.appPath, emptyLabel: "Choose an app")
@@ -133,6 +150,10 @@ struct StepEditor: View {
                 Text(String(format: "%.1f s", step.delaySeconds)).monospacedDigit().frame(width: 50, alignment: .trailing)
             }
         }
+    }
+
+    var urlQuestions: [Placeholders.Found] {
+        Placeholders.find(in: step.target).filter { !Placeholders.isBuiltin($0.name) }
     }
 
     @ViewBuilder

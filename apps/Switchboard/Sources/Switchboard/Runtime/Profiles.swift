@@ -63,6 +63,12 @@ final class ProfileManager {
         }
     }
 
+    /// Re-evaluates automatic switching for the current frontmost app (after settings change).
+    func recheckFrontmost() {
+        // Switchboard's own editor may be frontmost; use the last other app.
+        if let app = AppTracker.shared.targetApp { frontmostChanged(app) } else { refresh() }
+    }
+
     private func frontmostChanged(_ app: NSRunningApplication) {
         if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { return }
         let config = ConfigStore.shared.config
