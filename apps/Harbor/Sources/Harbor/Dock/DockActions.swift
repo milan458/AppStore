@@ -6,13 +6,14 @@ import SwiftUI
 enum DockActions {
     static func primaryClick(_ display: DisplayItem, controller: DockController?) {
         let item = display.item
+        controller?.suppressPreview(for: display.id)
         switch item.kind {
         case .app:
             openApp(item)
         case .folder:
             if let controller = controller {
                 controller.showPopover(FolderStackView(path: item.path), size: CGSize(width: 380, height: 420),
-                                       forItem: display.id, activate: false)
+                                       forItem: display.id, activate: true)
             } else {
                 NSWorkspace.shared.open(URL(fileURLWithPath: item.path))
             }
@@ -24,13 +25,13 @@ enum DockActions {
             if let url = URL(string: text) { NSWorkspace.shared.open(url) }
         case .group:
             controller?.showPopover(AppGroupView(item: item), size: CGSize(width: 320, height: 260),
-                                    forItem: display.id, activate: false)
+                                    forItem: display.id, activate: true)
         case .trash:
             openTrash()
         case .widget:
             let kind = item.widget
             controller?.showPopover(WidgetDetailView(kind: kind), size: kind.popoverSize,
-                                    forItem: display.id, activate: kind.needsKeyboard)
+                                    forItem: display.id, activate: true)
         case .separator, .spacer:
             break
         }

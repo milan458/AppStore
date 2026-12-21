@@ -57,6 +57,8 @@ final class DockController {
     private var dragStartMouse: NSPoint?
     private var dragStartOrigin: NSPoint?
     private var hoverStart = Date()
+    /// Item whose preview is suppressed until the pointer leaves it (e.g. right after a click).
+    var previewSuppressedID: String?
     private var cancellables = Set<AnyCancellable>()
 
     init(config: DockConfig, screen: NSScreen) {
@@ -68,6 +70,7 @@ final class DockController {
         model.controller = self
 
         hosting = FirstMouseHostingView(rootView: DockRootView(model: model))
+        hosting.sizingOptions = []
         hosting.translatesAutoresizingMaskIntoConstraints = true
         hosting.autoresizingMask = [.width, .height]
         container.addSubview(hosting)
@@ -250,8 +253,14 @@ final class DockController {
         }
     }
 
+    func suppressPreview(for id: String) {
+        previewSuppressedID = id
+        WindowPreviewController.shared.hide(ifOwner: self)
+    }
+
     func showPopover<V: View>(_ view: V, size: CGSize, forItem id: String, activate: Bool) {
         guard let r = model.metrics.itemRects[id] else { return }
+        previewSuppressedID = id
         WindowPreviewController.shared.hide(ifOwner: self)
         PopoverController.shared.show(view, size: size, relativeTo: containerRect(for: r), of: container,
                                       edge: popoverEdge, ownerDockID: dockID, activate: activate)
@@ -292,16 +301,18 @@ final class DockController {
             if model.hoveredID != hovered {
                 model.hoveredID = hovered
                 hoverStart = now
+                previewSuppressedID = nil
             }
             if panel.ignoresMouseEvents { panel.ignoresMouseEvents = false }
         } else {
             if model.mouseMain != nil { model.mouseMain = nil }
             if model.hoveredID != nil { model.hoveredID = nil }
+            previewSuppressedID = nil
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
         }
 
         // Window previews
-        if model.config.windowPreviews, let hovered = model.hoveredID,
+        if model.config.windowPreviews, let hovered = model.hoveredID, hovered != previewSuppressedID,
            let display = model.items.first(where: { $0.id == hovered }), display.item.kind == .app,
            now.timeIntervalSince(hoverStart) >= HarborStore.shared.settings.previewHoverDelay,
            !PopoverController.shared.isShown,

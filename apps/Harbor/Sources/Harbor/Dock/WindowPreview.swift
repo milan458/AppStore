@@ -84,6 +84,8 @@ final class WindowPreviewController {
     private var loadTask: Task<Void, Never>?
     private var anchorRect: NSRect = .zero
     private var anchorSide: AnchorSide = .bottom
+    private var lastEmptyItemID: String?
+    private var lastEmptyTime = Date.distantPast
 
     private init() {
         panel = DockPanel()
@@ -98,6 +100,8 @@ final class WindowPreviewController {
 
     func request(app: NSRunningApplication, itemID: String, anchor: NSRect, edge: AnchorSide, owner: DockController) {
         if self.itemID == itemID && self.owner === owner { return }
+        // An app with no windows: don't ask ScreenCaptureKit again on every frame.
+        if lastEmptyItemID == itemID && Date().timeIntervalSince(lastEmptyTime) < 2 { return }
         self.itemID = itemID
         self.owner = owner
         anchorRect = anchor
@@ -121,6 +125,8 @@ final class WindowPreviewController {
             self.model.windows = windows
             self.model.loading = false
             if windows.isEmpty {
+                self.lastEmptyItemID = itemID
+                self.lastEmptyTime = Date()
                 self.hide()
             } else {
                 self.present()
