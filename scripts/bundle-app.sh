@@ -23,7 +23,7 @@ for b in "$BIN_DIR"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$OUT/Contents/Resour
 
 ENT=()
 [ -f "Support/$APP.entitlements" ] && ENT=(--entitlements "Support/$APP.entitlements")
-codesign --force --deep --sign - "${ENT[@]}" "$OUT"
+codesign --force --deep --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
 codesign --verify --verbose "$OUT"
 
 cd "$ROOT/dist"

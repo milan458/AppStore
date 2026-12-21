@@ -101,7 +101,7 @@ jobs:
             grep -E "(error|warning):" build.log | sort -u | head -200 || true
             echo
             echo "## Log tail"
-            tail -150 build.log
+            grep -vE "Compiling Clang module|^[0-9]+%: (Copy|Compil|Discover|Unblock)" build.log | tail -120
           } > report.md
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
