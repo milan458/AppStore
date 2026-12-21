@@ -75,6 +75,7 @@ enum Exporter {
         lib.bookmarks = lib.bookmarks.filter { !$0.deleted }
         lib.collections = lib.collections.filter { !$0.deleted }
         lib.filters = lib.filters.filter { !$0.deleted }
+        lib.highlights = lib.highlights.filter { !$0.deleted }
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         return (try? enc.encode(lib)) ?? Data()

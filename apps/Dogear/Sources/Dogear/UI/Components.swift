@@ -296,3 +296,42 @@ struct FormRow<Content: View>: View {
         LabeledContent(label) { content() }
     }
 }
+
+/// v1.1: picks a browser (and, for Chromium browsers, a profile) for open-with rules. "" = default.
+struct BrowserTargetPicker: View {
+    var title: String
+    @Binding var selection: String
+
+    private struct Option: Identifiable {
+        var id: String { value }
+        var value: String
+        var label: String
+        var indent: Bool
+    }
+
+    private var options: [Option] {
+        var out: [Option] = []
+        for app in InstalledBrowsers.list {
+            out.append(Option(value: BrowserTarget(appURL: app).encoded, label: BrowserBridge.appName(app), indent: false))
+            for p in BrowserBridge.profiles(for: app) {
+                out.append(Option(value: BrowserTarget(appURL: app, profile: p.dir).encoded,
+                                  label: BrowserBridge.appName(app) + " – " + p.name, indent: true))
+            }
+        }
+        // Keep a rule that points at a browser that is not installed (any more) selectable.
+        if !selection.isEmpty, !out.contains(where: { $0.value == selection }), let t = BrowserTarget(encoded: selection) {
+            out.append(Option(value: selection, label: t.displayName + " (not found)", indent: false))
+        }
+        return out
+    }
+
+    var body: some View {
+        Picker(title, selection: $selection) {
+            Text("Default browser").tag("")
+            Divider()
+            ForEach(options) { o in
+                Text((o.indent ? "    " : "") + o.label).tag(o.value)
+            }
+        }
+    }
+}

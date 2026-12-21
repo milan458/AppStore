@@ -25,6 +25,12 @@ struct BookmarkMenu: View {
             }
         } else {
             Button(items.count == 1 ? "Open" : "Open \(items.count) Links") { app.open(items) }
+            if items.count == 1, let b = items.first {
+                Button("Open in Reader") { app.openReader(b.id) }
+                if PageArchive.shared.hasWebArchive(b.id) {
+                    Button("Open Saved Copy") { app.openReader(b.id, mode: .archive) }
+                }
+            }
             Menu("Open With") {
                 ForEach(InstalledBrowsers.list, id: \.self) { appURL in
                     Button(BrowserBridge.appName(appURL)) { app.open(items, with: appURL) }
@@ -53,6 +59,10 @@ struct BookmarkMenu: View {
                 }
             }
             Button("Refresh Preview") { app.metadata.enqueue(ids, front: true) }
+            Button(items.count == 1 ? "Archive Page Now" : "Archive Pages Now") { PageArchive.shared.enqueue(ids, force: true) }
+            if AIAssistant.isSupported {
+                Button("Summarize & Suggest Tags") { for id in ids.prefix(10) { AIAssistant.shared.run(id, force: true) } }
+            }
             if items.count == 1, let b = items.first {
                 Button("Show in Collection") { app.reveal(b.id) }
             }
@@ -97,6 +107,9 @@ struct BookmarkGridView: View {
 
     private let columns = [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 16, alignment: .top)]
     @State private var gridWidth: CGFloat = 800
+    /// v1.1: where a ⇧-range starts (last plain or ⌘ click) and the item the keyboard is on.
+    @State private var anchorID: UUID?
+    @State private var cursorID: UUID?
 
     /// Number of columns the adaptive grid produces for the current width.
     private var columnCount: Int {
@@ -140,17 +153,25 @@ struct BookmarkGridView: View {
                 app.open(chosen)
                 return .handled
             }
-            .onKeyPress(.leftArrow) { move(by: -1, proxy: proxy) }
-            .onKeyPress(.rightArrow) { move(by: 1, proxy: proxy) }
-            .onKeyPress(.upArrow) { move(by: -columnCount, proxy: proxy) }
-            .onKeyPress(.downArrow) { move(by: columnCount, proxy: proxy) }
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                let extend = press.modifiers.contains(.shift)
+                switch press.key {
+                case .leftArrow: return move(by: -1, extend: extend, proxy: proxy)
+                case .rightArrow: return move(by: 1, extend: extend, proxy: proxy)
+                case .upArrow: return move(by: -columnCount, extend: extend, proxy: proxy)
+                default: return move(by: columnCount, extend: extend, proxy: proxy)
+                }
+            }
             .onDeleteCommand { app.trashSelection() }
         }
     }
 
-    private func move(by delta: Int, proxy: ScrollViewProxy) -> KeyPress.Result {
+    /// Arrow keys move the selection; with ⇧ they extend it from the anchor (Finder-style).
+    private func move(by delta: Int, extend: Bool, proxy: ScrollViewProxy) -> KeyPress.Result {
         guard !items.isEmpty else { return .ignored }
-        let current = items.lastIndex(where: { ui.selection.contains($0.id) })
+        var current: Int?
+        if let c = cursorID, ui.selection.contains(c) { current = items.firstIndex { $0.id == c } }
+        if current == nil { current = items.lastIndex(where: { ui.selection.contains($0.id) }) }
         var next: Int
         if let c = current {
             next = c + delta
@@ -159,7 +180,16 @@ struct BookmarkGridView: View {
         }
         next = min(max(next, 0), items.count - 1)
         let id = items[next].id
-        ui.selection = [id]
+        if extend {
+            let anchor = anchorID.flatMap { a in items.firstIndex { $0.id == a } } ?? current ?? next
+            if anchorID == nil || items.firstIndex(where: { $0.id == anchorID }) == nil { anchorID = items[anchor].id }
+            let range = anchor <= next ? anchor...next : next...anchor
+            ui.selection = Set(items[range].map { $0.id })
+        } else {
+            ui.selection = [id]
+            anchorID = id
+        }
+        cursorID = id
         withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
         return .handled
     }
@@ -168,13 +198,18 @@ struct BookmarkGridView: View {
         let flags = NSEvent.modifierFlags
         if flags.contains(.command) {
             if ui.selection.contains(b.id) { ui.selection.remove(b.id) } else { ui.selection.insert(b.id) }
-        } else if flags.contains(.shift), let anchor = items.firstIndex(where: { ui.selection.contains($0.id) }),
-                  let target = items.firstIndex(where: { $0.id == b.id }) {
-            let range = anchor <= target ? anchor...target : target...anchor
+            anchorID = b.id
+        } else if flags.contains(.shift), let target = items.firstIndex(where: { $0.id == b.id }) {
+            let anchorIndex = anchorID.flatMap { a in items.firstIndex { $0.id == a } }
+                ?? items.firstIndex(where: { ui.selection.contains($0.id) })
+                ?? target
+            let range = anchorIndex <= target ? anchorIndex...target : target...anchorIndex
             ui.selection = Set(items[range].map { $0.id })
         } else {
             ui.selection = [b.id]
+            anchorID = b.id
         }
+        cursorID = b.id
     }
 }
 

@@ -116,6 +116,15 @@ struct SidebarView: View {
                 smartRow(.readLater, "Read Later", "eyeglasses", .orange)
                 smartRow(.pinned, "Pinned", "pin", .red)
                 smartRow(.recent, "Added This Week", "clock", .teal)
+                if !store.liveHighlights.isEmpty || ui.sidebar == .highlights {
+                    Label {
+                        Text("Highlights")
+                    } icon: {
+                        Image(systemName: "highlighter").foregroundStyle(.yellow)
+                    }
+                    .badge(store.liveHighlights.count)
+                    .tag(SidebarItem.highlights)
+                }
             }
 
             Section {
@@ -326,6 +335,10 @@ struct TagRow: View {
                     Button(c.title) { store.setTagColor(tag.name, c) }
                 }
             }
+            BrowserTargetPicker(title: "Open Links In", selection: Binding(
+                get: { store.tagOpenWith(tag.name) ?? "" },
+                set: { store.setTagOpenWith(tag.name, $0) }
+            ))
             Divider()
             Button("Remove Tag from All Bookmarks", role: .destructive) {
                 if ui.sidebar == .tag(tag.name) { ui.sidebar = .all }
@@ -426,7 +439,9 @@ struct ContentArea: View {
             header(count: items.count)
             Divider()
             Group {
-                if sidebar == .duplicates && ui.searchText.isEmpty {
+                if sidebar == .highlights {
+                    HighlightsListView(query: ui.searchText)
+                } else if sidebar == .duplicates && ui.searchText.isEmpty {
                     DuplicatesView()
                 } else if items.isEmpty {
                     emptyState
@@ -482,6 +497,11 @@ struct ContentArea: View {
 
     @ViewBuilder
     private func header(count: Int) -> some View {
+        if ui.toolbarMissing {
+            FallbackToolbar()
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+        }
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
@@ -522,6 +542,18 @@ struct ContentArea: View {
                 Button("Open All") { app.open(store.items(for: .collection(id))) }
                     .disabled(count == 0)
                     .help("Open every link in this collection")
+            case .highlights:
+                Menu("Export") {
+                    Button("Copy All as Markdown") {
+                        BrowserBridge.copyToPasteboard(HighlightExport.markdown(for: allHighlightGroups()))
+                        Toast.show("Highlights copied")
+                    }
+                    Button("Save Markdown File…") {
+                        HighlightExport.save(HighlightExport.markdown(for: allHighlightGroups()), suggestedName: "Dogear Highlights")
+                    }
+                }
+                .fixedSize()
+                .disabled(store.liveHighlights.isEmpty)
             case .readLater:
                 Button("Open Next") {
                     if let next = SortOrder.oldest.sort(store.items(for: .readLater)).first { app.open([next]) }
@@ -536,7 +568,18 @@ struct ContentArea: View {
         .padding(.vertical, 10)
     }
 
+    private func allHighlightGroups() -> [(Bookmark, [Highlight])] {
+        let ids = Set(store.liveHighlights.map { $0.bookmarkID })
+        return store.live.filter { ids.contains($0.id) }
+            .sorted { $0.displayTitle.localizedCaseInsensitiveCompare($1.displayTitle) == .orderedAscending }
+            .map { ($0, store.highlights(for: $0.id)) }
+    }
+
     private func subtitle(count: Int) -> String {
+        if sidebar == .highlights {
+            let n = store.liveHighlights.count
+            return (n == 1 ? "1 highlight" : "\(n) highlights") + " in \(count == 1 ? "1 bookmark" : "\(count) bookmarks")"
+        }
         var s = count == 1 ? "1 bookmark" : "\(count) bookmarks"
         if !ui.searchText.isEmpty { s += " matching “\(ui.searchText)”" }
         if ui.selection.count > 1 { s += " · \(ui.selection.count) selected" }
