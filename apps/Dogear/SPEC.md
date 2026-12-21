@@ -126,5 +126,5 @@ state; no notes beyond the description field; no visual (card) view.
 - A floating bookmarks bar ("dock") like Anybox Anydock — consider integrating with Harbor instead.
 - iOS companion reading the same sync folder via iCloud Drive.
 - Spotlight indexing, Shortcuts/AppIntents, Raycast/Alfred extensions.
-- Undo, arrow-key navigation in the card grid, per-field sync merge, tombstone pruning.
+- Undo, ⇧-arrow range selection in the card grid, per-field sync merge, tombstone pruning.
 - Sharing/public collections (needs a server).

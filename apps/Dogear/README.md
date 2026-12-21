@@ -96,7 +96,7 @@ A native macOS bookmark manager by Inertia Projects. It saves the current browse
 - **Hotkeys:**
   - ⌃⌥D and ⌃⌥B are global and may clash with other apps. Dogear warns about a clash it can detect.
   - The Quick Save and launcher panels are non-activating floating panels. Report any focus quirks.
-- Grid view has no arrow-key navigation yet. List and Compact views do.
+- Grid view supports arrow keys and Return once it has keyboard focus (click a card first); ⇧-click and ⌘-click multi-select there, but ⇧-arrow range selection is not implemented.
 - There is no undo yet; Trash is the safety net.
 - Not in v1:
   - Reader view, page archives and highlights.

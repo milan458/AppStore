@@ -96,35 +96,72 @@ struct BookmarkGridView: View {
     let items: [Bookmark]
 
     private let columns = [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 16, alignment: .top)]
+    @State private var gridWidth: CGFloat = 800
+
+    /// Number of columns the adaptive grid produces for the current width.
+    private var columnCount: Int {
+        let available = gridWidth - 32
+        return max(1, Int((available + 16) / (210 + 16)))
+    }
 
     var body: some View {
-        ScrollView {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                ForEach(items) { b in
-                    BookmarkCard(bookmark: b, selected: ui.selection.contains(b.id))
-                        .onTapGesture(count: 2) { app.open([b]) }
-                        .simultaneousGesture(TapGesture().onEnded { select(b) })
-                        .contextMenu {
-                            BookmarkMenu(ids: ui.selection.contains(b.id) ? Array(ui.selection) : [b.id])
-                        }
-                        .onDrag {
-                            if let u = b.urlValue { return NSItemProvider(object: u as NSURL) }
-                            return NSItemProvider(object: b.url as NSString)
-                        }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    ForEach(items) { b in
+                        BookmarkCard(bookmark: b, selected: ui.selection.contains(b.id))
+                            .id(b.id)
+                            .onTapGesture(count: 2) { app.open([b]) }
+                            .simultaneousGesture(TapGesture().onEnded { select(b) })
+                            .contextMenu {
+                                BookmarkMenu(ids: ui.selection.contains(b.id) ? Array(ui.selection) : [b.id])
+                            }
+                            .onDrag {
+                                if let u = b.urlValue { return NSItemProvider(object: u as NSURL) }
+                                return NSItemProvider(object: b.url as NSString)
+                            }
+                    }
                 }
+                .padding(16)
+                .background(
+                    GeometryReader { geo in
+                        Color.clear
+                            .onAppear { gridWidth = geo.size.width }
+                            .onChange(of: geo.size.width) { _, w in gridWidth = w }
+                    }
+                )
             }
-            .padding(16)
+            .background(Color(nsColor: .underPageBackgroundColor).opacity(0.35))
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(.return) {
+                let chosen = items.filter { ui.selection.contains($0.id) }
+                if chosen.isEmpty { return .ignored }
+                app.open(chosen)
+                return .handled
+            }
+            .onKeyPress(.leftArrow) { move(by: -1, proxy: proxy) }
+            .onKeyPress(.rightArrow) { move(by: 1, proxy: proxy) }
+            .onKeyPress(.upArrow) { move(by: -columnCount, proxy: proxy) }
+            .onKeyPress(.downArrow) { move(by: columnCount, proxy: proxy) }
+            .onDeleteCommand { app.trashSelection() }
         }
-        .background(Color(nsColor: .underPageBackgroundColor).opacity(0.35))
-        .focusable()
-        .focusEffectDisabled()
-        .onKeyPress(.return) {
-            let chosen = items.filter { ui.selection.contains($0.id) }
-            if chosen.isEmpty { return .ignored }
-            app.open(chosen)
-            return .handled
+    }
+
+    private func move(by delta: Int, proxy: ScrollViewProxy) -> KeyPress.Result {
+        guard !items.isEmpty else { return .ignored }
+        let current = items.lastIndex(where: { ui.selection.contains($0.id) })
+        var next: Int
+        if let c = current {
+            next = c + delta
+        } else {
+            next = 0
         }
-        .onDeleteCommand { app.trashSelection() }
+        next = min(max(next, 0), items.count - 1)
+        let id = items[next].id
+        ui.selection = [id]
+        withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+        return .handled
     }
 
     private func select(_ b: Bookmark) {
