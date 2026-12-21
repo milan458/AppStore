@@ -287,7 +287,7 @@ final class AppController: WindowTrackerDelegate {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let image = record.snapshot ?? ParticleImages.placeholderWindow(size: frame.size, dark: dark)
         var target: CGPoint? = nil
-        if kind == .genie && !gentle {
+        if kind.needsDockTarget && !gentle {
             target = DockLocator.target(forPID: record.pid, appName: record.appName, minimize: trigger == .minimize)
                 ?? DockLocator.fallback(for: frame)
         }

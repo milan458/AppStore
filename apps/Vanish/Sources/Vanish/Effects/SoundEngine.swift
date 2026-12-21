@@ -97,6 +97,13 @@ enum Synth {
         case .smoke: return poof()
         case .blackHole: return blackHole(seconds: max(0.5, duration * 1.15))
         case .tvOff: return tvOff(seconds: max(0.35, duration * 0.8))
+        case .melt: return melt(seconds: max(0.7, duration * 1.6))
+        case .iceShatter: return ice(seconds: max(0.8, duration * 1.4) + 0.3)
+        case .confetti: return confetti(seconds: max(1.2, duration * 1.6))
+        case .bubble: return bubble(seconds: max(0.6, duration * 1.0))
+        case .paperPlane: return paperPlane(seconds: max(0.8, duration * 1.5))
+        case .beamUp: return beam(seconds: max(0.7, duration * 1.15))
+        case .petals: return petals(seconds: max(0.9, duration * 1.5))
         }
     }
 

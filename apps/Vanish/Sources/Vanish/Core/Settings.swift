@@ -10,6 +10,22 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
     case smoke
     case blackHole
     case tvOff
+    // v1.1
+    case melt
+    case iceShatter
+    case confetti
+    case bubble
+    case paperPlane
+    case beamUp
+    case petals
+
+    /// Effects added in v1.1 (joined to existing users' Random mix once).
+    static let addedIn11: [EffectKind] = [.melt, .iceShatter, .confetti, .bubble, .paperPlane, .beamUp, .petals]
+
+    /// Effects that fly to the app's Dock icon.
+    var needsDockTarget: Bool {
+        return self == .genie || self == .paperPlane
+    }
 
     var id: String { rawValue }
 
@@ -23,6 +39,13 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
         case .smoke: return "Puff of Smoke"
         case .blackHole: return "Black Hole"
         case .tvOff: return "Power Off"
+        case .melt: return "Melt"
+        case .iceShatter: return "Ice Shatter"
+        case .confetti: return "Confetti"
+        case .bubble: return "Bubble Pop"
+        case .paperPlane: return "Paper Plane"
+        case .beamUp: return "Beam Up"
+        case .petals: return "Petal Scatter"
         }
     }
 
@@ -36,6 +59,13 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
         case .smoke: return "cloud"
         case .blackHole: return "hurricane"
         case .tvOff: return "tv"
+        case .melt: return "drop"
+        case .iceShatter: return "snowflake"
+        case .confetti: return "party.popper"
+        case .bubble: return "bubbles.and.sparkles"
+        case .paperPlane: return "paperplane"
+        case .beamUp: return "rays"
+        case .petals: return "leaf"
         }
     }
 
@@ -49,6 +79,13 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
         case .smoke: return "Vanishes in a cartoon puff."
         case .blackHole: return "Spirals into a tiny singularity."
         case .tvOff: return "Collapses like an old CRT switching off."
+        case .melt: return "Drips down the screen, pixel by pixel."
+        case .iceShatter: return "Frosts over, then breaks into ice shards."
+        case .confetti: return "Pops into confetti in the window’s own colours."
+        case .bubble: return "Squashes into a soap bubble that pops."
+        case .paperPlane: return "Folds into a paper plane and flies to the Dock."
+        case .beamUp: return "Shimmers and beams up off the screen."
+        case .petals: return "Breaks into petals that blow away."
         }
     }
 }
@@ -64,6 +101,13 @@ enum EffectChoice: String, CaseIterable, Codable, Identifiable {
     case smoke
     case blackHole
     case tvOff
+    case melt
+    case iceShatter
+    case confetti
+    case bubble
+    case paperPlane
+    case beamUp
+    case petals
 
     var id: String { rawValue }
 
@@ -178,6 +222,8 @@ struct VanishSettings: Codable, Equatable {
     // v1.1
     /// Draw Disintegrate / Melt / Materialise per pixel on the GPU (falls back to Core Animation).
     var useMetal: Bool = true
+    /// Bumped when new effects ship so they join an existing Random mix once.
+    var effectsVersion: Int = 2
 
     init() {}
 
@@ -202,6 +248,13 @@ struct VanishSettings: Codable, Equatable {
         let rawPool: [String] = value(.randomPool, d.randomPool.map { $0.rawValue })
         let pool = rawPool.compactMap { EffectKind(rawValue: $0) }
         randomPool = pool.isEmpty ? d.randomPool : pool
+        let storedEffectsVersion: Int = value(.effectsVersion, 1)
+        if storedEffectsVersion < 2 {
+            for kind in EffectKind.addedIn11 where !randomPool.contains(kind) {
+                randomPool.append(kind)
+            }
+        }
+        effectsVersion = 2
         duration = value(.duration, d.duration)
         soundEnabled = value(.soundEnabled, d.soundEnabled)
         volume = value(.volume, d.volume)

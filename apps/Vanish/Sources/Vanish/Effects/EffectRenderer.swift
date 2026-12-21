@@ -36,6 +36,13 @@ enum EffectRenderer {
             case .smoke: return smoke(c)
             case .blackHole: return blackHole(c)
             case .tvOff: return tvOff(c)
+            case .melt: return meltCA(c)
+            case .iceShatter: return iceShatter(c)
+            case .confetti: return confetti(c)
+            case .bubble: return bubble(c)
+            case .paperPlane: return paperPlane(c)
+            case .beamUp: return beamUp(c)
+            case .petals: return petals(c)
             }
         }
     }

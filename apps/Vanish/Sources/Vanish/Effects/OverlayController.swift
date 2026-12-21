@@ -130,6 +130,7 @@ final class OverlayController {
         case .effect(let kind):
             switch kind {
             case .dust: return .dust
+            case .melt: return .melt
             default: return nil
             }
         default:

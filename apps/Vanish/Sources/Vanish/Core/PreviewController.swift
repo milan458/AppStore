@@ -52,7 +52,7 @@ final class PreviewController {
             let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && settings.reduceMotion != .ignore
             let style: RenderStyle = reduce ? .gentleFade : .effect(kind)
             var target: CGPoint? = nil
-            if kind == .genie {
+            if kind.needsDockTarget {
                 target = DockLocator.target(forPID: 0, minimize: true) ?? DockLocator.fallback(for: frame)
             }
             OverlayController.shared.play(style, image: image, frame: frame, target: target, duration: settings.duration,

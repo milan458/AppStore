@@ -116,7 +116,7 @@ final class EventTapThread: Thread {
     }
 
     override func main() {
-        let rl = CFRunLoopGetCurrent()
+        let rl: CFRunLoop = CFRunLoopGetCurrent()
         runLoop = rl
         ok = core.install(on: rl)
         readySemaphore.signal()
