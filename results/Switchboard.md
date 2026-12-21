@@ -1,7 +1,7 @@
-# Switchboard: FAILED
+# Switchboard: PASSED
 branch: app/Switchboard
-commit: 8d97f2c01260001c23cfa67b5a100baf279089aa
-date: 2026-12-21T04:51:36Z
+commit: 0535cc55b1e6fb5817d73bba63714c621123e698
+date: 2026-12-21T04:53:08Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 8de506a3a0de8d0e2e929247306603e7
+Build description signature: 7640e1000c504ab1622df4fd0301a3b6
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/8de506a3a0de8d0e2e929247306603e7.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/7640e1000c504ab1622df4fd0301a3b6.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -36,3 +36,14 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.b
 0%: Write Switchboard-OutputFileMap.json (arm64)
 51%: Planning Swift module Switchboard (arm64)
 51%: Planning Swift module Switchboard (x86_64)
+91%: Link Switchboard (arm64)
+91%: Link Switchboard (x86_64)
+98%: Create universal binary Switchboard
+98%: Generate Switchboard.dSYM for Switchboard
+99%: Register execution policy exception for Switchboard
+100%: Build succeeded
+Build complete!
+/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: valid on disk
+/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: satisfies its Designated Requirement
+Bundled /Users/runner/work/AppStore/AppStore/dist/Switchboard.app
