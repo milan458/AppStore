@@ -653,7 +653,13 @@ struct AppSettings: Codable, Equatable {
     var floatingPositions: [String: FloatPoint] = [:]
     var displayModeHotkey: KeyCombo? = nil
     var collapseHotkey: KeyCombo? = nil
-    var focusBarHotkey: KeyCombo? = KeyCombo(keyCode: 11, modifiers: NSEvent.ModifierFlags([.control, .option]).rawValue)
+    /// Default ⌃⌥K (⌃⌥B belongs to Dogear's launcher in the Inertia bundle).
+    var focusBarHotkey: KeyCombo? = AppSettings.defaultFocusBarHotkey
+    /// True once the user records or clears this shortcut themselves; until then it follows the default.
+    var focusBarHotkeyUserSet: Bool = false
+    static let defaultFocusBarHotkey = KeyCombo(keyCode: 40, modifiers: NSEvent.ModifierFlags([.control, .option]).rawValue)
+    /// The early 1.1 default, migrated to ⌃⌥K when it wasn't the user's own choice.
+    static let legacyFocusBarHotkey = KeyCombo(keyCode: 11, modifiers: NSEvent.ModifierFlags([.control, .option]).rawValue)
     var leaderKey: KeyCombo? = nil
     var leaderTimeout: Double = 2
     var autoSwitchProfiles: Bool = false
@@ -666,7 +672,7 @@ struct AppSettings: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case showControlItem, launcherHotkey, outputAutoCloseSeconds, onboardingDone, notifyOnFailure
         case displayMode, floatingSize, floatingShowTitles, floatingPositions, displayModeHotkey, collapseHotkey
-        case focusBarHotkey, leaderKey, leaderTimeout, autoSwitchProfiles
+        case focusBarHotkey, focusBarHotkeyUserSet, leaderKey, leaderTimeout, autoSwitchProfiles
         case launcherApps, launcherSettingsPanes, launcherCalculator
     }
 
@@ -686,6 +692,7 @@ struct AppSettings: Codable, Equatable {
         if c.contains(.focusBarHotkey) {
             focusBarHotkey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .focusBarHotkey)) ?? nil
         }
+        focusBarHotkeyUserSet = (try? c.decodeIfPresent(Bool.self, forKey: .focusBarHotkeyUserSet)) ?? false
         leaderKey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .leaderKey)) ?? nil
         leaderTimeout = (try? c.decodeIfPresent(Double.self, forKey: .leaderTimeout)) ?? 2
         autoSwitchProfiles = (try? c.decodeIfPresent(Bool.self, forKey: .autoSwitchProfiles)) ?? false

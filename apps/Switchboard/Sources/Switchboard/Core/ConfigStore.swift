@@ -31,9 +31,9 @@ final class ConfigStore: ObservableObject {
         let url = ConfigStore.configURL
         if let data = try? Data(contentsOf: url), let decoded = try? JSONDecoder().decode(Config.self, from: data) {
             config = decoded
-            let before = config.version
+            let before = config
             ConfigStore.migrate(&config, original: data)
-            if before != config.version { saveNow() }
+            if before != config { saveNow() }
         } else {
             if FileManager.default.fileExists(atPath: url.path) {
                 // Keep a copy of an unreadable file rather than overwriting it silently.
@@ -66,6 +66,11 @@ final class ConfigStore: ObservableObject {
             try? original.write(to: backup, options: .atomic)
             NSLog("Switchboard: config was written by a newer version (%d); a backup was kept.", config.version)
             config.version = Config.currentVersion
+        }
+        // Early 1.1 builds stored ⌃⌥B as the keyboard-navigation default; it clashes with Dogear's
+        // launcher. Move it to ⌃⌥K unless the user picked it themselves.
+        if !config.settings.focusBarHotkeyUserSet && config.settings.focusBarHotkey == AppSettings.legacyFocusBarHotkey {
+            config.settings.focusBarHotkey = AppSettings.defaultFocusBarHotkey
         }
         // Drop profile references to items that no longer exist.
         let ids = Set(config.bars.map { $0.id })

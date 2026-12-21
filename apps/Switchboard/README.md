@@ -75,7 +75,7 @@ Start from a v1 config if you have one (to check migration): after the first lau
 35. Switchboard icon → *Display → Floating bar*: items move into a floating bar near the top. Drag it by the ⋮⋮ handle; quit and relaunch → it returns to the same place. On a second display, its own position is remembered. Settings → Display → Large/Small resizes it.
 36. Click a floating item → its menu drops down; run an action → the app you were in stays focused.
 37. *Display → Collapsed*: only the Switchboard icon remains; its menu lists each item as a submenu (live items show their current text).
-38. Back to *Menu bar*. Press **⌃⌥B** → numbers appear under each item; press 2 → the second item's menu opens. Again ⌃⌥B → ← → moves the highlight, Return opens, Esc cancels.
+38. Back to *Menu bar*. Press **⌃⌥K** → numbers appear under each item; press 2 → the second item's menu opens. Again ⌃⌥K → ← → moves the highlight, Return opens, Esc cancels.
 
 **Deep links**
 39. Add → *Deep Link → Zoom → Join Meeting* → Run → dialog asks for Meeting Id and Passcode → Zoom opens (if installed).
@@ -118,7 +118,7 @@ Start from a v1 config if you have one (to check migration): after the first lau
 - Live scripts are run with a 30 s timeout and the user's login shell profile by default; streamable SwiftBar plugins (`~~~`) and `<swiftbar.*>` metadata are not supported.
 - Notifications use UserNotifications; the very first notification may be dropped while macOS asks for permission.
 - The app icon is a first draft generated for this build. No notch mode yet (see SPEC “Later”).
-- v1.1 adds a default ⌃⌥B hotkey (keyboard navigation). If another app owns it, it's listed under *Permissions → Shortcuts that couldn't be registered*; change it in Settings → Display.
+- v1.1 adds a default ⌃⌥K hotkey (keyboard navigation; ⌃⌥B is Dogear's, and a config from an early 1.1 nightly that stored ⌃⌥B as the default is moved to ⌃⌥K on launch). If another app owns it, it's listed under *Permissions → Shortcuts that couldn't be registered*; change it in Settings → Display.
 - Double-tap triggers use a listen-only keyboard monitor; some macOS versions also ask for **Input Monitoring** (Permissions page has a row for it). It turns itself off for the session if macOS keeps pausing it.
 - New Window / Close All Windows depend on the app's menus and window buttons being accessible; apps with custom UI (some Electron apps) fall back to ⌘N / ⌥⌘W.
 - Some System Settings pane links differ between macOS versions; a wrong one just opens System Settings.

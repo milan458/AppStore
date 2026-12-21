@@ -171,8 +171,18 @@ struct SettingsView: View {
                 }
                 LabeledContent("Toggle floating bar") { ShortcutField(combo: settings.displayModeHotkey) }
                 LabeledContent("Toggle collapsed") { ShortcutField(combo: settings.collapseHotkey) }
-                LabeledContent("Navigate items with keyboard") { ShortcutField(combo: settings.focusBarHotkey) }
-                HelpText("Keyboard navigation shows a number or letter under each item: type it, or use ← → and Return. Esc cancels. Default ⌃⌥B.")
+                LabeledContent("Navigate items with keyboard") {
+                    ShortcutField(combo: Binding<KeyCombo?>(
+                        get: { settings.wrappedValue.focusBarHotkey },
+                        set: { v in
+                            var s = settings.wrappedValue
+                            s.focusBarHotkey = v
+                            s.focusBarHotkeyUserSet = true
+                            settings.wrappedValue = s
+                        }
+                    ))
+                }
+                HelpText("Keyboard navigation shows a number or letter under each item: type it, or use ← → and Return. Esc cancels. Default ⌃⌥K.")
             }
             Section("Keyboard Triggers") {
                 LabeledContent("Leader key") { ShortcutField(combo: settings.leaderKey) }
