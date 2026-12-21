@@ -78,7 +78,7 @@ private struct SkipValue: Decodable {}
 final class BookmarksService: ObservableObject {
     static let shared = BookmarksService()
 
-    static let dogearBundleID = "com.inertiaprojects.dogear"
+    nonisolated static let dogearBundleID = "com.inertiaprojects.dogear"
 
     @Published private(set) var bookmarks: [DogearBookmark] = []
     @Published private(set) var source = ""

@@ -23,13 +23,17 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
     var wide: Bool = false
     /// Apps inside an app group.
     var children: [DockItem] = []
+    /// v1.1: "" (default icon), "sf:<symbol name>", or the path of an image in Harbor's icons folder.
+    var customIcon: String = ""
+    /// v1.1: background colour for SF Symbol icons.
+    var iconTint: String = "#0A84FF"
 
     init(kind: DockItemKind) {
         self.kind = kind
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, path, bundleID, link, title, widget, wide, children
+        case id, kind, path, bundleID, link, title, widget, wide, children, customIcon, iconTint
     }
 
     init(from decoder: Decoder) throws {
@@ -44,6 +48,8 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
         widget = c.value(.widget, d.widget)
         wide = c.value(.wide, d.wide)
         children = c.value(.children, d.children)
+        customIcon = c.value(.customIcon, d.customIcon)
+        iconTint = c.value(.iconTint, d.iconTint)
     }
 
     static func app(url: URL) -> DockItem {
@@ -204,6 +210,10 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var showBadges = true
     var windowPreviews = true
     var alwaysOnTop = true
+    /// v1.1: shrink to a small pill and expand when the pointer reaches it.
+    var collapse = false
+    /// v1.1: sit at desktop level, behind every window (a widget board on the wallpaper).
+    var desktopLevel = false
 
     init() {}
 
@@ -213,6 +223,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case tileSize, spacing, padding, cornerRadius, background, tintHex, tintOpacity, showBorder, showShadow
         case magnification, magnificationScale, showLabels, indicator
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
+        case collapse, desktopLevel
     }
 
     init(from decoder: Decoder) throws {
@@ -254,6 +265,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
         showBadges = c.value(.showBadges, d.showBadges)
         windowPreviews = c.value(.windowPreviews, d.windowPreviews)
         alwaysOnTop = c.value(.alwaysOnTop, d.alwaysOnTop)
+        collapse = c.value(.collapse, d.collapse)
+        desktopLevel = c.value(.desktopLevel, d.desktopLevel)
     }
 
     /// Orientation of the item row.

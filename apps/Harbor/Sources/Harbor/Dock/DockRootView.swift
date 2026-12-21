@@ -9,6 +9,36 @@ struct DockRootView: View {
         let m = model.metrics
         ZStack(alignment: .topLeading) {
             Color.clear
+            if model.config.collapse {
+                CollapsedPill(config: model.config, vertical: m.anchor.isVertical)
+                    .frame(width: m.collapsedPillRect.width, height: m.collapsedPillRect.height)
+                    .offset(x: m.collapsedPillRect.minX, y: m.collapsedPillRect.minY)
+                    .opacity(model.collapsed ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            dockBody(m)
+                .opacity(model.collapsed ? 0 : 1)
+                .scaleEffect(model.collapsed ? 0.92 : 1, anchor: collapseAnchor(m.anchor))
+                .allowsHitTesting(!model.collapsed)
+        }
+        .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
+        // The dock glass is always dark, so draw labels, dots and separators for a dark backdrop.
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func collapseAnchor(_ a: AnchorSide) -> UnitPoint {
+        switch a {
+        case .bottom: return .bottom
+        case .top: return .top
+        case .left: return .leading
+        case .right: return .trailing
+        }
+    }
+
+    @ViewBuilder
+    private func dockBody(_ m: DockMetrics) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
             DockBackgroundView(config: model.config, targeted: model.dropTargeted)
                 .frame(width: m.bandRect.width, height: m.bandRect.height)
                 .offset(x: m.bandRect.minX, y: m.bandRect.minY)
@@ -45,8 +75,26 @@ struct DockRootView: View {
             }
         }
         .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
-        // The dock glass is always dark, so draw labels, dots and separators for a dark backdrop.
-        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// The handle a collapsed dock shrinks to.
+struct CollapsedPill: View {
+    let config: DockConfig
+    let vertical: Bool
+
+    var body: some View {
+        ZStack {
+            if config.background == .tinted {
+                Capsule().fill(Color(hex: config.tintHex).opacity(max(0.5, config.tintOpacity)))
+            } else {
+                VisualEffectBlur(material: .hudWindow, cornerRadius: 4)
+                    .clipShape(Capsule())
+                Capsule().fill(Color.white.opacity(0.35))
+            }
+            Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8)
+        }
+        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
     }
 }
 
@@ -195,21 +243,35 @@ struct DockTileView: View {
             switch item.kind {
             case .app, .folder, .file:
                 ZStack(alignment: .topTrailing) {
-                    Image(nsImage: IconCache.icon(forPath: item.path))
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .opacity(item.kind == .app && !FileManager.default.fileExists(atPath: item.path) ? 0.35 : 1)
-                        .brightness(dropTargeted ? -0.15 : 0)
+                    Group {
+                        if item.customIcon.isEmpty {
+                            Image(nsImage: IconCache.icon(forPath: item.path))
+                                .resizable()
+                                .interpolation(.high)
+                                .aspectRatio(contentMode: .fit)
+                        } else {
+                            CustomIconView(value: item.customIcon, tint: item.iconTint)
+                        }
+                    }
+                    .opacity(item.kind == .app && !FileManager.default.fileExists(atPath: item.path) ? 0.35 : 1)
+                    .brightness(dropTargeted ? -0.15 : 0)
                     if model.config.showBadges, item.kind == .app,
                        let badge = badges.badge(for: item, running: runningApp) {
                         BadgeView(text: badge, tile: m.tile)
                     }
                 }
             case .link:
-                LinkTileIcon(item: item)
+                if item.customIcon.isEmpty {
+                    LinkTileIcon(item: item)
+                } else {
+                    CustomIconView(value: item.customIcon, tint: item.iconTint)
+                }
             case .group:
-                GroupTileIcon(item: item)
+                if item.customIcon.isEmpty {
+                    GroupTileIcon(item: item)
+                } else {
+                    CustomIconView(value: item.customIcon, tint: item.iconTint)
+                }
             case .trash:
                 Image(nsImage: NSImage(named: NSImage.trashEmptyName) ?? NSImage())
                     .resizable()
@@ -311,6 +373,13 @@ struct DockTileView: View {
                 }
             default:
                 EmptyView()
+            }
+            if !display.isRunningExtra && CustomIcons.canCustomize(item.kind) {
+                Menu("Change Icon") {
+                    IconMenuItems(item: item) { value, tint in
+                        CustomIcons.setIcon(value, tint: tint, forItem: item.id, inDock: dockID)
+                    }
+                }
             }
             Divider()
             if display.isRunningExtra {

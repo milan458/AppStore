@@ -30,6 +30,8 @@ final class DockViewModel: ObservableObject {
     @Published var hoveredID: String?
     @Published var mouseMain: CGFloat?
     @Published var dropTargeted = false
+    /// v1.1 collapse mode: true while the dock is shrunk to its pill.
+    @Published var collapsed = false
     let screenID: String
     weak var controller: DockController?
 
@@ -57,6 +59,7 @@ final class DockController {
     private var dragStartMouse: NSPoint?
     private var dragStartOrigin: NSPoint?
     private var hoverStart = Date()
+    private var isFirstApply = true
     /// Item whose preview is suppressed until the pointer leaves it (e.g. right after a click).
     var previewSuppressedID: String?
     private var cancellables = Set<AnyCancellable>()
@@ -101,14 +104,26 @@ final class DockController {
     }
 
     private func apply(config: DockConfig) {
+        let wasCollapsible = model.config.collapse
         model.config = config
-        panel.level = config.alwaysOnTop ? .floating : .normal
+        if config.desktopLevel {
+            // Just above the Finder's desktop icons: behind every app window.
+            panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        } else {
+            panel.level = config.alwaysOnTop ? .floating : .normal
+        }
+        if !config.collapse {
+            model.collapsed = false
+        } else if !wasCollapsible || isFirstApply {
+            model.collapsed = true
+        }
+        isFirstApply = false
         if config.spaceMode == .allSpaces {
             panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         } else {
             panel.collectionBehavior = [.stationary, .fullScreenAuxiliary, .ignoresCycle]
         }
-        if !config.autoHide {
+        if !config.autoHide || config.collapse {
             revealed = true
         }
         relayout()
@@ -291,6 +306,24 @@ final class DockController {
         let frame = panel.frame
         let local = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
         let m = model.metrics
+
+        // Collapse mode: while shrunk, only the pill is live; reaching it expands the dock.
+        if model.config.collapse && model.collapsed {
+            if model.hoveredID != nil { model.hoveredID = nil }
+            if model.mouseMain != nil { model.mouseMain = nil }
+            WindowPreviewController.shared.hide(ifOwner: self)
+            let overPill = m.collapsedPillRect.insetBy(dx: -10, dy: -10).contains(local)
+            let visible = panel.alphaValue > 0.01 && panel.isVisible
+            if overPill && visible && !DockManager.shared.menuOpen {
+                withAnimation(.easeOut(duration: 0.18)) { model.collapsed = false }
+                lastInside = now
+                if panel.ignoresMouseEvents { panel.ignoresMouseEvents = false }
+            } else if !panel.ignoresMouseEvents {
+                panel.ignoresMouseEvents = true
+            }
+            return
+        }
+
         let band = m.bandRect.insetBy(dx: -2, dy: -2)
         var inside = band.contains(local)
         if !inside, model.hoveredID != nil, m.interactiveRect.contains(local) {
@@ -344,6 +377,17 @@ final class DockController {
         }
         WindowPreviewController.shared.trackMouse(mouse, owner: self, overItemID: model.hoveredID)
 
+        // Collapse mode: shrink back to the pill shortly after the pointer leaves.
+        if model.config.collapse {
+            let popoverOpen = PopoverController.shared.isShown && PopoverController.shared.ownerDockID == dockID
+            let previewOpen = WindowPreviewController.shared.isShowing(for: self)
+            if !inside && !popoverOpen && !previewOpen && !menuOpen && dragStartMouse == nil
+                && NSEvent.pressedMouseButtons == 0 && now.timeIntervalSince(lastInside) > 0.6 {
+                withAnimation(.easeIn(duration: 0.2)) { model.collapsed = true }
+            }
+            return
+        }
+
         // Auto-hide
         if model.config.autoHide {
             let popoverOpen = PopoverController.shared.isShown && PopoverController.shared.ownerDockID == dockID
@@ -388,7 +432,8 @@ final class DockController {
     }
 
     private func updateVisibility(animated: Bool) {
-        let shouldShow = !fullscreenHidden && (revealed || !model.config.autoHide)
+        let autoHides = model.config.autoHide && !model.config.collapse
+        let shouldShow = !fullscreenHidden && (revealed || !autoHides)
         let target: CGFloat = shouldShow ? 1 : 0
         if !shouldShow {
             panel.ignoresMouseEvents = true
