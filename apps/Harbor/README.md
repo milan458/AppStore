@@ -44,6 +44,8 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 - [ ] Drag apps, files or folders from Finder **onto the dock** to add them. Drop a file **on an app icon** to open it with that app. Drop on **Trash** to delete it.
 - [ ] Click the **Downloads** folder tile to open a pop-up grid. Drag a file out of it.
 - [ ] Settings › Docks: create a **floating** dock (+ › Floating dock), then drag it by its rim. Try **Vertical layout**.
+- [ ] Settings › Docks › + › **Dock on every display (apps)**: copies your macOS Dock apps into a Harbor dock shown on every screen, with running apps (ExtraDock-style). Pair it with General › "Auto-hide the macOS Dock".
+- [ ] Drag a tile along the dock to **reorder** it, or onto another Harbor dock to move it there. Drop a tile on the **Trash** tile to remove it.
 - [ ] Settings › Docks › Position › **Show on: Every display** with an external monitor connected: one dock per screen. Unplug and replug: docks follow. Try **Chosen displays**.
 - [ ] Appearance: icon size, Glass/Tinted/**Invisible**, tint colour, the style buttons (Midnight/Frost/Ocean/Sunset), running indicator dot/line.
 - [ ] Behavior: **Auto-hide** (push the mouse to that screen edge to reveal it), **Show running apps** (the Apps dock acts as a dock replacement), hide in full screen (open any app full screen: Harbor docks vanish).
@@ -90,7 +92,7 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 - **Unsigned build.** It's ad-hoc signed and not notarised, so permissions may reset per build (see above). A Developer ID + notarisation step is needed before a real release (and a DMG; CI currently produces a zip).
 - **Presets restart the Dock** (`killall Dock`), which is the same technique DockFlow uses. Windows minimised into the Dock come back un-minimised on some macOS versions. Automatic switching is rate-limited and never re-applies the active preset.
 - **Preset tiles for URLs or folders on the left side** are kept as the raw Dock entries, so they round-trip, but they can't be added from the editor in v1.
-- **Docks are reordered in Settings** (drag the Items list). Drag-to-reorder directly on a Harbor dock isn't in v1. Drop-to-add on the dock works.
+- **Drag-to-reorder on the dock** uses SwiftUI drag and drop inside a non-activating panel. If it feels unreliable, reorder in Settings › Docks › Items (drag the list).
 - **Badges** depend on the macOS Dock's accessibility labels. Apps that are hidden from the macOS Dock won't report badges.
 - **Previews** match a thumbnail to its AX window by title and frame, so focusing can pick the wrong window when two windows share a title and position. Windows on other Spaces or minimised show placeholders (macOS can't capture them).
 - **Keyboard widgets** (Notes, Search, Converter…) briefly make Harbor the active app while their panel is open. That's expected.

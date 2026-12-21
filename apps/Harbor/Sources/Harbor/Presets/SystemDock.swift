@@ -97,6 +97,13 @@ enum SystemDock {
         }
     }
 
+    /// Apps currently pinned in the macOS Dock, as Harbor dock items.
+    static func pinnedAppItems() -> [DockItem] {
+        tiles(from: persistentApps)
+            .filter { $0.kind == .app && $0.path.hasSuffix(".app") && FileManager.default.fileExists(atPath: $0.path) }
+            .map { DockItem.app(url: URL(fileURLWithPath: $0.path)) }
+    }
+
     static func makeTile(appURL: URL) -> PresetTile {
         var tile = PresetTile()
         tile.kind = .app
@@ -161,7 +168,15 @@ enum SystemDock {
 final class PresetManager: ObservableObject {
     static let shared = PresetManager()
 
-    @Published private(set) var activePresetID: UUID?
+    @Published private(set) var activePresetID: UUID? {
+        didSet { UserDefaults.standard.set(activePresetID?.uuidString, forKey: "activePresetID") }
+    }
+
+    init() {
+        if let text = UserDefaults.standard.string(forKey: "activePresetID") {
+            activePresetID = UUID(uuidString: text)
+        }
+    }
     @Published private(set) var lastAppliedAt: Date?
     @Published var lastMessage = ""
 

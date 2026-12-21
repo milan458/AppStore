@@ -118,6 +118,7 @@ struct DocksSettingsView: View {
             dock.avoidSystemDock = true
             dock.showRunningApps = true
             dock.name = "Every Display"
+            dock.items = SystemDock.pinnedAppItems()
         case .side:
             dock.edge = .left
             dock.alignment = .center

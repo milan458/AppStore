@@ -70,6 +70,8 @@ This is a clean-room product. Everything below comes from public pages (product 
 - **Spaces**: show on all Spaces, or pin to the Space where it opened.
 - **Interaction**: click to launch or activate; right-click for Open/Show, Hide, Quit, Show in Finder, Remove/Keep in Dock, Make Wide, Dock Settings. Drop files on an app to open them with it, on Trash to delete, on a folder to copy, on the shelf to stash, or on the dock to add.
 - **Running apps**: indicator (dot or line), and an optional section of running unpinned apps (dock-replacement mode).
+- **Reorder** by dragging tiles on the dock, or between docks. Drop a tile on Trash to remove it. Reordering also works in Settings.
+- **"Dock on every display" template** copies the macOS Dock's apps into a Harbor dock on every screen (ExtraDock 5's headline feature).
 - **Notification badges** read from the macOS Dock through Accessibility (`AXStatusLabel`).
 - **Magnification** with a smooth cosine falloff. Hover labels.
 - **Auto-hide** (reveal at the screen edge), **hide in full-screen apps**, keep above windows.
@@ -133,7 +135,6 @@ This is a clean-room product. Everything below comes from public pages (product 
 - Per-window app filters for previews, compact list mode, sort order.
 - Import/export of dock configs (JSON is already in Application Support, so this is easy to add).
 - Focus-mode triggers without Shortcuts (no public API; v1 uses Shortcuts → `harbor://` URLs).
-- In-dock drag-to-reorder (v1 reorders in Settings by dragging the list; drop-to-add works on the dock itself).
 - Sparkle auto-updates, Developer ID signing and notarisation, DMG packaging (CI currently ships an ad-hoc signed zip).
 
 ## 6. Architecture
