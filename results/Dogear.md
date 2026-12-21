@@ -1,7 +1,7 @@
 # Dogear: PASSED
 branch: main
-commit: 0fae87490abad035560522b46fd3452b3db5bb83
-date: 2026-12-21T07:53:03Z
+commit: 37a717c1f048980ab46175aa78bc2089e0750393
+date: 2026-12-21T09:45:01Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: ee84c612af1f16d32c25003effd4c3d4
+Build description signature: 6ee5e8728a572d01a6a7ff5a4c37a79f
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/ee84c612af1f16d32c25003effd4c3d4.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/6ee5e8728a572d01a6a7ff5a4c37a79f.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -34,10 +34,10 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Write Dogear-OutputFileMap.json (arm64)
 0%: Write Dogear.DependencyStaticMetadataFileList
 0%: Write Dogear.DependencyMetadataFileList
-51%: Planning Swift module Dogear (arm64)
 51%: Planning Swift module Dogear (x86_64)
-91%: Link Dogear (x86_64)
-93%: Link Dogear (arm64)
+51%: Planning Swift module Dogear (arm64)
+91%: Link Dogear (arm64)
+94%: Link Dogear (x86_64)
 98%: Create universal binary Dogear
 98%: Generate Dogear.dSYM for Dogear
 99%: Register execution policy exception for Dogear
