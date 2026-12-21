@@ -1,0 +1,118 @@
+name: Build Mac apps
+
+# Builds every app under apps/ (on main) or just the app named by the branch
+# (app/<dir>). Writes a result file per app to the `ci-results` branch so
+# agents without Actions API access can read build output with plain git,
+# and publishes the bundled .app as a prerelease named nightly-<app>.
+
+on:
+  push:
+    branches: ["main", "app/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.pick.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        run: |
+          ref="${GITHUB_REF#refs/heads/}"
+          if [[ "$ref" == app/* ]]; then
+            name="${ref#app/}"
+            if [ -f "apps/$name/Package.swift" ]; then
+              echo "apps=[\"$name\"]" >> "$GITHUB_OUTPUT"
+            else
+              echo 'apps=[]' >> "$GITHUB_OUTPUT"
+            fi
+          else
+            list=$(for d in apps/*/; do [ -f "$d/Package.swift" ] && basename "$d"; done | jq -R . | jq -sc .)
+            echo "apps=${list:-[]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.apps != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJson(needs.plan.outputs.apps) }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        id: build
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          set -o pipefail
+          swift build -c release --arch arm64 --arch x86_64 2>&1 | tee ../../build.log
+        continue-on-error: true
+
+      - name: Bundle .app
+        id: bundle
+        if: steps.build.outcome == 'success'
+        run: |
+          set -o pipefail
+          ./scripts/bundle-app.sh "${{ matrix.app }}" 2>&1 | tee -a build.log
+        continue-on-error: true
+
+      - name: Publish prerelease
+        if: steps.bundle.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="nightly-${{ matrix.app }}"
+          zip="dist/${{ matrix.app }}.zip"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" "$zip" --prerelease --target "$GITHUB_SHA" \
+            --title "${{ matrix.app }} (nightly, ${GITHUB_SHA::7})" \
+            --notes "Unsigned test build from ${GITHUB_REF#refs/heads/} @ ${GITHUB_SHA::7}. Right-click > Open the first time."
+
+      - name: Report to ci-results branch
+        if: always()
+        run: |
+          status="FAILED"
+          [ "${{ steps.build.outcome }}" == "success" ] && [ "${{ steps.bundle.outcome }}" == "success" ] && status="PASSED"
+          {
+            echo "# ${{ matrix.app }}: $status"
+            echo "branch: ${GITHUB_REF#refs/heads/}"
+            echo "commit: $GITHUB_SHA"
+            echo "date: $(date -u +%FT%TZ)"
+            echo "xcode: $(xcodebuild -version | head -1)"
+            echo
+            echo "## Errors and warnings"
+            grep -E "(error|warning):" build.log | sort -u | head -200 || true
+            echo
+            echo "## Log tail"
+            tail -150 build.log
+          } > report.md
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            rm -rf /tmp/res && git clone --depth 1 --branch ci-results "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/res 2>/dev/null \
+              || { mkdir -p /tmp/res && cd /tmp/res && git init -q -b ci-results && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" && cd -; }
+            mkdir -p /tmp/res/results
+            cp report.md "/tmp/res/results/${{ matrix.app }}.md"
+            cd /tmp/res
+            git add -A && git commit -qm "ci: ${{ matrix.app }} $status ${GITHUB_SHA::7}" || true
+            if git push -q origin ci-results; then cd - >/dev/null; break; fi
+            cd - >/dev/null; sleep $((i*3))
+          done
+          [ "$status" == "PASSED" ]
