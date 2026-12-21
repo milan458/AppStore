@@ -7,8 +7,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Dogear",
-            path: "Sources/Dogear",
-            swiftSettings: [.unsafeFlags(["-parse-as-library"])]
+            path: "Sources/Dogear"
         )
     ]
 )
