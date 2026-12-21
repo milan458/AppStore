@@ -15,6 +15,10 @@ final class WindowRecord {
     var snapshotDate: Date?
     var lastFocused = Date.distantPast
     var appName: String?
+    /// When Vanish started tracking this window (≈ creation time for new windows).
+    let registeredAt = Date()
+    /// Open animation already considered for this window.
+    var appearHandled = false
 
     init(element: AXUIElement, pid: pid_t, windowID: CGWindowID, axFrame: CGRect, subrole: String) {
         self.element = element
@@ -34,6 +38,7 @@ protocol WindowTrackerDelegate: AnyObject {
     func trackerWindowDidClose(_ record: WindowRecord)
     func trackerWindowDidMinimize(_ record: WindowRecord)
     func trackerAppDidTerminate(pid: pid_t, bundleID: String?, records: [WindowRecord])
+    func trackerWindowDidAppear(_ record: WindowRecord)
 }
 
 /// Observes every regular app through the Accessibility API and keeps a rolling
@@ -59,7 +64,11 @@ final class WindowTracker {
     private var tokenCounter = 0
     private var workspaceTokens: [NSObjectProtocol] = []
     private var timer: Timer?
-    private let maxCachedSnapshots = 10
+    private var pruneTimer: Timer?
+    private var observeAttempts: [pid_t: Int] = [:]
+    /// At most this many windows keep a snapshot, and together at most `maxSnapshotBytes`.
+    private let maxCachedSnapshots = 8
+    private let maxSnapshotBytes = 96 * 1024 * 1024
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
     private(set) var isRunning = false
@@ -67,6 +76,8 @@ final class WindowTracker {
     func start() {
         guard !isRunning, AXIsProcessTrusted() else { return }
         isRunning = true
+        // Global AX messaging timeout (the default is 6 s): a hung app must never freeze Vanish.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
         for app in NSWorkspace.shared.runningApplications {
             observe(app)
         }
@@ -116,6 +127,11 @@ final class WindowTracker {
                 self?.refreshFocusedSnapshot()
             }
         }
+        pruneTimer = Timer.scheduledTimer(withTimeInterval: 15.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.pruneDeadRecords()
+            }
+        }
         if let front = NSWorkspace.shared.frontmostApplication {
             focusChanged(pid: front.processIdentifier)
         }
@@ -126,6 +142,9 @@ final class WindowTracker {
         isRunning = false
         timer?.invalidate()
         timer = nil
+        pruneTimer?.invalidate()
+        pruneTimer = nil
+        observeAttempts.removeAll()
         for token in workspaceTokens {
             NSWorkspace.shared.notificationCenter.removeObserver(token)
         }
@@ -136,6 +155,8 @@ final class WindowTracker {
         observers.removeAll()
         appElements.removeAll()
         records.removeAll()
+        captureTokens.removeAll()
+        hiddenPIDs.removeAll()
     }
 
     // MARK: - Queries
@@ -185,8 +206,22 @@ final class WindowTracker {
         let appElement = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appElement, 0.4)
         let refcon = Unmanaged.passUnretained(self).toOpaque()
-        AXObserverAddNotification(observer, appElement, kAXWindowCreatedNotification as CFString, refcon)
-        AXObserverAddNotification(observer, appElement, kAXFocusedWindowChangedNotification as CFString, refcon)
+        let created1 = AXObserverAddNotification(observer, appElement, kAXWindowCreatedNotification as CFString, refcon)
+        _ = AXObserverAddNotification(observer, appElement, kAXFocusedWindowChangedNotification as CFString, refcon)
+        if created1 != .success && created1 != .notificationAlreadyRegistered {
+            // The app is not ready to talk AX yet (common right after launch). Without the
+            // window-created notification we would never see its windows, so retry with backoff.
+            let attempt = (observeAttempts[pid] ?? 0) + 1
+            observeAttempts[pid] = attempt
+            if attempt <= 5 {
+                mainAfter(pow(2.0, Double(attempt - 1))) { [weak self] in
+                    guard let self = self, self.isRunning, !app.isTerminated else { return }
+                    self.observe(app)
+                }
+            }
+            return
+        }
+        observeAttempts.removeValue(forKey: pid)
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         observers[pid] = observer
         appElements[pid] = appElement
@@ -211,6 +246,7 @@ final class WindowTracker {
             return existing
         }
         guard AX.string(window, kAXRoleAttribute) == kAXWindowRole else { return nil }
+        AXUIElementSetMessagingTimeout(window, 0.4)
         let record = WindowRecord(element: window,
                                   pid: pid,
                                   windowID: AX.windowID(window),
@@ -238,6 +274,11 @@ final class WindowTracker {
             let pid = AX.pid(element)
             if let observer = observers[pid], let record = register(element, pid: pid, observer: observer) {
                 scheduleCapture(record, after: 0.6)
+                // A focus notification may have registered it a moment earlier.
+                if !record.appearHandled && Date().timeIntervalSince(record.registeredAt) < 1.0 {
+                    record.appearHandled = true
+                    delegate?.trackerWindowDidAppear(record)
+                }
             }
         case kAXFocusedWindowChangedNotification:
             focusChanged(pid: AX.pid(element))
@@ -304,6 +345,10 @@ final class WindowTracker {
         if let observer = observers.removeValue(forKey: pid) {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         }
+        for record in remaining {
+            captureTokens.removeValue(forKey: record.windowID)
+        }
+        observeAttempts.removeValue(forKey: pid)
         appElements.removeValue(forKey: pid)
         appNames.removeValue(forKey: pid)
         hiddenPIDs.remove(pid)
@@ -325,45 +370,139 @@ final class WindowTracker {
         }
     }
 
-    func captureNow(_ record: WindowRecord) {
-        guard record.windowID != 0, !record.isMinimized else { return }
-        guard !isExcluded(bundleID(for: record.pid)) else { return }
-        guard CGPreflightScreenCaptureAccess() else { return }
+    func captureNow(_ record: WindowRecord, completion: ((Bool) -> Void)? = nil) {
+        if record.windowID == 0 {
+            // _AXUIElementGetWindow can fail while a window is still being set up.
+            record.windowID = AX.windowID(record.element)
+        }
+        guard record.windowID != 0, !record.isMinimized else {
+            completion?(false)
+            return
+        }
+        guard !isExcluded(bundleID(for: record.pid)) else {
+            completion?(false)
+            return
+        }
+        guard CGPreflightScreenCaptureAccess() else {
+            completion?(false)
+            return
+        }
         if let frame = AX.frame(record.element) {
             record.axFrame = frame
         }
         let cocoa = ScreenGeometry.cocoaRect(fromAX: record.axFrame)
         let scale = ScreenGeometry.screen(for: cocoa)?.backingScaleFactor ?? 2
         capturer.capture(windowID: record.windowID, pointSize: record.axFrame.size, scale: scale) { [weak self, weak record] image in
-            guard let self = self, let record = record, let image = image else { return }
+            guard let self = self, let record = record, let image = image else {
+                completion?(false)
+                return
+            }
             record.snapshot = image
             record.snapshotDate = Date()
-            self.trimCache()
+            self.trimCache(keeping: record)
+            completion?(true)
         }
     }
 
     private func refreshFocusedSnapshot() {
+        guard let base = refreshInterval else { return }
         guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ownPID else { return }
-        guard let interval = refreshInterval else { return }
+        guard !hiddenPIDs.contains(front.processIdentifier) else { return }
+        // v1.1 energy rules: stretch the interval on Low Power Mode / thermal pressure.
+        var interval = base
+        if ProcessInfo.processInfo.isLowPowerModeEnabled {
+            interval *= 2
+        }
+        switch ProcessInfo.processInfo.thermalState {
+        case .serious: interval *= 3
+        case .critical: return
+        default: break
+        }
         guard let record = focusedRecord(pid: front.processIdentifier) else { return }
         record.lastFocused = Date()
-        if let date = record.snapshotDate, Date().timeIntervalSince(date) < interval - 0.2 {
-            return
+        if let date = record.snapshotDate {
+            let age = Date().timeIntervalSince(date)
+            if age < interval - 0.2 {
+                return
+            }
+            // Nobody has touched the keyboard, mouse or trackpad since the last capture: the
+            // window most likely looks the same, so only refresh occasionally (video etc.).
+            if WindowTracker.secondsSinceUserInput() > age && age < 20 {
+                return
+            }
         }
         captureNow(record)
     }
 
-    private func trimCache() {
+    /// Seconds since the last keyboard / mouse / trackpad input in this login session.
+    static func secondsSinceUserInput() -> Double {
+        let types: [CGEventType] = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown,
+                                    .mouseMoved, .leftMouseDragged, .scrollWheel]
+        var best = Double.greatestFiniteMagnitude
+        for type in types {
+            best = min(best, CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type))
+        }
+        return best
+    }
+
+    /// Keeps at most `maxCachedSnapshots` snapshots and `maxSnapshotBytes` bytes, dropping the
+    /// least recently focused first. `keeping` (the snapshot just taken) is never dropped.
+    private func trimCache(keeping: WindowRecord? = nil) {
         let cached = records.values.filter { $0.snapshot != nil }
-        guard cached.count > maxCachedSnapshots else { return }
         let sorted = cached.sorted { a, b in
+            if let k = keeping {
+                if a === k { return true }
+                if b === k { return false }
+            }
             let da = max(a.lastFocused, a.snapshotDate ?? .distantPast)
             let db = max(b.lastFocused, b.snapshotDate ?? .distantPast)
             return da > db
         }
-        for record in sorted.dropFirst(maxCachedSnapshots) {
-            record.snapshot = nil
-            record.snapshotDate = nil
+        var bytes = 0
+        for (index, record) in sorted.enumerated() {
+            guard let image = record.snapshot else { continue }
+            let size = image.bytesPerRow * image.height
+            if index >= maxCachedSnapshots || (index > 0 && bytes + size > maxSnapshotBytes) {
+                record.snapshot = nil
+                record.snapshotDate = nil
+            } else {
+                bytes += size
+            }
+        }
+    }
+
+    /// Drops snapshots of apps that are now excluded (called when settings change).
+    func purgeExcludedSnapshots() {
+        for record in records.values where record.snapshot != nil {
+            if isExcluded(bundleID(for: record.pid)) {
+                record.snapshot = nil
+                record.snapshotDate = nil
+            }
+        }
+    }
+
+    /// Removes records whose window is gone without a destroyed notification (it can be
+    /// missed, e.g. when registration raced with the window closing), so they don't leak
+    /// snapshots. Stops probing an app after its first timeout.
+    private func pruneDeadRecords() {
+        var slowPIDs = Set<pid_t>()
+        for (key, record) in records {
+            if slowPIDs.contains(record.pid) { continue }
+            if observers[record.pid] == nil {
+                records.removeValue(forKey: key)
+                continue
+            }
+            var value: CFTypeRef?
+            let err = AXUIElementCopyAttributeValue(record.element, kAXRoleAttribute as CFString, &value)
+            switch err {
+            case .invalidUIElement:
+                records.removeValue(forKey: key)
+                captureTokens.removeValue(forKey: record.windowID)
+            case .cannotComplete:
+                slowPIDs.insert(record.pid)
+            default:
+                break
+            }
         }
     }
 }

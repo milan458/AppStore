@@ -87,11 +87,17 @@ final class AppController: WindowTrackerDelegate {
         if permissions.accessibility {
             tracker.start()
             input.start()
+        } else {
+            // v1.1: Accessibility was revoked while running. Tear the event tap and AX observers
+            // down instead of leaving a dead (or, worse, still-active) tap around.
+            input.stop()
+            tracker.stop()
         }
         menuBar.refreshIcon()
     }
 
     private func settingsChanged() {
+        tracker.purgeExcludedSnapshots()
         tracker.refreshInterval = store.settings.snapshotRefresh.interval
         menuBar.setVisible(store.settings.showMenuBarIcon)
         menuBar.refreshIcon()
@@ -211,6 +217,9 @@ final class AppController: WindowTrackerDelegate {
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == record.pid
         guard frontmost || wasRecentlyActive(record.pid, within: 1.0) || hasRecentIntent(record.pid, within: 2.5) else { return }
         animate(record, trigger: .close, bundleID: tracker.bundleID(for: record.pid))
+    }
+
+    func trackerWindowDidAppear(_ record: WindowRecord) {
     }
 
     func trackerWindowDidMinimize(_ record: WindowRecord) {

@@ -194,7 +194,11 @@ struct VanishSettings: Codable, Equatable {
         closeEffect = value(.closeEffect, d.closeEffect)
         minimizeEffect = value(.minimizeEffect, d.minimizeEffect)
         quitEffect = value(.quitEffect, d.quitEffect)
-        randomPool = value(.randomPool, d.randomPool)
+        // Decoded as strings so an effect unknown to this version (settings written by a newer
+        // build) is skipped instead of throwing away the whole pool.
+        let rawPool: [String] = value(.randomPool, d.randomPool.map { $0.rawValue })
+        let pool = rawPool.compactMap { EffectKind(rawValue: $0) }
+        randomPool = pool.isEmpty ? d.randomPool : pool
         duration = value(.duration, d.duration)
         soundEnabled = value(.soundEnabled, d.soundEnabled)
         volume = value(.volume, d.volume)

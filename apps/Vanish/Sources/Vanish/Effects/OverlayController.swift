@@ -52,7 +52,13 @@ final class OverlayController {
                            height: frame.height)
         var localTarget = CGPoint(x: local.midX, y: view.bounds.maxY + 20)
         if let target = target {
-            localTarget = CGPoint(x: target.x - screenFrame.minX, y: screenFrame.maxY - target.y)
+            // v1.1: the overlay only covers the window's screen. If the Dock (target) is on
+            // another display, pour into the bottom centre of this one instead of flying off.
+            if screenFrame.insetBy(dx: -2, dy: -2).contains(target) {
+                localTarget = CGPoint(x: target.x - screenFrame.minX, y: screenFrame.maxY - target.y)
+            } else {
+                localTarget = CGPoint(x: local.midX, y: view.bounds.maxY - 8)
+            }
         }
         // Put the still image up immediately so there is no gap while the
         // (possibly thousands of) effect layers are built on the next turn.
