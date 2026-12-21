@@ -1,7 +1,7 @@
 # Switchboard: PASSED
 branch: app/Switchboard
-commit: e3c45ff74c48aca2bb926cfc1c64a5659d94a3b3
-date: 2026-12-21T04:42:13Z
+commit: 97ddb53fa93dbead61c92d5ab0e4935263dd7872
+date: 2026-12-21T04:47:41Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,18 +12,18 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: e57a552219c8df98477b53d956b1122f
+Build description signature: d528357b48950affc073eda848287342
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/e57a552219c8df98477b53d956b1122f.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/d528357b48950affc073eda848287342.xcbuilddata
 
-0%: Create build directory $(OBJROOT)
 0%: Create build directory $(TARGET_BUILD_DIR)
+0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Write Switchboard.DependencyStaticMetadataFileList
 0%: Write Switchboard.DependencyMetadataFileList
 0%: Write Switchboard_const_extract_protocols.json (x86_64)
@@ -34,10 +34,10 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.b
 0%: Write Switchboard.SwiftFileList (arm64)
 0%: Write Switchboard.LinkFileList (arm64)
 0%: Write Switchboard-OutputFileMap.json (arm64)
-51%: Planning Swift module Switchboard (arm64)
 51%: Planning Swift module Switchboard (x86_64)
+51%: Planning Swift module Switchboard (arm64)
+91%: Link Switchboard (x86_64)
 91%: Link Switchboard (arm64)
-94%: Link Switchboard (x86_64)
 98%: Create universal binary Switchboard
 98%: Generate Switchboard.dSYM for Switchboard
 99%: Register execution policy exception for Switchboard
