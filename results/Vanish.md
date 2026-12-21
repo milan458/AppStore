@@ -1,7 +1,7 @@
 # Vanish: PASSED
 branch: main
-commit: c7757569b96ad9851bc690a4eb9a119ee331b49c
-date: 2026-12-21T10:05:13Z
+commit: eba8d108d51c50a3cc87b562d029687cf27e0cce
+date: 2026-12-21T12:18:34Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,20 +12,20 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: d12cc4311e4b3d5e4f4eb428b3ef6c7b
+Build description signature: f9627b0b367f2b88244c130fc5681d1f
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/d12cc4311e4b3d5e4f4eb428b3ef6c7b.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/f9627b0b367f2b88244c130fc5681d1f.xcbuilddata
 
-0%: Create build directory $(OBJROOT)
 0%: Create build directory $(TARGET_BUILD_DIR)
+0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Write Vanish.DependencyMetadataFileList
 0%: Write Vanish.DependencyStaticMetadataFileList
+0%: Write Vanish.DependencyMetadataFileList
 0%: Write Vanish_const_extract_protocols.json (x86_64)
 0%: Write Vanish.SwiftFileList (x86_64)
 0%: Write Vanish.LinkFileList (x86_64)
