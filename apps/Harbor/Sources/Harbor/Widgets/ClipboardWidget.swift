@@ -143,30 +143,6 @@ final class ClipboardStore: ObservableObject {
     }
 }
 
-struct ClipboardTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var store = ClipboardStore.shared
-
-    var body: some View {
-        if wide {
-            VStack(alignment: .leading, spacing: 2) {
-                Label("\(store.entries.count)", systemImage: "doc.on.clipboard")
-                    .font(.system(size: tile * 0.15, weight: .bold))
-                    .opacity(0.85)
-                Text(store.entries.first?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Empty")
-                    .font(.system(size: tile * 0.15, weight: .medium))
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 3)
-        } else {
-            Image(systemName: "doc.on.clipboard")
-                .font(.system(size: tile * 0.36, weight: .semibold))
-        }
-    }
-}
-
 struct ClipboardDetail: View {
     @ObservedObject private var store = ClipboardStore.shared
     @ObservedObject private var harbor = HarborStore.shared

@@ -41,7 +41,8 @@ struct DockMetrics: Equatable {
         switch item.item.kind {
         case .separator: return 12
         case .spacer: return tile * 0.5
-        case .widget: return item.item.wide ? tile * 2 + spacing : tile
+        // v1.2 widgets hook: size variants span 1, 2 or 3–4 tiles.
+        case .widget: return tile * CGFloat(item.item.widgetSpan) + spacing * CGFloat(item.item.widgetSpan - 1)
         default: return tile
         }
     }

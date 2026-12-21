@@ -75,34 +75,6 @@ struct ColorValue: Identifiable {
     var id: String { label }
 }
 
-struct ColorPickerTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var store = ColorStore.shared
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ZStack {
-                if let first = store.colors.first {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(hex: first))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.5)))
-                        .frame(width: tile * 0.62, height: tile * 0.62)
-                }
-                Image(systemName: "eyedropper")
-                    .font(.system(size: tile * 0.26, weight: .semibold))
-                    .shadow(radius: 2)
-            }
-            .frame(width: tile * 0.8)
-            if wide {
-                Text(store.colors.first ?? "Pick")
-                    .font(.system(size: tile * 0.17, weight: .bold, design: .monospaced))
-                Spacer(minLength: 0)
-            }
-        }
-    }
-}
-
 struct ColorPickerDetail: View {
     @ObservedObject private var store = ColorStore.shared
     @State private var selected: String?

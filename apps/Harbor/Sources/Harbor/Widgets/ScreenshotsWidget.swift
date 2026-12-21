@@ -202,40 +202,6 @@ final class QuickLook: NSObject, QLPreviewPanelDataSource {
     }
 }
 
-struct ScreenshotsTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = ScreenshotsService.shared
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let first = service.entries.first, service.thumbnails[first.id] != nil {
-                Image(nsImage: service.image(for: first))
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: tile * 0.78, height: tile * 0.78)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
-            } else {
-                Image(systemName: "camera.viewfinder")
-                    .font(.system(size: tile * 0.36, weight: .semibold))
-                    .frame(width: tile * 0.8, height: tile * 0.8)
-            }
-            if wide {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Screenshots").font(.system(size: tile * 0.15, weight: .semibold))
-                    if let first = service.entries.first {
-                        Text(first.created.formatted(.relative(presentation: .named)))
-                            .font(.system(size: tile * 0.13)).opacity(0.85).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .onAppear { service.reload() }
-    }
-}
-
 struct ScreenshotsDetail: View {
     @ObservedObject private var service = ScreenshotsService.shared
     private let columns = Array(repeating: GridItem(.fixed(112), spacing: 10), count: 3)

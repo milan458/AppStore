@@ -53,30 +53,6 @@ final class NotesStore: ObservableObject {
     }
 }
 
-struct NotesTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var store = NotesStore.shared
-
-    var body: some View {
-        if wide {
-            VStack(alignment: .leading, spacing: 2) {
-                Label("Notes", systemImage: "note.text")
-                    .font(.system(size: tile * 0.15, weight: .bold))
-                    .opacity(0.85)
-                Text(store.notes.first?.title ?? "")
-                    .font(.system(size: tile * 0.17, weight: .medium))
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 3)
-        } else {
-            Image(systemName: "note.text")
-                .font(.system(size: tile * 0.38, weight: .semibold))
-        }
-    }
-}
-
 struct NotesDetail: View {
     @ObservedObject private var store = NotesStore.shared
 

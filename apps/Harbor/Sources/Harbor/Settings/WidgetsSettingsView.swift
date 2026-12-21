@@ -5,8 +5,31 @@ struct WidgetsSettingsView: View {
 
     var body: some View {
         Form {
+            Section("Tiles") {
+                Picker("Tile surface", selection: $store.state.widgets.tileSurface) {
+                    ForEach(TileSurfaceStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                Toggle("Show a “+” tile at the end of docks with widgets", isOn: Binding(
+                    get: { store.state.widgets.showAddWidgetTile },
+                    set: { value in
+                        store.state.widgets.showAddWidgetTile = value
+                        for controller in DockManager.shared.allControllers { controller.relayout() }
+                    }
+                ))
+                HStack {
+                    Text("Browse every widget with live previews of each size, then click or drag to add.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Open Widget Gallery…") { WidgetGallery.shared.show(dockID: nil, controller: nil) }
+                }
+                Text("Right-click a widget in a dock for its actions, Size (small, medium, wide), Style and Customize…. Sizes can also be changed per item under Docks › Items.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             Section("Widget gallery") {
-                Text("Add any widget to a dock. Click a widget in the dock to open its panel; right-click to make it wide or remove it.")
+                Text("Add any widget to a dock. Click a widget in the dock to open its panel; right-click for its size, style and actions.")
                     .font(.caption).foregroundStyle(.secondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                     ForEach(WidgetKind.allCases) { kind in

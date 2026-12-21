@@ -1,0 +1,331 @@
+import AppKit
+import SwiftUI
+
+/// Small "big number over a word" layout used by several small tiles.
+struct CountGlyph: View {
+    let symbol: String
+    let count: String
+    let label: String
+    let ctx: TileContext
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(systemName: symbol).font(ctx.text(0.2, .semibold)).foregroundStyle(ctx.accent)
+            Text(count).font(ctx.number(0.26)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(label).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+        }
+        .tileFill()
+    }
+}
+
+// MARK: - Clipboard
+
+struct ClipboardTile: View {
+    let ctx: TileContext
+    @ObservedObject private var store = ClipboardStore.shared
+
+    var body: some View {
+        switch ctx.size {
+        case .small:
+            CountGlyph(symbol: "doc.on.clipboard", count: "\(store.entries.count)", label: "clips", ctx: ctx)
+        case .medium:
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 3) {
+                    Image(systemName: "doc.on.clipboard").foregroundStyle(ctx.accent)
+                    Text("Clipboard").foregroundStyle(Ink.secondary)
+                    Spacer(minLength: 2)
+                    if let first = store.entries.first {
+                        Text(first.date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))
+                            .foregroundStyle(Ink.tertiary).lineLimit(1)
+                    }
+                }
+                .font(ctx.caption)
+                Text(clean(store.entries.first?.text) ?? "Copy something")
+                    .font(ctx.body)
+                    .lineLimit(2)
+            }
+            .tileFill(.topLeading)
+        case .wide:
+            HStack(spacing: 4) {
+                if store.entries.isEmpty {
+                    Text("Nothing copied yet").font(ctx.body).foregroundStyle(Ink.secondary).tileFill()
+                }
+                ForEach(Array(store.entries.prefix(3))) { entry in
+                    Button {
+                        store.use(entry)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(clean(entry.text) ?? "").font(ctx.caption).foregroundStyle(Ink.primary).lineLimit(2)
+                            Spacer(minLength: 0)
+                            HStack(spacing: 2) {
+                                if entry.pinned { Image(systemName: "pin.fill").foregroundStyle(ctx.accent) }
+                                Text(entry.sourceApp.isEmpty ? "Copied" : entry.sourceApp).lineLimit(1)
+                            }
+                            .font(ctx.text(0.11, .semibold))
+                            .foregroundStyle(Ink.tertiary)
+                        }
+                        .padding(4)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(RoundedRectangle(cornerRadius: ctx.radius * 0.45, style: .continuous).fill(Ink.well))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Copy again")
+                }
+            }
+        }
+    }
+
+    private func clean(_ text: String?) -> String? {
+        guard let text = text else { return nil }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\n", with: " ")
+    }
+}
+
+// MARK: - File shelf
+
+struct ShelfTile: View {
+    let ctx: TileContext
+    @ObservedObject private var shelf = ShelfStore.shared
+
+    var body: some View {
+        if shelf.items.isEmpty {
+            HStack(spacing: 4) {
+                Image(systemName: "tray.and.arrow.down").font(ctx.text(0.24, .semibold)).foregroundStyle(ctx.accent)
+                if ctx.size != .small {
+                    Text("Drop files here").font(ctx.body).foregroundStyle(Ink.secondary)
+                }
+            }
+            .tileFill()
+        } else {
+            switch ctx.size {
+            case .small:
+                ZStack(alignment: .topTrailing) {
+                    stack(2).tileFill()
+                    badge
+                }
+            case .medium:
+                HStack(spacing: ctx.pad) {
+                    stack(3)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(shelf.items.count)").font(ctx.number(0.28))
+                        Text(shelf.items.count == 1 ? "file" : "files").font(ctx.caption).foregroundStyle(Ink.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+            case .wide:
+                HStack(spacing: 4) {
+                    ForEach(Array(shelf.items.prefix(5))) { item in
+                        VStack(spacing: 0) {
+                            Image(nsImage: IconCache.icon(forPath: item.path))
+                                .resizable()
+                                .frame(width: ctx.inner * 0.66, height: ctx.inner * 0.66)
+                            Text((item.path as NSString).lastPathComponent)
+                                .font(ctx.text(0.11, .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: item.path)) ?? NSItemProvider() }
+                        .help((item.path as NSString).lastPathComponent)
+                    }
+                    if shelf.items.count > 5 {
+                        Text("+\(shelf.items.count - 5)").font(ctx.number(0.16)).foregroundStyle(Ink.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func stack(_ n: Int) -> some View {
+        HStack(spacing: -ctx.inner * 0.32) {
+            ForEach(Array(shelf.items.prefix(n))) { item in
+                Image(nsImage: IconCache.icon(forPath: item.path))
+                    .resizable()
+                    .frame(width: ctx.inner * 0.66, height: ctx.inner * 0.66)
+                    .shadow(color: .black.opacity(0.4), radius: 1.5)
+            }
+        }
+    }
+
+    private var badge: some View {
+        Text("\(shelf.items.count)")
+            .font(ctx.number(0.13, .bold))
+            .padding(.horizontal, 4)
+            .background(Capsule().fill(ctx.accent))
+            .foregroundStyle(Color.black.opacity(0.8))
+    }
+}
+
+// MARK: - Downloads
+
+struct DownloadsTile: View {
+    let ctx: TileContext
+    @ObservedObject private var service = DownloadsService.shared
+
+    var body: some View {
+        Group {
+            switch ctx.size {
+            case .small:
+                CountGlyph(symbol: "arrow.down.circle.fill", count: "\(service.recentCount)", label: "today", ctx: ctx)
+            case .medium:
+                if let first = service.entries.first {
+                    HStack(spacing: ctx.pad) {
+                        fileIcon(first, side: ctx.inner * 0.86)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(first.url.lastPathComponent).font(ctx.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                            Text(detail(first)).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                } else {
+                    emptyText
+                }
+            case .wide:
+                HStack(spacing: 4) {
+                    if service.entries.isEmpty { emptyText }
+                    ForEach(Array(service.entries.prefix(4))) { entry in
+                        Button {
+                            NSWorkspace.shared.open(entry.url)
+                        } label: {
+                            VStack(spacing: 0) {
+                                fileIcon(entry, side: ctx.inner * 0.66)
+                                Text(entry.url.lastPathComponent).font(ctx.text(0.11, .medium))
+                                    .foregroundStyle(Ink.secondary).lineLimit(1).truncationMode(.middle)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .onDrag { NSItemProvider(contentsOf: entry.url) ?? NSItemProvider() }
+                        .help(entry.url.lastPathComponent)
+                    }
+                }
+            }
+        }
+        .onAppear { service.reload() }
+    }
+
+    private var emptyText: some View {
+        Text(service.accessDenied ? "Allow Downloads access" : "No downloads")
+            .font(ctx.body).foregroundStyle(Ink.secondary).tileFill()
+    }
+
+    private func fileIcon(_ entry: DownloadEntry, side: CGFloat) -> some View {
+        Image(nsImage: IconCache.icon(forPath: entry.url.path))
+            .resizable()
+            .frame(width: side, height: side)
+    }
+
+    private func detail(_ entry: DownloadEntry) -> String {
+        let size = entry.size > 0 ? Format.bytes(Double(entry.size)) + " · " : ""
+        return size + entry.added.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+    }
+}
+
+// MARK: - Bookmarks (from Dogear)
+
+struct FaviconLetter: View {
+    let host: String
+    let side: CGFloat
+
+    var body: some View {
+        let hue = Double(host.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 360 }) / 360
+        Text(String(host.prefix(1)).uppercased())
+            .font(.system(size: side * 0.55, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: side, height: side)
+            .background(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
+                .fill(Color(hue: hue, saturation: 0.55, brightness: 0.7)))
+    }
+}
+
+struct BookmarksTile: View {
+    let ctx: TileContext
+    @ObservedObject private var service = BookmarksService.shared
+
+    var body: some View {
+        Group {
+            if !service.found {
+                VStack(spacing: 1) {
+                    Image(systemName: "bookmark.fill").font(ctx.text(0.22, .semibold)).foregroundStyle(ctx.accent)
+                    Text("Dogear").font(ctx.caption).foregroundStyle(Ink.secondary)
+                }
+                .tileFill()
+            } else {
+                switch ctx.size {
+                case .small:
+                    CountGlyph(symbol: "bookmark.fill", count: "\(service.pinned.count)", label: "pinned", ctx: ctx)
+                case .medium:
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(list.prefix(2))) { b in row(b) }
+                    }
+                    .tileFill(.leading)
+                case .wide:
+                    let items = Array(list.prefix(4))
+                    HStack(alignment: .top, spacing: ctx.pad) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Array(items.prefix(2))) { b in row(b) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Array(items.dropFirst(2))) { b in row(b) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .tileFill()
+                }
+            }
+        }
+        .onAppear { service.reload() }
+    }
+
+    private var list: [DogearBookmark] {
+        service.pinned.isEmpty ? service.recent : service.pinned
+    }
+
+    private func row(_ b: DogearBookmark) -> some View {
+        Button {
+            service.open(b)
+        } label: {
+            HStack(spacing: 4) {
+                FaviconLetter(host: b.host, side: ctx.tile * 0.28)
+                VStack(alignment: .leading, spacing: -1) {
+                    Text(b.displayTitle).font(ctx.caption).foregroundStyle(Ink.primary).lineLimit(1)
+                    Text(b.host).font(ctx.text(0.11)).foregroundStyle(Ink.tertiary).lineLimit(1)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(b.url)
+    }
+}
+
+// MARK: - Search
+
+struct SearchTile: View {
+    let ctx: TileContext
+
+    var body: some View {
+        if ctx.size == .small {
+            Image(systemName: "magnifyingglass")
+                .font(ctx.text(0.3, .semibold))
+                .foregroundStyle(ctx.accent)
+                .tileFill()
+        } else {
+            HStack(spacing: 5) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Ink.secondary)
+                Text(ctx.size == .wide ? "Search apps and files…" : "Search…").foregroundStyle(Ink.tertiary).lineLimit(1)
+                Spacer(minLength: 2)
+                Image(systemName: "arrow.right.circle.fill").foregroundStyle(ctx.accent)
+            }
+            .font(ctx.body)
+            .padding(.horizontal, ctx.pad)
+            .frame(maxWidth: .infinity)
+            .frame(height: ctx.inner * 0.72)
+            .background(Capsule().fill(Ink.well))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
+            .tileFill()
+        }
+    }
+}

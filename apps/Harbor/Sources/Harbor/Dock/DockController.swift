@@ -168,6 +168,8 @@ final class DockController {
                 result.append(contentsOf: extras)
             }
         }
+        // v1.2 widgets hook: "+" tile that opens the widget gallery.
+        if let add = DisplayItem.addWidgetTile(for: config) { result.append(add) }
         if result.isEmpty {
             result.append(DisplayItem(id: "placeholder", item: DockItem(kind: .spacer), isRunningExtra: false, isPlaceholder: true))
         }

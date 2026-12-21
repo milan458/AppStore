@@ -284,9 +284,13 @@ struct DockTileView: View {
                     Capsule().fill(Color.primary.opacity(0.25)).frame(width: 1.5, height: m.tile * 0.8)
                 }
             case .spacer:
-                Color.clear
+                if display.isAddWidget {
+                    AddWidgetTile(tile: m.tile, vertical: m.anchor.isVertical)
+                } else {
+                    Color.clear
+                }
             case .widget:
-                WidgetTile(kind: item.widget, wide: item.wide, tile: m.tile, vertical: m.anchor.isVertical)
+                WidgetTile(item: item, tile: m.tile, vertical: m.anchor.isVertical)
             }
         }
     }
@@ -363,14 +367,9 @@ struct DockTileView: View {
             case .link:
                 Button("Open Link") { DockActions.primaryClick(display, controller: model.controller) }
             case .widget:
-                Button("Open \(item.widget.title)") { DockActions.primaryClick(display, controller: model.controller) }
-                Button(item.wide ? "Make Compact" : "Make Wide") {
-                    HarborStore.shared.updateDock(dockID) { dock in
-                        if let i = dock.items.firstIndex(where: { $0.id == item.id }) {
-                            dock.items[i].wide.toggle()
-                        }
-                    }
-                }
+                WidgetContextMenuItems(item: item, dockID: dockID, display: display, controller: model.controller)
+            case .spacer where display.isAddWidget:
+                Button("Widget Gallery…") { WidgetGallery.shared.show(dockID: dockID, controller: model.controller) }
             default:
                 EmptyView()
             }

@@ -51,41 +51,6 @@ final class ShelfStore: ObservableObject {
     }
 }
 
-struct ShelfTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var shelf = ShelfStore.shared
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            if shelf.items.isEmpty {
-                VStack(spacing: 1) {
-                    Image(systemName: "tray")
-                        .font(.system(size: tile * 0.34, weight: .semibold))
-                    if wide {
-                        Text("Drop files").font(.system(size: tile * 0.15, weight: .medium)).opacity(0.85)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                HStack(spacing: -tile * 0.18) {
-                    ForEach(Array(shelf.items.prefix(wide ? 4 : 2))) { item in
-                        Image(nsImage: IconCache.icon(forPath: item.path))
-                            .resizable()
-                            .frame(width: tile * 0.55, height: tile * 0.55)
-                            .shadow(radius: 1)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text("\(shelf.items.count)")
-                    .font(.system(size: tile * 0.16, weight: .bold))
-                    .padding(.horizontal, 4)
-                    .background(Capsule().fill(Color.black.opacity(0.35)))
-            }
-        }
-    }
-}
-
 struct ShelfDetail: View {
     @ObservedObject private var shelf = ShelfStore.shared
     @State private var targeted = false
