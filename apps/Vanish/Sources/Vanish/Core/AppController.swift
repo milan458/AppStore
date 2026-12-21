@@ -45,6 +45,7 @@ final class AppController: WindowTrackerDelegate {
 
     func start() {
         tracker.delegate = self
+        tracker.secondsSinceTapInput = { [core = input.core] in core.secondsSinceInput() }
         tracker.refreshInterval = store.settings.snapshotRefresh.interval
         tracker.isExcluded = { [weak self] bundleID in
             guard let self = self, let id = bundleID else { return false }

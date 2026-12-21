@@ -175,6 +175,7 @@ final class TapCore: @unchecked Sendable {
     private var watchdogTripped = false
     private var tripReason: String?
     private var acknowledged = Set<Int>()
+    private var lastInput: CFAbsoluteTime = 0
 
     // Tap-thread-only state.
     private var port: CFMachPort?
@@ -187,7 +188,7 @@ final class TapCore: @unchecked Sendable {
 
     func install(on runLoop: CFRunLoop) -> Bool {
         var mask = CGEventMask(0)
-        for type in [CGEventType.keyDown, .keyUp, .flagsChanged, .leftMouseDown] {
+        for type in [CGEventType.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .scrollWheel] {
             mask |= CGEventMask(1) << CGEventMask(type.rawValue)
         }
         let refcon = Unmanaged.passUnretained(self).toOpaque()
@@ -241,6 +242,14 @@ final class TapCore: @unchecked Sendable {
         lock.unlock()
     }
 
+    /// Seconds since the tap last saw a key, click or scroll (any thread).
+    func secondsSinceInput() -> Double {
+        lock.lock()
+        let last = lastInput
+        lock.unlock()
+        return last == 0 ? Double.greatestFiniteMagnitude : CFAbsoluteTimeGetCurrent() - last
+    }
+
     func acknowledge(_ serial: Int) {
         lock.lock()
         acknowledged.insert(serial)
@@ -287,6 +296,12 @@ final class TapCore: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
         if event.getIntegerValueField(.eventSourceUserData) == TapCore.repostMarker {
+            return Unmanaged.passUnretained(event)
+        }
+        lock.lock()
+        lastInput = CFAbsoluteTimeGetCurrent()
+        lock.unlock()
+        if type == .scrollWheel {
             return Unmanaged.passUnretained(event)
         }
 

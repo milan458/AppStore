@@ -48,6 +48,9 @@ final class WindowTracker {
     weak var delegate: WindowTrackerDelegate?
     let capturer = SnapshotCapturer()
 
+    /// Seconds since the event tap last saw a key, click or scroll (set by AppController).
+    var secondsSinceTapInput: () -> Double = { Double.greatestFiniteMagnitude }
+
     /// Returns true when snapshots should not be taken for this bundle id.
     var isExcluded: (String?) -> Bool = { _ in false }
 
@@ -216,19 +219,11 @@ final class WindowTracker {
         let created1 = AXObserverAddNotification(observer, appElement, kAXWindowCreatedNotification as CFString, refcon)
         _ = AXObserverAddNotification(observer, appElement, kAXFocusedWindowChangedNotification as CFString, refcon)
         if created1 != .success && created1 != .notificationAlreadyRegistered {
-            // The app is not ready to talk AX yet (common right after launch). Without the
-            // window-created notification we would never see its windows, so retry with backoff.
-            let attempt = (observeAttempts[pid] ?? 0) + 1
-            observeAttempts[pid] = attempt
-            if attempt <= 5 {
-                mainAfter(pow(2.0, Double(attempt - 1))) { [weak self] in
-                    guard let self = self, self.isRunning, !app.isTerminated else { return }
-                    self.observe(app)
-                }
-            }
-            return
+            // v1.1: the app is often not ready to talk AX right after launch. Keep observing it
+            // as v1 did (focus changes still register windows) and retry the window-created
+            // registration with backoff, so its new windows are seen once it is ready.
+            retryWindowCreated(pid: pid, attempt: 1)
         }
-        observeAttempts.removeValue(forKey: pid)
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         observers[pid] = observer
         appElements[pid] = appElement
@@ -243,6 +238,25 @@ final class WindowTracker {
         }
         for window in AX.elements(appElement, kAXWindowsAttribute) {
             register(window, pid: pid, observer: observer)
+        }
+    }
+
+    private func retryWindowCreated(pid: pid_t, attempt: Int) {
+        guard attempt <= 5 else { return }
+        observeAttempts[pid] = attempt
+        mainAfter(pow(2.0, Double(attempt - 1))) { [weak self] in
+            guard let self = self, self.isRunning,
+                  let observer = self.observers[pid], let appElement = self.appElements[pid] else { return }
+            let refcon = Unmanaged.passUnretained(self).toOpaque()
+            let result = AXObserverAddNotification(observer, appElement, kAXWindowCreatedNotification as CFString, refcon)
+            if result == .success || result == .notificationAlreadyRegistered {
+                self.observeAttempts.removeValue(forKey: pid)
+                for window in AX.elements(appElement, kAXWindowsAttribute) {
+                    self.register(window, pid: pid, observer: observer)
+                }
+            } else {
+                self.retryWindowCreated(pid: pid, attempt: attempt + 1)
+            }
         }
     }
 
@@ -446,7 +460,7 @@ final class WindowTracker {
             }
             // Nobody has touched the keyboard, mouse or trackpad since the last capture: the
             // window most likely looks the same, so only refresh occasionally (video etc.).
-            if WindowTracker.secondsSinceUserInput() > age && age < 20 {
+            if min(WindowTracker.secondsSinceUserInput(), secondsSinceTapInput()) > age && age < 20 {
                 return
             }
         }
@@ -470,7 +484,7 @@ final class WindowTracker {
         let cached = records.values.filter { $0.snapshot != nil }
         let sorted = cached.sorted { a, b in
             if let k = keeping {
-                if a === k { return true }
+                if a === k { return b !== k }
                 if b === k { return false }
             }
             let da = max(a.lastFocused, a.snapshotDate ?? .distantPast)
