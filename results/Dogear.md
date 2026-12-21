@@ -1,7 +1,7 @@
-# Dogear: FAILED
+# Dogear: PASSED
 branch: app/Dogear
-commit: 280ddf88bb4c77cf844409b53aba6fb7162129b0
-date: 2026-12-21T07:42:59Z
+commit: f717b8d36f1bd271fbbff119c2a57ca542c1579b
+date: 2026-12-21T07:45:22Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 7d54498557594defb1fd5da319c334a0
+Build description signature: e51c2d86236b5df2d09cb10c13321b22
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/7d54498557594defb1fd5da319c334a0.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/e51c2d86236b5df2d09cb10c13321b22.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -24,8 +24,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Write Dogear.SwiftFileList (x86_64)
 0%: Write Dogear_const_extract_protocols.json (x86_64)
+0%: Write Dogear.SwiftFileList (x86_64)
 0%: Write Dogear.LinkFileList (x86_64)
 0%: Write Dogear-OutputFileMap.json (x86_64)
 0%: Write Dogear_const_extract_protocols.json (arm64)
@@ -34,5 +34,16 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Write Dogear-OutputFileMap.json (arm64)
 0%: Write Dogear.DependencyStaticMetadataFileList
 0%: Write Dogear.DependencyMetadataFileList
-51%: Planning Swift module Dogear (arm64)
 51%: Planning Swift module Dogear (x86_64)
+51%: Planning Swift module Dogear (arm64)
+91%: Link Dogear (x86_64)
+94%: Link Dogear (arm64)
+98%: Create universal binary Dogear
+98%: Generate Dogear.dSYM for Dogear
+99%: Register execution policy exception for Dogear
+100%: Build succeeded
+Build complete!
+/Users/runner/work/AppStore/AppStore/dist/Dogear.app: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Dogear.app: valid on disk
+/Users/runner/work/AppStore/AppStore/dist/Dogear.app: satisfies its Designated Requirement
+Bundled /Users/runner/work/AppStore/AppStore/dist/Dogear.app
