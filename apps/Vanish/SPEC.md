@@ -68,11 +68,14 @@ observer is notified the pixels are gone. Vanish solves this in three layers.
 
 **Classification**
 - Destroyed + app quitting (⌘Q seen within 3 s, or `isTerminated`) → *quit* (max 3 windows per app).
-- Destroyed otherwise → *close*, only if the app is frontmost or a close intent was seen in the
-  last 2.5 s (prevents phantom effects for windows that background apps tear down silently).
+- Destroyed otherwise → *close*, only if the app is frontmost (or was within the last 1 s) or a
+  close intent was seen in the last 2.5 s (prevents phantom effects for windows that background
+  apps tear down silently).
 - Miniaturized → *minimize*.
 - App terminated with tracked windows not yet animated → *quit* for up to 3 most recently focused
-  windows that have a snapshot.
+  windows that have a snapshot — only if ⌘Q was seen, the app was active in the last 4 s, or one of
+  its snapshots is < 30 s old (so updaters/helpers quitting in the background stay silent). Without
+  Screen Recording, one silhouette plays instead.
 - Skipped: minimised windows, hidden apps, non-standard windows (dialogs/sheets/panels — opt-in),
   windows smaller than 120×80 pt, excluded bundle ids.
 

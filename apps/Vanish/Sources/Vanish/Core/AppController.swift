@@ -24,6 +24,9 @@ final class AppController: WindowTrackerDelegate {
     private var recentIntents: [pid_t: Date] = [:]
     private var quitIntents: [pid_t: Date] = [:]
     private var quitAnimations: [pid_t: Int] = [:]
+    private var lastActiveEnd: [pid_t: Date] = [:]
+    private var currentFrontPID: pid_t = 0
+    private var activationToken: NSObjectProtocol?
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
     lazy var actions = AppActions(
@@ -49,6 +52,20 @@ final class AppController: WindowTrackerDelegate {
         menuBar.install()
         menuBar.setVisible(store.settings.showMenuBarIcon)
         store.onChange = { [weak self] in self?.settingsChanged() }
+
+        currentFrontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+        activationToken = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated {
+                guard let self = self, let app = app else { return }
+                if self.currentFrontPID != 0 {
+                    self.lastActiveEnd[self.currentFrontPID] = Date()
+                }
+                self.currentFrontPID = app.processIdentifier
+            }
+        }
 
         permissions.onChange = { [weak self] in self?.startServicesIfPossible() }
         permissions.startPolling()
@@ -192,7 +209,7 @@ final class AppController: WindowTrackerDelegate {
             return
         }
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == record.pid
-        guard frontmost || hasRecentIntent(record.pid, within: 2.5) else { return }
+        guard frontmost || wasRecentlyActive(record.pid, within: 1.0) || hasRecentIntent(record.pid, within: 2.5) else { return }
         animate(record, trigger: .close, bundleID: tracker.bundleID(for: record.pid))
     }
 
@@ -200,19 +217,36 @@ final class AppController: WindowTrackerDelegate {
         animate(record, trigger: .minimize, bundleID: tracker.bundleID(for: record.pid))
     }
 
+    /// True if the app is frontmost or stopped being frontmost in the last few seconds.
+    private func wasRecentlyActive(_ pid: pid_t, within seconds: Double) -> Bool {
+        if currentFrontPID == pid { return true }
+        guard let date = lastActiveEnd[pid] else { return false }
+        return Date().timeIntervalSince(date) < seconds
+    }
+
     func trackerAppDidTerminate(pid: pid_t, bundleID: String?, records: [WindowRecord]) {
+        let intent = isQuitting(pid)
         defer {
             quitAnimations.removeValue(forKey: pid)
             quitIntents.removeValue(forKey: pid)
             recentIntents.removeValue(forKey: pid)
+            lastActiveEnd.removeValue(forKey: pid)
         }
         let done = quitAnimations[pid] ?? 0
         let budget = 3 - done
         guard budget > 0 else { return }
-        let candidates = records
-            .filter { $0.snapshot != nil }
-            .sorted { $0.lastFocused > $1.lastFocused }
-            .prefix(budget)
+        // Ignore apps quitting on their own in the background (updaters, helpers):
+        // require a ⌘Q, recent activity, or a recently refreshed snapshot.
+        let recentlySeen = records.contains { record in
+            guard let date = record.snapshotDate else { return false }
+            return Date().timeIntervalSince(date) < 30
+        }
+        guard intent || wasRecentlyActive(pid, within: 4) || recentlySeen else { return }
+        let sorted = records.sorted { $0.lastFocused > $1.lastFocused }
+        var candidates = Array(sorted.filter { $0.snapshot != nil }.prefix(budget))
+        if candidates.isEmpty && !permissions.screenRecording, let first = sorted.first {
+            candidates = [first]
+        }
         for record in candidates {
             animate(record, trigger: .quit, bundleID: bundleID)
         }
