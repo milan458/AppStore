@@ -211,15 +211,20 @@ final class ConfigStore: ObservableObject {
 
     /// Returns number of bar items imported.
     func importData(_ data: Data, mode: ImportMode) throws -> Int {
-        let decoded: Config
-        if let full = try? JSONDecoder().decode(Config.self, from: data), !full.bars.isEmpty {
-            decoded = full
-        } else if let single = try? JSONDecoder().decode(BarItem.self, from: data) {
-            var c = Config()
-            c.bars = [single]
-            decoded = c
+        let notConfig = NSError(domain: "Switchboard", code: 1, userInfo: [NSLocalizedDescriptionKey: "This file is not a Switchboard configuration."])
+        guard let top = try? JSONSerialization.jsonObject(with: data, options: []) else { throw notConfig }
+        var decoded = Config()
+        if let dict = top as? [String: Any], dict["bars"] != nil {
+            decoded = try JSONDecoder().decode(Config.self, from: data)
+        } else if let dict = top as? [String: Any], dict["nodes"] != nil || dict["live"] != nil {
+            decoded.bars = [try JSONDecoder().decode(BarItem.self, from: data)]
+        } else if top is [Any] {
+            decoded.bars = try JSONDecoder().decode([BarItem].self, from: data)
         } else {
-            throw NSError(domain: "Switchboard", code: 1, userInfo: [NSLocalizedDescriptionKey: "This file is not a Switchboard configuration."])
+            throw notConfig
+        }
+        if decoded.bars.isEmpty {
+            throw NSError(domain: "Switchboard", code: 2, userInfo: [NSLocalizedDescriptionKey: "The file contains no menu bar items."])
         }
         switch mode {
         case .merge:

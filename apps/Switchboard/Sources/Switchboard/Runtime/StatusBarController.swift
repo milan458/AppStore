@@ -221,7 +221,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 let item = NSMenuItem(title: n.title, action: #selector(runNode(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = n.id.uuidString
-                item.image = n.symbol.isEmpty ? nil : SymbolImage.make(n.symbol, tintHex: n.tintHex)
+                item.image = n.symbol.isEmpty ? appIcon(for: n) : SymbolImage.make(n.symbol, tintHex: n.tintHex)
                 if let combo = n.hotkey, let ke = KeyNames.menuKeyEquivalent(for: combo.keyCode) {
                     item.keyEquivalent = ke
                     item.keyEquivalentModifierMask = combo.modifierFlags
@@ -235,6 +235,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 menu.addItem(item)
             }
         }
+    }
+
+    /// Actions without a symbol that open an app show that app's icon.
+    private func appIcon(for node: MenuNode) -> NSImage? {
+        guard let first = node.steps.first, first.type == .openApp, !first.appPath.isEmpty else { return nil }
+        let path = ScriptRunner.expandPath(first.appPath)
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        let icon = NSWorkspace.shared.icon(forFile: path)
+        icon.size = NSSize(width: 16, height: 16)
+        return icon
     }
 
     private func buildControlMenu(_ menu: NSMenu) {
