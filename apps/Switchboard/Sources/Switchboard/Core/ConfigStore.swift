@@ -31,6 +31,9 @@ final class ConfigStore: ObservableObject {
         let url = ConfigStore.configURL
         if let data = try? Data(contentsOf: url), let decoded = try? JSONDecoder().decode(Config.self, from: data) {
             config = decoded
+            let before = config.version
+            ConfigStore.migrate(&config, original: data)
+            if before != config.version { saveNow() }
         } else {
             if FileManager.default.fileExists(atPath: url.path) {
                 // Keep a copy of an unreadable file rather than overwriting it silently.
@@ -42,6 +45,35 @@ final class ConfigStore: ObservableObject {
             config = fresh
             isFirstLaunch = true
             saveNow()
+        }
+    }
+
+    // MARK: Migration
+
+    /// Brings an older config up to the current format. Keeps a one-time backup of the file as it
+    /// was before the upgrade, and of any file written by a newer Switchboard before overwriting it.
+    static func migrate(_ config: inout Config, original: Data) {
+        let dir = supportDirectory
+        if config.version < Config.currentVersion {
+            let backup = dir.appendingPathComponent("config-v\(config.version)-backup.json")
+            if !FileManager.default.fileExists(atPath: backup.path) {
+                try? original.write(to: backup, options: .atomic)
+            }
+            // v1 → v2 only adds fields (profiles, triggers, display modes); their defaults keep v1 behavior.
+            config.version = Config.currentVersion
+        } else if config.version > Config.currentVersion {
+            let backup = dir.appendingPathComponent("config-from-v\(config.version)-\(Int(Date().timeIntervalSince1970)).json")
+            try? original.write(to: backup, options: .atomic)
+            NSLog("Switchboard: config was written by a newer version (%d); a backup was kept.", config.version)
+            config.version = Config.currentVersion
+        }
+        // Drop profile references to items that no longer exist.
+        let ids = Set(config.bars.map { $0.id })
+        for i in config.profiles.indices {
+            config.profiles[i].barIDs.removeAll { !ids.contains($0) }
+        }
+        if let active = config.activeProfileID, !config.profiles.contains(where: { $0.id == active }) {
+            config.activeProfileID = nil
         }
     }
 
@@ -57,8 +89,15 @@ final class ConfigStore: ObservableObject {
     func saveNow() {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(config) else { return }
-        try? data.write(to: ConfigStore.configURL, options: .atomic)
+        guard let data = try? encoder.encode(config) else {
+            NSLog("Switchboard: could not encode the configuration")
+            return
+        }
+        do {
+            try data.write(to: ConfigStore.configURL, options: .atomic)
+        } catch {
+            NSLog("Switchboard: could not save the configuration: %@", error.localizedDescription)
+        }
     }
 
     // MARK: Lookup
@@ -159,7 +198,10 @@ final class ConfigStore: ObservableObject {
     }
 
     func removeBar(_ id: UUID) {
-        config.bars.removeAll(where: { $0.id == id })
+        var c = config
+        c.bars.removeAll(where: { $0.id == id })
+        for i in c.profiles.indices { c.profiles[i].barIDs.removeAll { $0 == id } }
+        config = c
     }
 
     func duplicateBar(_ id: UUID) -> UUID? {

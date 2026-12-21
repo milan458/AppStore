@@ -105,7 +105,7 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
     case openURL, openApp, openFile, openWith, revealInFinder, openInTerminal
     case shellScript, appleScript, jxa, shortcut, httpRequest
     case keystroke, typeText, copyText
-    case quitApp, forceQuitApp, hideApp, hideOthers
+    case quitApp, forceQuitApp, hideApp, hideOthers, appAction
     case systemToggle
     case notify, delay
 
@@ -131,6 +131,7 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
         case .forceQuitApp: return "Force Quit App"
         case .hideApp: return "Hide App"
         case .hideOthers: return "Hide Other Apps"
+        case .appAction: return "App Command"
         case .systemToggle: return "System Setting"
         case .notify: return "Show Notification"
         case .delay: return "Wait"
@@ -157,6 +158,7 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
         case .forceQuitApp: return "exclamationmark.octagon"
         case .hideApp: return "eye.slash"
         case .hideOthers: return "rectangle.stack.badge.minus"
+        case .appAction: return "macwindow.on.rectangle"
         case .systemToggle: return "switch.2"
         case .notify: return "bell"
         case .delay: return "hourglass"
@@ -168,7 +170,7 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
         case .openURL, .openApp, .openFile, .openWith, .revealInFinder, .openInTerminal: return .open
         case .shellScript, .appleScript, .jxa, .shortcut, .httpRequest: return .script
         case .keystroke, .typeText, .copyText: return .keyboard
-        case .quitApp, .forceQuitApp, .hideApp, .hideOthers: return .apps
+        case .quitApp, .forceQuitApp, .hideApp, .hideOthers, .appAction: return .apps
         case .systemToggle: return .system
         case .notify, .delay: return .flow
         }
@@ -326,6 +328,8 @@ struct Step: Codable, Identifiable, Equatable {
     var headers: String = ""
     var delaySeconds: Double = 0.5
     var restoreFocus: Bool = false
+    /// v1.1: what an `.appAction` step does to `appPath`.
+    var appAction: AppActionKind = .open
 
     init(type: StepType) {
         self.type = type
@@ -336,6 +340,7 @@ struct Step: Codable, Identifiable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, type, target, appPath, text, scriptFile, interpreter, shellEnvironment, arguments
         case output, keyCombo, toggle, toggleMode, method, headers, delaySeconds, restoreFocus
+        case appAction
     }
 
     init(from decoder: Decoder) throws {
@@ -357,6 +362,7 @@ struct Step: Codable, Identifiable, Equatable {
         headers = (try? c.decodeIfPresent(String.self, forKey: .headers)) ?? ""
         delaySeconds = (try? c.decodeIfPresent(Double.self, forKey: .delaySeconds)) ?? 0.5
         restoreFocus = (try? c.decodeIfPresent(Bool.self, forKey: .restoreFocus)) ?? false
+        appAction = (try? c.decodeIfPresent(AppActionKind.self, forKey: .appAction)) ?? .open
     }
 
     /// Short human summary used in lists.
@@ -383,6 +389,9 @@ struct Step: Codable, Identifiable, Equatable {
         case .quitApp, .forceQuitApp, .hideApp:
             return appPath.isEmpty ? "Frontmost app" : AppInfo.displayName(forPath: appPath)
         case .hideOthers: return "Keep frontmost app"
+        case .appAction:
+            let app = appPath.isEmpty ? "Frontmost app" : AppInfo.displayName(forPath: appPath)
+            return "\(appAction.label) · \(app)"
         case .systemToggle:
             return toggle.isStateful ? "\(toggleMode.label): \(toggle.label)" : toggle.label
         case .delay: return String(format: "%.1f s", delaySeconds)
@@ -407,6 +416,10 @@ struct MenuNode: Codable, Identifiable, Equatable {
     var hotkey: KeyCombo? = nil
     var confirm: Bool = false
     var isHidden: Bool = false
+    /// v1.1: custom image icon (file name in the Icons folder); wins over `symbol`.
+    var iconImage: String = ""
+    /// v1.1: extra ways to run this action (leader key, double-tap, schedule, wake, app launch/quit).
+    var triggers: [Trigger] = []
 
     init(kind: NodeKind = .action, title: String = "New Action", symbol: String = "", steps: [Step] = [], children: [MenuNode] = []) {
         self.kind = kind
@@ -421,6 +434,7 @@ struct MenuNode: Codable, Identifiable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, kind, title, symbol, tintHex, steps, children, hotkey, confirm, isHidden
+        case iconImage, triggers
     }
 
     init(from decoder: Decoder) throws {
@@ -435,6 +449,8 @@ struct MenuNode: Codable, Identifiable, Equatable {
         hotkey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .hotkey)) ?? nil
         confirm = (try? c.decodeIfPresent(Bool.self, forKey: .confirm)) ?? false
         isHidden = (try? c.decodeIfPresent(Bool.self, forKey: .isHidden)) ?? false
+        iconImage = (try? c.decodeIfPresent(String.self, forKey: .iconImage)) ?? ""
+        triggers = (try? c.decodeIfPresent([Trigger].self, forKey: .triggers)) ?? []
     }
 
     /// Deep copy with fresh identifiers (used for duplicate / import / templates).
@@ -442,6 +458,7 @@ struct MenuNode: Codable, Identifiable, Equatable {
         var copy = self
         copy.id = UUID()
         copy.steps = steps.map { s in var t = s; t.id = UUID(); return t }
+        copy.triggers = triggers.map { t in var u = t; u.id = UUID(); return u }
         copy.children = children.map { $0.withFreshIDs() }
         return copy
     }
@@ -532,11 +549,13 @@ struct LiveConfig: Codable, Equatable {
     var intervalSeconds: Double = 60
     /// Cycle through multiple header lines (SwiftBar-style).
     var cycleSeconds: Double = 5
+    /// v1.1: run this plugin file (e.g. an imported SwiftBar plugin) instead of `script`.
+    var scriptFile: String = ""
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case enabled, script, interpreter, shellEnvironment, intervalSeconds, cycleSeconds
+        case enabled, script, interpreter, shellEnvironment, intervalSeconds, cycleSeconds, scriptFile
     }
 
     init(from decoder: Decoder) throws {
@@ -547,6 +566,7 @@ struct LiveConfig: Codable, Equatable {
         shellEnvironment = (try? c.decodeIfPresent(ShellEnvironment.self, forKey: .shellEnvironment)) ?? .loginProfile
         intervalSeconds = (try? c.decodeIfPresent(Double.self, forKey: .intervalSeconds)) ?? 60
         cycleSeconds = (try? c.decodeIfPresent(Double.self, forKey: .cycleSeconds)) ?? 5
+        scriptFile = (try? c.decodeIfPresent(String.self, forKey: .scriptFile)) ?? ""
     }
 }
 
@@ -563,6 +583,15 @@ struct BarItem: Codable, Identifiable, Equatable {
     var hotkey: KeyCombo? = nil
     var live: LiveConfig = LiveConfig()
     var showFooter: Bool = true
+    /// v1.1: custom image icon (file name in the Icons folder); wins over `symbol`.
+    var iconImage: String = ""
+    /// v1.1: render the custom image as a monochrome template (adapts to light/dark menu bar).
+    var iconTemplate: Bool = false
+    /// v1.1: app-centric item. When set, the bar shows this app's icon and its default commands.
+    var appPath: String = ""
+    var appActions: [AppActionKind] = AppActionKind.defaults
+
+    var isAppItem: Bool { !appPath.isEmpty }
 
     init(name: String = "New Item", symbol: String = "bolt.fill", nodes: [MenuNode] = []) {
         self.name = name
@@ -572,6 +601,7 @@ struct BarItem: Codable, Identifiable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, symbol, title, showTitle, tintHex, isVisible, mode, nodes, hotkey, live, showFooter
+        case iconImage, iconTemplate, appPath, appActions
     }
 
     init(from decoder: Decoder) throws {
@@ -588,6 +618,10 @@ struct BarItem: Codable, Identifiable, Equatable {
         hotkey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .hotkey)) ?? nil
         live = (try? c.decodeIfPresent(LiveConfig.self, forKey: .live)) ?? LiveConfig()
         showFooter = (try? c.decodeIfPresent(Bool.self, forKey: .showFooter)) ?? true
+        iconImage = (try? c.decodeIfPresent(String.self, forKey: .iconImage)) ?? ""
+        iconTemplate = (try? c.decodeIfPresent(Bool.self, forKey: .iconTemplate)) ?? false
+        appPath = (try? c.decodeIfPresent(String.self, forKey: .appPath)) ?? ""
+        appActions = (try? c.decodeIfPresent([AppActionKind].self, forKey: .appActions)) ?? AppActionKind.defaults
     }
 
     func withFreshIDs() -> BarItem {
@@ -611,10 +645,29 @@ struct AppSettings: Codable, Equatable {
     var onboardingDone: Bool = false
     var notifyOnFailure: Bool = true
 
+    // v1.1
+    var displayMode: DisplayMode = .menuBar
+    var floatingSize: FloatingSize = .medium
+    var floatingShowTitles: Bool = true
+    /// Floating bar origin per display (key: display identifier).
+    var floatingPositions: [String: FloatPoint] = [:]
+    var displayModeHotkey: KeyCombo? = nil
+    var collapseHotkey: KeyCombo? = nil
+    var focusBarHotkey: KeyCombo? = KeyCombo(keyCode: 11, modifiers: NSEvent.ModifierFlags([.control, .option]).rawValue)
+    var leaderKey: KeyCombo? = nil
+    var leaderTimeout: Double = 2
+    var autoSwitchProfiles: Bool = false
+    var launcherApps: Bool = true
+    var launcherSettingsPanes: Bool = true
+    var launcherCalculator: Bool = true
+
     init() {}
 
     enum CodingKeys: String, CodingKey {
         case showControlItem, launcherHotkey, outputAutoCloseSeconds, onboardingDone, notifyOnFailure
+        case displayMode, floatingSize, floatingShowTitles, floatingPositions, displayModeHotkey, collapseHotkey
+        case focusBarHotkey, leaderKey, leaderTimeout, autoSwitchProfiles
+        case launcherApps, launcherSettingsPanes, launcherCalculator
     }
 
     init(from decoder: Decoder) throws {
@@ -624,19 +677,41 @@ struct AppSettings: Codable, Equatable {
         outputAutoCloseSeconds = (try? c.decodeIfPresent(Double.self, forKey: .outputAutoCloseSeconds)) ?? 10
         onboardingDone = (try? c.decodeIfPresent(Bool.self, forKey: .onboardingDone)) ?? false
         notifyOnFailure = (try? c.decodeIfPresent(Bool.self, forKey: .notifyOnFailure)) ?? true
+        displayMode = (try? c.decodeIfPresent(DisplayMode.self, forKey: .displayMode)) ?? .menuBar
+        floatingSize = (try? c.decodeIfPresent(FloatingSize.self, forKey: .floatingSize)) ?? .medium
+        floatingShowTitles = (try? c.decodeIfPresent(Bool.self, forKey: .floatingShowTitles)) ?? true
+        floatingPositions = (try? c.decodeIfPresent([String: FloatPoint].self, forKey: .floatingPositions)) ?? [:]
+        displayModeHotkey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .displayModeHotkey)) ?? nil
+        collapseHotkey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .collapseHotkey)) ?? nil
+        if c.contains(.focusBarHotkey) {
+            focusBarHotkey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .focusBarHotkey)) ?? nil
+        }
+        leaderKey = (try? c.decodeIfPresent(KeyCombo.self, forKey: .leaderKey)) ?? nil
+        leaderTimeout = (try? c.decodeIfPresent(Double.self, forKey: .leaderTimeout)) ?? 2
+        autoSwitchProfiles = (try? c.decodeIfPresent(Bool.self, forKey: .autoSwitchProfiles)) ?? false
+        launcherApps = (try? c.decodeIfPresent(Bool.self, forKey: .launcherApps)) ?? true
+        launcherSettingsPanes = (try? c.decodeIfPresent(Bool.self, forKey: .launcherSettingsPanes)) ?? true
+        launcherCalculator = (try? c.decodeIfPresent(Bool.self, forKey: .launcherCalculator)) ?? true
     }
 }
 
 struct Config: Codable, Equatable {
+    /// Format version written by this build. v1 → v2 (1.1) only adds fields.
+    static let currentVersion = 2
+
     var format: String = "switchboard"
-    var version: Int = 1
+    var version: Int = Config.currentVersion
     var bars: [BarItem] = []
     var settings: AppSettings = AppSettings()
+    /// v1.1: named sets of menu bar items. Empty = everything visible (v1 behavior).
+    var profiles: [Profile] = []
+    /// v1.1: manually chosen profile; nil = "All Items".
+    var activeProfileID: UUID? = nil
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case format, version, bars, settings
+        case format, version, bars, settings, profiles, activeProfileID
     }
 
     init(from decoder: Decoder) throws {
@@ -645,6 +720,8 @@ struct Config: Codable, Equatable {
         version = (try? c.decodeIfPresent(Int.self, forKey: .version)) ?? 1
         bars = (try? c.decodeIfPresent([BarItem].self, forKey: .bars)) ?? []
         settings = (try? c.decodeIfPresent(AppSettings.self, forKey: .settings)) ?? AppSettings()
+        profiles = (try? c.decodeIfPresent([Profile].self, forKey: .profiles)) ?? []
+        activeProfileID = (try? c.decodeIfPresent(UUID.self, forKey: .activeProfileID)) ?? nil
     }
 }
 

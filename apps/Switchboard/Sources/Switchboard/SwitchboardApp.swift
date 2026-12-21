@@ -13,9 +13,18 @@ enum SwitchboardMain {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // A script that exits before reading its stdin must not kill Switchboard with SIGPIPE.
+        signal(SIGPIPE, SIG_IGN)
         AppTracker.shared.start()
         Notifier.shared.setUp()
         _ = ConfigStore.shared
+        HotkeyCenter.shared.providers = [
+            { ProfileManager.shared.hotkeyEntries($0) },
+            { DisplayModes.hotkeyEntries($0) },
+            { TriggerCenter.shared.hotkeyEntries($0) }
+        ]
+        ProfileManager.shared.start()
+        TriggerCenter.shared.start()
         StatusBarController.shared.start()
         MainMenu.install()
 

@@ -29,6 +29,9 @@ final class ScriptRunner {
         let current = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = extraPath + ":" + current
         if env["LANG"] == nil { env["LANG"] = "en_US.UTF-8" }
+        if env["TERM"] == nil { env["TERM"] = "dumb" }
+        if env["HOME"] == nil { env["HOME"] = NSHomeDirectory() }
+        if env["USER"] == nil { env["USER"] = NSUserName() }
         env["SWITCHBOARD"] = "1"
         for (k, v) in extra { env[k] = v }
         return env
@@ -103,7 +106,47 @@ final class ScriptRunner {
         return Invocation(executable: "/usr/bin/osascript", arguments: args, cleanup: cleanup)
     }
 
+    /// Mutable state shared between the pipe handlers, the timeout and the waiting thread.
+    private final class RunState {
+        let lock = NSLock()
+        var outData = Data()
+        var errData = Data()
+        var timedOut = false
+        var outDone = false
+        var errDone = false
+        static let maxCapture = 8 * 1024 * 1024
+
+        func append(_ d: Data, isError: Bool) {
+            lock.lock()
+            if isError {
+                if errData.count < RunState.maxCapture { errData.append(d) }
+            } else {
+                if outData.count < RunState.maxCapture { outData.append(d) }
+            }
+            lock.unlock()
+        }
+
+        /// Returns true the first time a stream reports end-of-file.
+        func markDone(isError: Bool) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            if isError {
+                if errDone { return false }
+                errDone = true
+            } else {
+                if outDone { return false }
+                outDone = true
+            }
+            return true
+        }
+    }
+
     /// Runs synchronously. Call from a background queue.
+    ///
+    /// Robustness notes (v1.1):
+    /// - Output is read until EOF with a short grace period after the process exits, so a
+    ///   background child that keeps stdout open (`cmd &`) can no longer hang the caller.
+    /// - Timeouts and Stop terminate the whole process tree (SIGTERM, then SIGKILL after 2 s).
+    /// - stdin is written on a separate queue and errors (EPIPE) are ignored instead of crashing.
     @discardableResult
     static func run(_ inv: Invocation,
                     extraEnvironment: [String: String] = [:],
@@ -122,27 +165,29 @@ final class ScriptRunner {
 
         let outPipe = Pipe()
         let errPipe = Pipe()
+        let inPipe = Pipe()
         process.standardOutput = outPipe
         process.standardError = errPipe
-        let inPipe = Pipe()
         process.standardInput = inPipe
 
-        let lock = NSLock()
-        var outData = Data()
-        var errData = Data()
+        let state = RunState()
+        let outEOF = DispatchSemaphore(value: 0)
+        let errEOF = DispatchSemaphore(value: 0)
 
-        outPipe.fileHandleForReading.readabilityHandler = { h in
-            let d = h.availableData
-            if d.isEmpty { return }
-            lock.lock(); outData.append(d); lock.unlock()
-            if let cb = onChunk, let s = String(data: d, encoding: .utf8) { cb(s, false) }
+        func install(_ pipe: Pipe, isError: Bool, _ eof: DispatchSemaphore) {
+            pipe.fileHandleForReading.readabilityHandler = { h in
+                let d = h.availableData
+                if d.isEmpty {
+                    h.readabilityHandler = nil
+                    if state.markDone(isError: isError) { eof.signal() }
+                    return
+                }
+                state.append(d, isError: isError)
+                if let cb = onChunk { cb(String(decoding: d, as: UTF8.self), isError) }
+            }
         }
-        errPipe.fileHandleForReading.readabilityHandler = { h in
-            let d = h.availableData
-            if d.isEmpty { return }
-            lock.lock(); errData.append(d); lock.unlock()
-            if let cb = onChunk, let s = String(data: d, encoding: .utf8) { cb(s, true) }
-        }
+        install(outPipe, isError: false, outEOF)
+        install(errPipe, isError: true, errEOF)
 
         do {
             try process.run()
@@ -153,39 +198,46 @@ final class ScriptRunner {
         }
         onStart?(process)
 
-        if let s = stdinText, let d = s.data(using: .utf8) {
-            inPipe.fileHandleForWriting.write(d)
+        let writer = inPipe.fileHandleForWriting
+        if let s = stdinText, let d = s.data(using: .utf8), !d.isEmpty {
+            DispatchQueue.global(qos: .utility).async {
+                try? writer.write(contentsOf: d)
+                try? writer.close()
+            }
+        } else {
+            try? writer.close()
         }
-        try? inPipe.fileHandleForWriting.close()
 
-        var timedOut = false
         if let t = timeout {
+            let pid = process.processIdentifier
             DispatchQueue.global().asyncAfter(deadline: .now() + t) {
                 if process.isRunning {
-                    timedOut = true
-                    process.terminate()
+                    state.lock.lock(); state.timedOut = true; state.lock.unlock()
+                    ProcessTree.terminate(pid)
                 }
             }
         }
 
         process.waitUntilExit()
 
-        outPipe.fileHandleForReading.readabilityHandler = nil
-        errPipe.fileHandleForReading.readabilityHandler = nil
-        let restOut = (try? outPipe.fileHandleForReading.readToEnd()) ?? nil
-        let restErr = (try? errPipe.fileHandleForReading.readToEnd()) ?? nil
-        lock.lock()
-        if let r = restOut, !r.isEmpty {
-            outData.append(r)
-            if let cb = onChunk, let s = String(data: r, encoding: .utf8) { cb(s, false) }
+        // Drain the pipes, but don't wait forever for grandchildren that inherited them.
+        let graceDeadline = DispatchTime.now() + 2
+        let outFinished = outEOF.wait(timeout: graceDeadline) == .success
+        let errFinished = errEOF.wait(timeout: graceDeadline) == .success
+        if !outFinished {
+            outPipe.fileHandleForReading.readabilityHandler = nil
+            try? outPipe.fileHandleForReading.close()
         }
-        if let r = restErr, !r.isEmpty {
-            errData.append(r)
-            if let cb = onChunk, let s = String(data: r, encoding: .utf8) { cb(s, true) }
+        if !errFinished {
+            errPipe.fileHandleForReading.readabilityHandler = nil
+            try? errPipe.fileHandleForReading.close()
         }
-        let o = String(data: outData, encoding: .utf8) ?? ""
-        let e = String(data: errData, encoding: .utf8) ?? ""
-        lock.unlock()
+
+        state.lock.lock()
+        let o = String(decoding: state.outData, as: UTF8.self)
+        let e = String(decoding: state.errData, as: UTF8.self)
+        let timedOut = state.timedOut
+        state.lock.unlock()
 
         var result = Result(status: process.terminationStatus, stdout: o, stderr: e, launchError: nil)
         if timedOut { result.launchError = "Timed out after \(Int(timeout ?? 0)) seconds" }
@@ -214,5 +266,65 @@ final class ScriptRunner {
             if FileManager.default.isExecutableFile(atPath: dir + "/" + i.rawValue) { return true }
         }
         return false
+    }
+}
+
+/// Finds and terminates a process together with everything it spawned.
+enum ProcessTree {
+    /// (pid, parent pid) for every process visible to this user.
+    static func snapshot() -> [(pid: pid_t, ppid: pid_t)] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
+        var size = 0
+        guard sysctl(&mib, u_int(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return [] }
+        let stride = MemoryLayout<kinfo_proc>.stride
+        let capacity = size / stride + 32
+        var procs = [kinfo_proc](repeating: kinfo_proc(), count: capacity)
+        size = capacity * stride
+        let rc = procs.withUnsafeMutableBytes { buf -> Int32 in
+            sysctl(&mib, u_int(mib.count), buf.baseAddress, &size, nil, 0)
+        }
+        guard rc == 0 else { return [] }
+        let n = min(capacity, size / stride)
+        var out: [(pid: pid_t, ppid: pid_t)] = []
+        out.reserveCapacity(n)
+        for i in 0..<n {
+            out.append((pid: procs[i].kp_proc.p_pid, ppid: procs[i].kp_eproc.e_ppid))
+        }
+        return out
+    }
+
+    static func descendants(of root: pid_t) -> [pid_t] {
+        let all = snapshot()
+        var children: [pid_t: [pid_t]] = [:]
+        for p in all { children[p.ppid, default: []].append(p.pid) }
+        var result: [pid_t] = []
+        var queue: [pid_t] = [root]
+        var seen: Set<pid_t> = [root]
+        while let next = queue.popLast() {
+            for c in children[next] ?? [] where !seen.contains(c) {
+                seen.insert(c)
+                result.append(c)
+                queue.append(c)
+            }
+        }
+        return result
+    }
+
+    /// SIGTERM to the process, its process group (if it leads one) and all descendants; SIGKILL after 2 s.
+    static func terminate(_ pid: pid_t) {
+        guard pid > 1, pid != getpid() else { return }
+        let kids = descendants(of: pid)
+        let ownGroup = getpgrp()
+        let group = getpgid(pid)
+        let leadsGroup = group == pid && group != ownGroup && group > 1
+        if leadsGroup { _ = killpg(group, SIGTERM) }
+        _ = kill(pid, SIGTERM)
+        for k in kids where k != getpid() { _ = kill(k, SIGTERM) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+            if leadsGroup { _ = killpg(group, SIGKILL) }
+            for p in [pid] + kids where p > 1 && p != getpid() {
+                if kill(p, 0) == 0 { _ = kill(p, SIGKILL) }
+            }
+        }
     }
 }

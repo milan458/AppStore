@@ -37,11 +37,53 @@ final class AppTracker {
         guard let bid = AppInfo.bundleID(forPath: path) else { return nil }
         return NSRunningApplication.runningApplications(withBundleIdentifier: bid).first
     }
+
+    static func isFrontmost(_ app: NSRunningApplication) -> Bool {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+    }
+
+    /// Brings an app to the front and waits (up to ~1 s) until macOS reports it frontmost.
+    /// Falls back to asking Launch Services to reopen it, which also works when cooperative
+    /// activation (macOS 14+) ignores `activate`. Call from a background queue.
+    @discardableResult
+    static func bringToFront(_ app: NSRunningApplication) -> Bool {
+        if isFrontmost(app) { return true }
+        if app.isHidden { _ = app.unhide() }
+        _ = app.activate(options: [.activateAllWindows])
+        for _ in 0..<25 {
+            usleep(20_000)
+            if isFrontmost(app) { return true }
+        }
+        if let url = app.bundleURL {
+            let sem = DispatchSemaphore(value: 0)
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.activates = true
+            NSWorkspace.shared.openApplication(at: url, configuration: cfg) { _, _ in sem.signal() }
+            _ = sem.wait(timeout: .now() + 3)
+            for _ in 0..<25 {
+                usleep(20_000)
+                if isFrontmost(app) { return true }
+            }
+        }
+        return isFrontmost(app)
+    }
 }
 
 // MARK: - Keyboard
 
 enum KeySender {
+    /// Waits until the user has let go of ⌘⌥⌃⇧ (e.g. the keys of the hotkey that triggered the
+    /// action), so they don't merge with the synthetic keystroke. Gives up after `timeout`.
+    static func waitForModifierRelease(timeout: TimeInterval = 1.5) {
+        let mask: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let flags = CGEventSource.flagsState(.combinedSessionState)
+            if flags.intersection(mask).isEmpty { return }
+            usleep(15_000)
+        }
+    }
+
     static func send(_ combo: KeyCombo) {
         let src = CGEventSource(stateID: .hidSystemState)
         guard let down = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(combo.keyCode), keyDown: true),
@@ -57,6 +99,7 @@ enum KeySender {
     static func paste(_ text: String) {
         let pb = NSPasteboard.general
         var saved: [[(NSPasteboard.PasteboardType, Data)]] = []
+        var ourChange = -1
         DispatchQueue.main.sync {
             for item in pb.pasteboardItems ?? [] {
                 var entries: [(NSPasteboard.PasteboardType, Data)] = []
@@ -67,13 +110,14 @@ enum KeySender {
             }
             pb.clearContents()
             pb.setString(text, forType: .string)
+            ourChange = pb.changeCount
         }
         usleep(40_000)
         send(KeyCombo(keyCode: 9, modifiers: NSEvent.ModifierFlags.command.rawValue))
         usleep(600_000)
         DispatchQueue.main.sync {
             // Only restore if nobody else changed the clipboard meanwhile.
-            if pb.string(forType: .string) == text {
+            if pb.changeCount == ourChange {
                 pb.clearContents()
                 var items: [NSPasteboardItem] = []
                 for entries in saved {

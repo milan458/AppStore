@@ -98,6 +98,18 @@ struct StepEditor: View {
         case .hideOthers:
             Text("Hides every app except the one you're using.").foregroundStyle(.secondary)
 
+        case .appAction:
+            Picker("Command", selection: $step.appAction) {
+                ForEach(AppActionKind.allCases) { k in
+                    Label(k.label, systemImage: k.symbol).tag(k)
+                }
+            }
+            AppPickerField(label: "App", path: $step.appPath, emptyLabel: "Frontmost app")
+            if step.appAction.needsAccessibility {
+                HelpText("Uses the app's own menu or window buttons through Accessibility; falls back to ⌘N / ⌥⌘W.")
+                AccessibilityHint()
+            }
+
         case .systemToggle:
             Picker("Setting", selection: $step.toggle) {
                 ForEach(SystemToggle.allCases) { t in
@@ -173,9 +185,18 @@ struct ScriptSourceEditor: View {
                     .buttonStyle(.link)
                 }
             } else {
-                CodeEditor(text: $step.text)
+                CodeEditor(text: $step.text, language: language)
                     .frame(minHeight: 110, idealHeight: 140)
             }
+        }
+    }
+
+    var language: CodeLanguage {
+        switch step.type {
+        case .appleScript: return .applescript
+        case .jxa: return .javascript
+        case .shellScript: return CodeLanguage(interpreter: step.interpreter)
+        default: return .none
         }
     }
 

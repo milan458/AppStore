@@ -150,14 +150,46 @@ final class LiveScriptManager {
         for id in timers.keys { refresh(id) }
     }
 
+    /// The command for a live item: an inline script, or a plugin file (run directly when executable,
+    /// so its own shebang picks the interpreter, as in SwiftBar/xbar).
+    static func invocation(for cfg: LiveConfig) -> ScriptRunner.Invocation? {
+        let file = cfg.scriptFile.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !file.isEmpty {
+            let path = ScriptRunner.expandPath(file)
+            if FileManager.default.isExecutableFile(atPath: path) {
+                switch cfg.shellEnvironment {
+                case .minimal:
+                    return ScriptRunner.Invocation(executable: path, arguments: [])
+                case .loginProfile:
+                    return ScriptRunner.Invocation(executable: "/bin/zsh", arguments: ["-l", "-c", "exec \"$0\"", path])
+                case .interactive:
+                    return ScriptRunner.Invocation(executable: "/bin/zsh", arguments: ["-i", "-c", "exec \"$0\"", path])
+                }
+            }
+            return ScriptRunner.scriptInvocation(text: "", file: path, interpreter: cfg.interpreter, environment: cfg.shellEnvironment, arguments: [])
+        }
+        return ScriptRunner.scriptInvocation(text: cfg.script, file: "", interpreter: cfg.interpreter, environment: cfg.shellEnvironment, arguments: [])
+    }
+
+    static func environment(for cfg: LiveConfig, dark: Bool) -> [String: String] {
+        var env = ["OS_APPEARANCE": dark ? "Dark" : "Light"]
+        let file = cfg.scriptFile.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !file.isEmpty {
+            let path = ScriptRunner.expandPath(file)
+            env["SWITCHBOARD_PLUGIN_PATH"] = path
+            env["SWIFTBAR_PLUGIN_PATH"] = path
+        }
+        return env
+    }
+
     func refresh(_ id: UUID) {
         guard let cfg = configs[id], !running.contains(id) else { return }
         running.insert(id)
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         DispatchQueue.global(qos: .utility).async {
             var output = LiveOutput()
-            if let inv = ScriptRunner.scriptInvocation(text: cfg.script, file: "", interpreter: cfg.interpreter, environment: cfg.shellEnvironment, arguments: []) {
-                let r = ScriptRunner.run(inv, extraEnvironment: ["OS_APPEARANCE": dark ? "Dark" : "Light"], timeout: 30)
+            if let inv = LiveScriptManager.invocation(for: cfg) {
+                let r = ScriptRunner.run(inv, extraEnvironment: LiveScriptManager.environment(for: cfg, dark: dark), timeout: 30)
                 output = LiveParser.parse(r.stdout)
                 if !r.ok && r.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     output.error = r.errorMessage
@@ -177,8 +209,8 @@ final class LiveScriptManager {
     static func test(_ cfg: LiveConfig, completion: @escaping (String) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             var text = ""
-            if let inv = ScriptRunner.scriptInvocation(text: cfg.script, file: "", interpreter: cfg.interpreter, environment: cfg.shellEnvironment, arguments: []) {
-                let r = ScriptRunner.run(inv, timeout: 30)
+            if let inv = LiveScriptManager.invocation(for: cfg) {
+                let r = ScriptRunner.run(inv, extraEnvironment: LiveScriptManager.environment(for: cfg, dark: false), timeout: 30)
                 text = r.stdout
                 if !r.stderr.isEmpty { text += (text.isEmpty ? "" : "\n") + "stderr: " + r.stderr }
                 if let e = r.launchError { text += "\n" + e }
@@ -308,7 +340,9 @@ final class LiveMenuTarget: NSObject {
                     if FileManager.default.isExecutableFile(atPath: exe) {
                         inv = ScriptRunner.Invocation(executable: exe, arguments: args)
                     } else {
-                        inv = ScriptRunner.Invocation(executable: "/bin/zsh", arguments: ["-l", "-c", ([cmd] + args).joined(separator: " ")])
+                        // The command itself may contain arguments; the params are quoted.
+                        let quoted = args.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+                        inv = ScriptRunner.Invocation(executable: "/bin/zsh", arguments: ["-l", "-c", ([cmd] + quoted).joined(separator: " ")])
                     }
                     _ = ScriptRunner.run(inv, timeout: 120)
                     if refresh {

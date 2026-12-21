@@ -352,6 +352,12 @@ struct LiveSettingsForm: View {
     @Binding var bar: BarItem
     @State private var testOutput: String = ""
     @State private var testing = false
+    /// The script is edited as a draft and applied explicitly, so half-typed scripts never run (v1.1).
+    @State private var draft: String = ""
+    @State private var loaded = false
+
+    var dirty: Bool { loaded && draft != bar.live.script }
+    var usesFile: Bool { !bar.live.scriptFile.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         Form {
@@ -360,14 +366,35 @@ struct LiveSettingsForm: View {
                 HelpText("Runs a script on a timer. The first line(s) appear in the menu bar; lines after “---” become menu items. Compatible with the common SwiftBar/xbar line format: `Title | href=… bash=… param1=… terminal=false refresh=true color=… sfimage=…`, and `--` prefixes for submenus.")
             }
             Section("Script") {
+                PathField(label: "Plugin file", path: $bar.live.scriptFile, directories: false, files: true, placeholder: "Optional — e.g. ~/plugins/cpu.10s.sh")
+                if usesFile {
+                    HelpText("Runs this file instead of an inline script. Executable files use their own #! line; others use the language below.")
+                }
                 Picker("Language", selection: $bar.live.interpreter) {
                     ForEach(ScriptInterpreter.allCases) { i in Text(i.label).tag(i) }
                 }
                 Picker("Environment", selection: $bar.live.shellEnvironment) {
                     ForEach(ShellEnvironment.allCases) { e in Text(e.label).tag(e) }
                 }
-                CodeEditor(text: $bar.live.script)
-                    .frame(minHeight: 180)
+                if !usesFile {
+                    CodeEditor(text: $draft, language: CodeLanguage(interpreter: bar.live.interpreter))
+                        .frame(minHeight: 180)
+                    HStack {
+                        if dirty {
+                            Label("Edited — not applied yet", systemImage: "pencil.circle")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        } else {
+                            Text("Applied").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Revert") { draft = bar.live.script }
+                            .disabled(!dirty)
+                        Button("Apply & Run") { apply() }
+                            .keyboardShortcut("s", modifiers: .command)
+                            .disabled(!dirty)
+                    }
+                }
                 HStack {
                     Stepper(value: $bar.live.intervalSeconds, in: 1...86_400, step: intervalStep) {
                         Text("Refresh every \(formatInterval(bar.live.intervalSeconds))")
@@ -382,7 +409,9 @@ struct LiveSettingsForm: View {
                 HStack {
                     Button(testing ? "Running…" : "Run Script Now") {
                         testing = true
-                        LiveScriptManager.test(bar.live) { out in
+                        var cfg = bar.live
+                        if !usesFile { cfg.script = draft }
+                        LiveScriptManager.test(cfg) { out in
                             testOutput = out
                             testing = false
                             LiveScriptManager.shared.refresh(bar.id)
@@ -403,6 +432,21 @@ struct LiveSettingsForm: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear {
+            draft = bar.live.script
+            loaded = true
+        }
+        .onDisappear {
+            if dirty { bar.live.script = draft }
+        }
+    }
+
+    func apply() {
+        bar.live.script = draft
+        // The manager restarts the item when its configuration changes; refresh in case it didn't.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            LiveScriptManager.shared.refresh(bar.id)
+        }
     }
 
     var intervalStep: Double {

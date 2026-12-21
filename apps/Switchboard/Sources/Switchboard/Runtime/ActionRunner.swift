@@ -110,23 +110,33 @@ final class ActionRunner {
         return ctx.targetApp
     }
 
-    private func activateTarget(_ step: Step, _ ctx: Context) {
+    /// Makes sure keystrokes land in the intended app. Returns an error if it can't be focused.
+    @discardableResult
+    private func activateTarget(_ step: Step, _ ctx: Context) -> String? {
         if !step.appPath.isEmpty, let url = appURL(step.appPath) {
             if let running = AppTracker.runningApp(forPath: url.path) {
-                _ = running.activate(options: [])
-                usleep(250_000)
-            } else {
-                _ = waitOpen { done in
-                    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, e in done(e) }
+                if !AppTracker.bringToFront(running) {
+                    return "Couldn't bring \(running.localizedName ?? "the app") to the front."
                 }
+                usleep(80_000)
+            } else {
+                let err = waitOpen { done in
+                    let cfg = NSWorkspace.OpenConfiguration()
+                    cfg.activates = true
+                    NSWorkspace.shared.openApplication(at: url, configuration: cfg) { _, e in done(e) }
+                }
+                if let e = err { return e }
+                // Give a freshly launched app time to open its first window.
                 usleep(900_000)
+                if let running = AppTracker.runningApp(forPath: url.path) { AppTracker.bringToFront(running) }
             }
-        } else if let target = ctx.targetApp {
-            if NSWorkspace.shared.frontmostApplication?.processIdentifier != target.processIdentifier {
-                _ = target.activate(options: [])
-                usleep(250_000)
+        } else if let target = ctx.targetApp, !target.isTerminated {
+            if !AppTracker.isFrontmost(target) {
+                AppTracker.bringToFront(target)
+                usleep(80_000)
             }
         }
+        return nil
     }
 
     private func handleOutput(_ step: Step, _ ctx: Context, text: String) {
@@ -319,12 +329,13 @@ final class ActionRunner {
         case .keystroke:
             guard let combo = step.keyCombo else { return "No keyboard shortcut recorded." }
             if !Permissions.accessibilityGranted { return "Sending keystrokes needs Accessibility permission." }
+            KeySender.waitForModifierRelease()
             let previous = NSWorkspace.shared.frontmostApplication
-            activateTarget(step, ctx)
+            if let e = activateTarget(step, ctx) { return e }
             KeySender.send(combo)
-            if step.restoreFocus, let prev = previous {
+            if step.restoreFocus, let prev = previous, prev.processIdentifier != ProcessInfo.processInfo.processIdentifier {
                 usleep(200_000)
-                _ = prev.activate(options: [])
+                AppTracker.bringToFront(prev)
             }
             return nil
 
@@ -332,7 +343,8 @@ final class ActionRunner {
             let text = expand(step.text, ctx)
             if text.isEmpty { return "Nothing to type." }
             if !Permissions.accessibilityGranted { return "Typing text needs Accessibility permission." }
-            activateTarget(step, ctx)
+            KeySender.waitForModifierRelease()
+            if let e = activateTarget(step, ctx) { return e }
             KeySender.paste(text)
             return nil
 
@@ -364,6 +376,9 @@ final class ActionRunner {
                 }
             }
             return nil
+
+        case .appAction:
+            return AppCommands.perform(step.appAction, appPath: step.appPath, fallbackApp: ctx.targetApp)
 
         case .systemToggle:
             return SystemToggles.perform(step.toggle, mode: step.toggleMode)
