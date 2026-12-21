@@ -8,7 +8,7 @@ struct PomodoroTile: View {
     @ObservedObject private var timer = PomodoroTimer.shared
     @ObservedObject private var store = HarborStore.shared
 
-    private var tint: Color { ctx.surface == .colorful ? .white : timer.phase.color }
+    private var tint: Color { ctx.tint(timer.phase == .work ? HarborTheme.accentDanger : HarborTheme.accentOK) }
 
     var body: some View {
         switch ctx.size {
@@ -24,7 +24,7 @@ struct PomodoroTile: View {
         case .medium:
             HStack(spacing: ctx.pad) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(phaseLine).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Text(phaseLine).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                     Text(Format.duration(timer.remaining)).font(ctx.number(0.38)).lineLimit(1)
                     ThinBar(value: timer.progress, tint: tint, height: max(2, ctx.tile * 0.045))
                 }
@@ -38,7 +38,7 @@ struct PomodoroTile: View {
             HStack(spacing: ctx.pad) {
                 RingGauge(value: timer.progress, tint: tint, lineWidth: max(2.5, ctx.tile * 0.06)) {
                     Image(systemName: timer.phase == .work ? "brain.head.profile" : "cup.and.saucer.fill")
-                        .font(ctx.text(0.17, .semibold))
+                        .font(ctx.symbol(0.17))
                         .foregroundStyle(tint)
                 }
                 VStack(alignment: .leading, spacing: 1) {
@@ -75,10 +75,9 @@ struct PomodoroTile: View {
         return HStack(spacing: 3) {
             ForEach(0..<roundsPerSet, id: \.self) { i in
                 Circle()
-                    .fill(i < done ? tint : Ink.track)
+                    .fill(i < done ? tint : ctx.ink.track)
                     .frame(width: max(3, ctx.tile * 0.07), height: max(3, ctx.tile * 0.07))
             }
-            Text("\(timer.completedToday) today").font(ctx.caption).foregroundStyle(Ink.tertiary).lineLimit(1)
         }
     }
 }
@@ -93,9 +92,9 @@ struct NotesTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 0) {
-                Image(systemName: "note.text").font(ctx.text(0.24, .semibold)).foregroundStyle(ctx.accent)
+                Image(systemName: "note.text").font(ctx.symbol(0.24)).foregroundStyle(ctx.accent)
                 Text("\(store.notes.count)").font(ctx.number(0.26))
-                Text(store.notes.count == 1 ? "note" : "notes").font(ctx.caption).foregroundStyle(Ink.secondary)
+                Text(store.notes.count == 1 ? "note" : "notes").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
             }
             .tileFill()
         case .medium:
@@ -109,7 +108,7 @@ struct NotesTile: View {
                         ForEach(Array(store.notes.dropFirst().prefix(3))) { note in
                             HStack(spacing: 3) {
                                 Circle().fill(ctx.accent.opacity(0.7)).frame(width: 4, height: 4)
-                                Text(note.title).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                                Text(note.title).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                             }
                         }
                     }
@@ -123,15 +122,15 @@ struct NotesTile: View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 3) {
                 Image(systemName: "note.text").foregroundStyle(ctx.accent)
-                Text("Notes").foregroundStyle(Ink.secondary)
+                Text("Notes").foregroundStyle(ctx.ink.secondary)
                 Spacer(minLength: 2)
                 if let note = note {
-                    Text(note.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))).foregroundStyle(Ink.tertiary).lineLimit(1)
+                    Text(note.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                 }
             }
             .font(ctx.caption)
             Text(note?.title ?? "No notes yet").font(ctx.title).lineLimit(1)
-            Text(snippet(note)).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(lines)
+            Text(snippet(note)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(lines)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -146,74 +145,79 @@ struct NotesTile: View {
 
 // MARK: - Drink water
 
+/// v1.3: the tile is a glass. The water level is today's progress; a click logs a glass.
 struct WaterTile: View {
     let ctx: TileContext
     @ObservedObject private var water = WaterStore.shared
     @ObservedObject private var store = HarborStore.shared
     @ObservedObject private var ticker = Ticker.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var bump = false
+
+    /// Label colour over the fill. #E0F2FE on water over a dark tile is about 7:1; on a light
+    /// tile it drops to about 3:1, so light tiles use a navy that is about 5:1 on the water.
+    private var label: Color { ctx.ink.isLight ? HarborTheme.waterLabelOnLight : HarborTheme.waterLabel }
+    private var halo: Color { ctx.ink.isLight ? Color.white.opacity(0.6) : Color.black.opacity(0.55) }
 
     var body: some View {
+        ZStack {
+            LiquidFill(level: min(1, water.progress), animated: !ctx.isPreview, splashAt: water.lastLogged)
+                .padding(-ctx.pad)
+            content
+                .foregroundStyle(label)
+                .shadow(color: halo, radius: 1.5, y: 1)
+                .scaleEffect(bump ? 1.06 : 1)
+                .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.5), value: bump)
+        }
+        .tileFill()
+        .onChange(of: water.today) { _, _ in
+            guard !reduceMotion else { return }
+            bump = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { bump = false }
+        }
+        .help("Click to log a glass · right-click for reminders and goal")
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch ctx.size {
         case .small:
-            ring.tileFill()
+            VStack(spacing: 0) {
+                Text("\(water.today)/\(water.goal)").font(ctx.number(0.3, .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                Text("glasses").font(ctx.caption).lineLimit(1)
+            }
         case .medium:
             HStack(spacing: ctx.pad) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Water").font(ctx.caption).foregroundStyle(Ink.secondary)
-                    Text("\(water.today * store.state.widgets.waterGlassML) ml").font(ctx.number(0.28)).lineLimit(1)
-                    Text(reminderLine).font(ctx.caption).foregroundStyle(ctx.accent).lineLimit(1)
-                    ThinBar(value: water.progress, tint: ctx.accent, height: max(2, ctx.tile * 0.045))
+                    Text("\(water.today * store.state.widgets.waterGlassML) ml").font(ctx.number(0.3, .bold)).lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(statusLine).font(ctx.caption).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                addButton
             }
         case .wide:
             HStack(spacing: ctx.pad) {
-                ring
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Today").font(ctx.caption).foregroundStyle(Ink.secondary)
-                    Text("\(water.today * store.state.widgets.waterGlassML) ml").font(ctx.number(0.26)).lineLimit(1)
-                    Text(reminderLine).font(ctx.caption).foregroundStyle(ctx.accent).lineLimit(1)
+                    Text("\(water.today * store.state.widgets.waterGlassML) ml").font(ctx.number(0.3, .bold)).lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(statusLine).font(ctx.caption).lineLimit(1)
                 }
-                VStack(spacing: 1) {
-                    MiniBarRow(values: water.history(days: 7).map { Double($0.1) }, tint: ctx.accent)
-                    HStack(spacing: 0) {
-                        ForEach(Array(water.history(days: 7).enumerated()), id: \.offset) { pair in
-                            Text(pair.element.0).font(ctx.text(0.11, .semibold)).foregroundStyle(Ink.tertiary).frame(maxWidth: .infinity)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                addButton
+                Spacer(minLength: 0)
+                MiniBarRow(values: water.history(days: 7).map { Double($0.1) }, tint: label)
+                    .frame(width: ctx.tile * 0.9)
+                    .padding(.vertical, 2)
             }
         }
     }
 
-    private var ring: some View {
-        RingGauge(value: water.progress, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.07)) {
-            VStack(spacing: -1) {
-                Image(systemName: "drop.fill").font(ctx.text(0.14)).foregroundStyle(ctx.accent)
-                Text("\(water.today)/\(water.goal)").font(ctx.number(0.15)).lineLimit(1).minimumScaleFactor(0.6)
-            }
-        }
-    }
-
-    private var addButton: some View {
-        IconToggleButton(symbol: "plus", isOn: true, tint: ctx.accent, diameter: ctx.inner * 0.6, help: "Add a glass") {
-            water.add(1)
-        }
-    }
-
-    private var reminderLine: String {
-        _ = ticker.now
-        let w = store.state.widgets
+    /// One short status: the next reminder when reminders are on, otherwise glasses of the goal.
+    private var statusLine: String {
         if water.today >= water.goal { return "Goal reached" }
-        guard w.waterRemindersOn else { return "Goal \(water.goal) glasses" }
         if let next = water.nextReminder {
-            let minutes = Int(next.timeIntervalSinceNow / 60)
-            return minutes <= 0 ? "Drink now" : "Next in \(minutes) min"
+            let minutes = Int(ceil(next.timeIntervalSince(ticker.now) / 60))
+            return minutes <= 0 ? "Time to drink" : "\(water.today) of \(water.goal) · next \(minutes)m"
         }
-        return "Every \(w.waterReminderMinutes) min"
+        return "\(water.today) of \(water.goal) glasses"
     }
 }
 
@@ -227,7 +231,7 @@ struct CalculatorTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 1) {
-                Image(systemName: "plus.forwardslash.minus").font(ctx.text(0.18, .semibold)).foregroundStyle(ctx.accent)
+                Image(systemName: "plus.forwardslash.minus").font(ctx.symbol(0.18)).foregroundStyle(ctx.accent)
                 Text(model.lastResult).font(ctx.number(0.26)).lineLimit(1).minimumScaleFactor(0.4)
             }
             .tileFill()
@@ -238,10 +242,10 @@ struct CalculatorTile: View {
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(Array(model.history.dropFirst().prefix(3))) { entry in
                         Text("\(entry.expression) = \(entry.result)")
-                            .font(ctx.caption).foregroundStyle(Ink.tertiary).lineLimit(1).monospacedDigit()
+                            .font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1).monospacedDigit()
                     }
                     if model.history.count < 2 {
-                        Text("History").font(ctx.caption).foregroundStyle(Ink.tertiary)
+                        Text("History").font(ctx.caption).foregroundStyle(ctx.ink.tertiary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -254,7 +258,7 @@ struct CalculatorTile: View {
     private var display: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(model.history.first?.expression ?? "Calculator")
-                .font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1).monospacedDigit()
+                .font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).monospacedDigit()
             Text(model.lastResult).font(ctx.number(0.36)).foregroundStyle(ctx.accent).lineLimit(1).minimumScaleFactor(0.4)
         }
         .tileFill(.trailing)

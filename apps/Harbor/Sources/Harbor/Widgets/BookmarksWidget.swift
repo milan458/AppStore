@@ -287,7 +287,7 @@ struct BookmarkRowView: View {
             let host = bookmark.host
             let hue = Double(host.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 360 }) / 360
             Text(String(host.prefix(1)).uppercased())
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(hue: hue, saturation: 0.55, brightness: 0.75)))

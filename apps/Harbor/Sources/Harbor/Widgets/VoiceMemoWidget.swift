@@ -266,7 +266,7 @@ struct VoiceMemoDetail: View {
                 .buttonStyle(.plain)
                 .help(store.isRecording ? "Stop recording" : "Start recording")
                 Text(store.isRecording ? Format.duration(Int(store.elapsed)) : "Click to record")
-                    .font(.system(size: store.isRecording ? 20 : 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: store.isRecording ? 20 : 12, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(store.isRecording ? Color.primary : Color.secondary)
                 if let error = store.errorText {

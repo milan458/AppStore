@@ -209,7 +209,7 @@ struct CurrencyDetail: View {
                 if let result = service.rates.convert(amount, from: from, to: to) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(CurrencyService.format(result, code: to))
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(.system(size: 26, weight: .bold))
                             .textSelection(.enabled)
                         Text(to).foregroundStyle(.secondary)
                         Spacer()

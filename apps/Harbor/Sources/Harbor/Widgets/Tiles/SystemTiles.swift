@@ -7,17 +7,113 @@ struct SystemStatsTile: View {
     let ctx: TileContext
     @ObservedObject private var stats = SystemStats.shared
 
-    private var ramTint: Color { ctx.surface == .colorful ? .white : Color(red: 0.72, green: 0.52, blue: 1.0) }
-    private var diskTint: Color { ctx.surface == .colorful ? .white : Color(red: 1.0, green: 0.62, blue: 0.25) }
-    private var netTint: Color { ctx.surface == .colorful ? .white : Color(red: 0.35, green: 0.85, blue: 0.75) }
+    private var ramTint: Color { ctx.tint(HarborTheme.accentWarn) }
+    private var diskTint: Color { ctx.tint(HarborTheme.Hue.violet) }
+    private var netTint: Color { ctx.tint(HarborTheme.accentOK) }
 
     var body: some View {
+        let style = ctx.resolvedStyle
+        if ctx.size != .wide && style != "overview" {
+            focused(style)
+        } else {
+            overview
+        }
+    }
+
+    // v1.3: one metric per tile. Rings for CPU, RAM, storage and battery; sparklines for
+    // CPU (medium) and network.
+    @ViewBuilder
+    private func focused(_ style: String) -> some View {
+        switch style {
+        case "ram":
+            metric("RAM", stats.memoryFraction, ramTint, history: stats.memoryHistory, detail: nil)
+        case "storage":
+            metric("SSD", stats.diskUsedFraction, ctx.level(Int((1 - stats.diskUsedFraction) * 100)),
+                   history: nil, detail: Format.bytes(stats.diskFree) + " free")
+        case "battery":
+            if let battery = stats.battery {
+                metric(stats.charging ? "Charging" : "Battery", battery, ctx.level(Int(battery * 100)),
+                       history: nil, detail: stats.charging ? "Charging" : "On battery")
+            } else {
+                VStack(spacing: 1) {
+                    Image(systemName: "powerplug").font(ctx.symbol(0.24)).foregroundStyle(ctx.accent)
+                    Text("No battery").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                }
+                .tileFill()
+            }
+        case "network":
+            network
+        default:
+            metric("CPU", stats.cpu, ctx.accent, history: stats.cpuHistory, detail: nil)
+        }
+    }
+
+    /// Small: a ring with the percentage. Medium: label + percentage with a sparkline when the
+    /// metric has a history, otherwise the ring with a one-line detail.
+    @ViewBuilder
+    private func metric(_ label: String, _ value: Double, _ tint: Color, history: [Double]?, detail: String?) -> some View {
+        if ctx.size == .small {
+            RingGauge(value: value, tint: tint, lineWidth: max(2.5, ctx.tile * 0.07)) {
+                VStack(spacing: -2) {
+                    Text("\(Int(value * 100))").font(ctx.number(0.2))
+                    Text(label.count > 4 ? "BAT" : label.uppercased()).font(ctx.text(0.1, .bold)).foregroundStyle(ctx.ink.secondary)
+                }
+            }
+            .tileFill()
+        } else if let history = history {
+            HStack(spacing: ctx.pad) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(label).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                    Text("\(Int(value * 100))%").font(ctx.number(0.3)).lineLimit(1)
+                }
+                .frame(width: ctx.tile * 0.78, alignment: .leading)
+                Sparkline(values: history, tint: tint, lineWidth: 1.6, fill: true, showsBackground: false)
+            }
+        } else {
+            HStack(spacing: ctx.pad) {
+                RingGauge(value: value, tint: tint, lineWidth: max(2.5, ctx.tile * 0.07)) {
+                    Text("\(Int(value * 100))").font(ctx.number(0.2))
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(label).font(ctx.title).lineLimit(1)
+                    Text(detail ?? "").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var network: some View {
+        if ctx.size == .small {
+            VStack(spacing: 1) {
+                Sparkline(values: stats.netInHistory, tint: netTint, lineWidth: 1.4, fill: true, autoscale: true, showsBackground: false)
+                Text("↓ " + Format.rate(stats.netIn)).font(ctx.number(0.12, .medium)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+        } else {
+            HStack(spacing: ctx.pad) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("↓ " + Format.rate(stats.netIn)).foregroundStyle(ctx.ink.primary)
+                    Text("↑ " + Format.rate(stats.netOut)).foregroundStyle(ctx.ink.secondary)
+                }
+                .font(ctx.number(0.15, .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(width: ctx.tile * 1.05, alignment: .leading)
+                Sparkline(values: stats.netInHistory, tint: netTint, lineWidth: 1.6, fill: true, autoscale: true, showsBackground: false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var overview: some View {
         switch ctx.size {
         case .small:
             RingGauge(value: stats.cpu, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.07)) {
                 VStack(spacing: -2) {
                     Text("\(Int(stats.cpu * 100))").font(ctx.number(0.2))
-                    Text("CPU").font(ctx.text(0.1, .bold)).foregroundStyle(Ink.secondary)
+                    Text("CPU").font(ctx.text(0.1, .bold)).foregroundStyle(ctx.ink.secondary)
                 }
             }
             .tileFill()
@@ -32,20 +128,20 @@ struct SystemStatsTile: View {
                 miniRing("RAM", stats.memoryFraction, ramTint)
                 miniRing("SSD", stats.diskUsedFraction, diskTint)
                 if let battery = stats.battery {
-                    miniRing(stats.charging ? "⚡︎" : "BAT", battery, BluetoothBatteryService.color(Int(battery * 100)))
+                    miniRing(stats.charging ? "⚡︎" : "BAT", battery, ctx.level(Int(battery * 100)))
                 }
                 TileDivider()
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 4) {
                         Text("↓ " + Format.rate(stats.netIn)).foregroundStyle(netTint)
                         Spacer(minLength: 0)
-                        Text("↑ " + Format.rate(stats.netOut)).foregroundStyle(Ink.secondary)
+                        Text("↑ " + Format.rate(stats.netOut)).foregroundStyle(ctx.ink.secondary)
                     }
                     .font(ctx.number(0.13, .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     ZStack {
-                        Sparkline(values: stats.netOutHistory, tint: Ink.secondary, lineWidth: 1, autoscale: true, showsBackground: false)
+                        Sparkline(values: stats.netOutHistory, tint: ctx.ink.secondary, lineWidth: 1, autoscale: true, showsBackground: false)
                         Sparkline(values: stats.netInHistory, tint: netTint, lineWidth: 1.4, fill: true, autoscale: true, showsBackground: false)
                     }
                 }
@@ -56,7 +152,7 @@ struct SystemStatsTile: View {
 
     private func chartRow(_ label: String, _ values: [Double], _ now: Double, _ tint: Color) -> some View {
         HStack(spacing: 4) {
-            Text(label).font(ctx.text(0.12, .bold)).foregroundStyle(Ink.secondary).frame(width: ctx.tile * 0.36, alignment: .leading)
+            Text(label).font(ctx.text(0.12, .bold)).foregroundStyle(ctx.ink.secondary).frame(width: ctx.tile * 0.36, alignment: .leading)
             Sparkline(values: values, tint: tint, lineWidth: 1.3, fill: true, showsBackground: false)
             Text("\(Int(now * 100))%").font(ctx.number(0.14)).frame(width: ctx.tile * 0.46, alignment: .trailing)
         }
@@ -67,7 +163,7 @@ struct SystemStatsTile: View {
         RingGauge(value: value, tint: tint, lineWidth: max(2, ctx.tile * 0.055)) {
             VStack(spacing: -2) {
                 Text("\(Int(value * 100))").font(ctx.number(0.16))
-                Text(label).font(ctx.text(0.09, .bold)).foregroundStyle(Ink.secondary)
+                Text(label).font(ctx.text(0.09, .bold)).foregroundStyle(ctx.ink.secondary)
             }
         }
     }
@@ -78,12 +174,12 @@ struct SystemStatsTile: View {
 extension QuickToggle {
     var tileTint: Color {
         switch self {
-        case .darkMode: return Color(red: 0.45, green: 0.42, blue: 1.0)
-        case .keepAwake: return Color(red: 1.0, green: 0.6, blue: 0.2)
-        case .hiddenFiles: return Color(red: 0.25, green: 0.75, blue: 0.75)
-        case .desktopIcons: return Color(red: 0.3, green: 0.55, blue: 1.0)
-        case .dockAutohide: return Color(red: 0.55, green: 0.6, blue: 0.7)
-        case .mute: return Color(red: 1.0, green: 0.3, blue: 0.3)
+        case .darkMode: return HarborTheme.Hue.indigo
+        case .keepAwake: return HarborTheme.accentWarn
+        case .hiddenFiles: return HarborTheme.Hue.teal
+        case .desktopIcons: return HarborTheme.accentWater
+        case .dockAutohide: return HarborTheme.Hue.slate
+        case .mute: return HarborTheme.accentDanger
         }
     }
 }
@@ -122,7 +218,7 @@ struct TogglesTile: View {
     }
 
     private func button(_ t: QuickToggle, _ d: CGFloat) -> some View {
-        IconToggleButton(symbol: t.symbol, isOn: service.isOn(t), tint: ctx.surface == .colorful ? Color.white.opacity(0.35) : t.tileTint,
+        IconToggleButton(symbol: t.symbol, isOn: service.isOn(t), tint: t.tileTint,
                          diameter: d, help: t.title) {
             service.toggle(t)
         }
@@ -141,7 +237,7 @@ struct AudioTile: View {
         switch ctx.size {
         case .small:
             RingGauge(value: level, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.07)) {
-                Image(systemName: audio.symbol).font(ctx.text(0.17, .semibold))
+                Image(systemName: audio.symbol).font(ctx.symbol(0.17))
             }
             .tileFill()
         case .medium:
@@ -164,9 +260,9 @@ struct AudioTile: View {
                                 .font(ctx.caption)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(Ink.well))
+                                .background(Capsule().fill(ctx.ink.well))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TilePressStyle())
                             .help("Switch output to \(device.name)")
                         }
                     }
@@ -182,7 +278,7 @@ struct AudioTile: View {
                 Image(systemName: AudioTile.icon(for: audio.currentName)).foregroundStyle(ctx.accent)
                 Text(audio.currentName).lineLimit(1)
                 Spacer(minLength: 2)
-                Text("\(Int(level * 100))%").monospacedDigit().foregroundStyle(Ink.secondary)
+                Text("\(Int(level * 100))%").monospacedDigit().foregroundStyle(ctx.ink.secondary)
             }
             .font(ctx.caption)
             HStack(spacing: 4) {
@@ -190,11 +286,11 @@ struct AudioTile: View {
                     audio.toggleMute()
                 } label: {
                     Image(systemName: audio.symbol)
-                        .font(ctx.text(0.15, .semibold))
-                        .foregroundStyle(audio.muted ? Color.red : Ink.primary)
+                        .font(ctx.symbol(0.15))
+                        .foregroundStyle(audio.muted ? ctx.ink.danger : ctx.ink.primary)
                         .frame(width: ctx.tile * 0.28)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TilePressStyle())
                 .help(audio.muted ? "Unmute" : "Mute")
                 if audio.hasVolume {
                     Slider(value: Binding(get: { Double(audio.volume) }, set: { audio.setVolume(Float($0)) }), in: 0...1)
@@ -202,7 +298,7 @@ struct AudioTile: View {
                         .tint(ctx.accent)
                         .labelsHidden()
                 } else {
-                    Text("Fixed volume").font(ctx.caption).foregroundStyle(Ink.tertiary)
+                    Text("Fixed volume").font(ctx.caption).foregroundStyle(ctx.ink.tertiary)
                 }
             }
         }
@@ -229,8 +325,8 @@ struct BluetoothTile: View {
         Group {
             if sorted.isEmpty {
                 VStack(spacing: 1) {
-                    Image(systemName: "battery.75").font(ctx.text(0.24, .semibold)).foregroundStyle(ctx.accent)
-                    Text(service.loading ? "Looking…" : "No devices").font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Image(systemName: "battery.75").font(ctx.symbol(0.24)).foregroundStyle(ctx.accent)
+                    Text(service.loading ? "Looking…" : "No devices").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 }
                 .tileFill()
             } else {
@@ -253,11 +349,11 @@ struct BluetoothTile: View {
     }
 
     private func ring(_ d: BluetoothDevice, showName: Bool) -> some View {
-        let tint = ctx.surface == .colorful ? Color.white : BluetoothBatteryService.color(d.lowest)
+        let tint = ctx.level(d.lowest)
         return HStack(spacing: 4) {
             RingGauge(value: Double(d.lowest) / 100, tint: tint, lineWidth: max(2.5, ctx.tile * 0.065)) {
                 VStack(spacing: -2) {
-                    Image(systemName: d.symbol).font(ctx.text(0.12, .semibold))
+                    Image(systemName: d.symbol).font(ctx.symbol(0.12))
                     Text("\(d.lowest)").font(ctx.number(0.14))
                 }
             }
@@ -265,7 +361,7 @@ struct BluetoothTile: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(d.name).font(ctx.caption).lineLimit(1)
                     Text(d.levels.map { $0.label.isEmpty ? "\($0.percent)%" : "\($0.label.prefix(1)) \($0.percent)" }.joined(separator: " "))
-                        .font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1).monospacedDigit()
+                        .font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

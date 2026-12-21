@@ -36,11 +36,28 @@ enum DockActions {
             openTrash()
         case .widget:
             let kind = item.widget
+            // v1.3: a click on Drink Water logs a glass; its panel is under right-click.
+            if kind == .water {
+                WaterStore.shared.add(1)
+                return
+            }
             controller?.showPopover(WidgetDetailView(kind: kind), size: kind.popoverSize,
                                     forItem: display.id, activate: true)
         case .separator, .spacer:
             break
         }
+    }
+
+    /// Opens a widget's panel even when its click does something else (Drink Water).
+    static func openDetail(_ display: DisplayItem, controller: DockController?) {
+        let item = display.item
+        guard item.kind == .widget else {
+            primaryClick(display, controller: controller)
+            return
+        }
+        controller?.suppressPreview(for: display.id)
+        controller?.showPopover(WidgetDetailView(kind: item.widget), size: item.widget.popoverSize,
+                                forItem: display.id, activate: true)
     }
 
     static func openApp(_ item: DockItem) {

@@ -22,11 +22,33 @@ final class HarborStore: ObservableObject {
 
     private init() {
         if let loaded = Persistence.load(HarborState.self, from: HarborStore.fileName) {
-            state = loaded
+            state = HarborStore.migrateToV13(loaded)
         } else {
+            UserDefaults.standard.set(true, forKey: HarborStore.v13MigrationKey)
             state = HarborStore.makeDefaultState()
             Persistence.save(state, to: HarborStore.fileName)
         }
+    }
+
+    static let v13MigrationKey = "v13.themeMigrated"
+
+    /// v1.3, once: docks whose appearance is still exactly the v1.2 default move to the
+    /// theme-following background and the spec's 22 pt radius. Docks the user restyled stay as they are.
+    static func migrateToV13(_ loaded: HarborState) -> HarborState {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: v13MigrationKey) else { return loaded }
+        defaults.set(true, forKey: v13MigrationKey)
+        var s = loaded
+        for i in s.docks.indices {
+            let d = s.docks[i]
+            let untouched = d.background == .glass && d.tintHex == "#1C1C1E"
+                && abs(d.tintOpacity - 0.6) < 0.001 && abs(d.cornerRadius - 18) < 0.001
+            if untouched {
+                s.docks[i].background = .theme
+                s.docks[i].cornerRadius = 22
+            }
+        }
+        return s
     }
 
     func saveNow() {

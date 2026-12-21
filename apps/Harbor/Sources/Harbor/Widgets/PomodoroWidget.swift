@@ -170,7 +170,7 @@ struct PomodoroDetail: View {
                 RingView(progress: timer.progress, lineWidth: 10, tint: timer.phase.color)
                 VStack(spacing: 2) {
                     Text(Format.duration(timer.remaining))
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .font(.system(size: 40, weight: .bold))
                         .monospacedDigit()
                     Text(timer.phase.title).foregroundStyle(.secondary)
                 }

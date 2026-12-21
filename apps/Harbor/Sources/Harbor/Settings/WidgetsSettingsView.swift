@@ -3,14 +3,34 @@ import SwiftUI
 struct WidgetsSettingsView: View {
     @ObservedObject private var store = HarborStore.shared
 
+    private func themeButton(_ theme: HarborThemeID) -> some View {
+        Button {
+            HarborThemeSwitch.select(theme)
+        } label: {
+            ThemePreviewCard(theme: theme, selected: store.state.widgets.theme == theme)
+        }
+        .buttonStyle(.plain)
+        .help(theme.blurb)
+    }
+
     var body: some View {
         Form {
             Section("Tiles") {
-                Picker("Tile surface", selection: $store.state.widgets.tileSurface) {
-                    ForEach(TileSurfaceStyle.allCases) { style in
-                        Text(style.title).tag(style)
+                Text("Theme").font(.system(size: 13, weight: .medium))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                    ForEach(HarborThemeID.current) { theme in
+                        themeButton(theme)
                     }
                 }
+                DisclosureGroup("Legacy looks") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                        ForEach(HarborThemeID.legacy) { theme in
+                            themeButton(theme)
+                        }
+                    }
+                }
+                Text("A theme sets tile surfaces, text, accents, corner radii and number weight, plus the background of every dock whose Background is “Match Theme”.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Toggle("Show a “+” tile at the end of docks with widgets", isOn: Binding(
                     get: { store.state.widgets.showAddWidgetTile },
                     set: { value in

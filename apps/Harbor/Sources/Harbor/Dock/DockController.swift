@@ -42,6 +42,10 @@ final class DockViewModel: ObservableObject {
     @Published var hoveredID: String?
     @Published var mouseMain: CGFloat?
     @Published var dropTargeted = false
+    /// v1.3 press feedback: the tile the primary mouse button went down on, while it is held.
+    @Published var pressedID: String?
+    /// v1.3 widget magnification: off while a popover, menu or drag is active, and with Reduce Motion.
+    @Published var widgetMagnifyActive = true
     /// v1.1 collapse mode: true while the dock is shrunk to its pill.
     @Published var collapsed = false
     let screenID: String
@@ -233,7 +237,7 @@ final class DockController {
         scrollOffset = shown.scrollOffset
         if items != model.items { model.items = items }
         if shown != model.metrics { model.metrics = shown }
-        let origin = panelOrigin(for: metrics, top: top)
+        let origin = clearOfSystemDock(panelOrigin(for: metrics, top: top), metrics: metrics)
         shownFrame = NSRect(origin: origin, size: metrics.panelSize)
         slidFrame = computeSlidFrame(shownFrame, metrics)
         applyLevel()
@@ -373,6 +377,74 @@ final class DockController {
         }
     }
 
+    /// v1.3: an edge dock never sits under a macOS Dock that is always visible on the same edge
+    /// of this display, whatever "Stay clear of the macOS Dock and menu bar" says. It moves
+    /// beside the Dock when asked to and there is room, otherwise just past it (above a bottom
+    /// Dock) with the normal edge gap. Swap mode is left alone: it relies on Dock auto-hide.
+    private func clearOfSystemDock(_ origin: NSPoint, metrics m: DockMetrics) -> NSPoint {
+        let c = model.config
+        guard c.placement == .edge, !c.swapsWithSystemDock, c.whenSystemDockVisible != .overlap else { return origin }
+        let side = SystemDockPresence.orientation
+        let sameEdge = (m.anchor == .bottom && side == "bottom") || (m.anchor == .left && side == "left")
+            || (m.anchor == .right && side == "right")
+        guard sameEdge, let dock = SystemDockPresence.occupied(screenFrame: screenFrame, visibleFrame: visibleFrame) else {
+            return origin
+        }
+        let size = m.panelSize
+        // The band in screen coordinates (the panel is larger than the band it draws).
+        func band(at o: NSPoint) -> NSRect {
+            NSRect(x: o.x + m.bandRect.minX, y: o.y + (size.height - m.bandRect.maxY),
+                   width: m.bandRect.width, height: m.bandRect.height)
+        }
+        let current = band(at: origin)
+        guard current.intersects(dock.rect) else { return origin }
+        let gap = max(4, CGFloat(c.edgeGap))
+        let space: CGFloat = 10
+
+        if dock.exact && (c.whenSystemDockVisible == .beside || c.besideSystemDock) {
+            if m.anchor == .bottom {
+                let left = origin.x - (current.maxX - (dock.rect.minX - space))
+                if band(at: NSPoint(x: left, y: origin.y)).minX >= screenFrame.minX + 2 {
+                    return NSPoint(x: left, y: origin.y)
+                }
+                let right = origin.x + ((dock.rect.maxX + space) - current.minX)
+                if band(at: NSPoint(x: right, y: origin.y)).maxX <= screenFrame.maxX - 2 {
+                    return NSPoint(x: right, y: origin.y)
+                }
+            } else {
+                let below = origin.y - (current.maxY - (dock.rect.minY - space))
+                if band(at: NSPoint(x: origin.x, y: below)).minY >= screenFrame.minY + 2 {
+                    return NSPoint(x: origin.x, y: below)
+                }
+                let above = origin.y + ((dock.rect.maxY + space) - current.minY)
+                if band(at: NSPoint(x: origin.x, y: above)).maxY <= screenFrame.maxY - menuBarHeight - 2 {
+                    return NSPoint(x: origin.x, y: above)
+                }
+            }
+        }
+
+        // Stack just past the Dock, away from the edge.
+        switch m.anchor {
+        case .bottom:
+            return NSPoint(x: origin.x, y: origin.y + (dock.rect.maxY + gap - current.minY))
+        case .left:
+            return NSPoint(x: origin.x + (dock.rect.maxX + gap - current.minX), y: origin.y)
+        case .right:
+            return NSPoint(x: origin.x - (current.maxX - (dock.rect.minX - gap)), y: origin.y)
+        case .top:
+            return origin
+        }
+    }
+
+    /// v1.3: re-read this display's frames (the visible frame changes with the macOS Dock).
+    func refreshScreenGeometry() {
+        if let screen = NSScreen.screens.first(where: { $0.harborID == screenID }) {
+            screenFrame = screen.frame
+            visibleFrame = screen.visibleFrame
+        }
+        relayout()
+    }
+
     private func clampToScreen(_ p: NSPoint, m: DockMetrics) -> NSPoint {
         var point = p
         let size = m.panelSize
@@ -429,6 +501,8 @@ final class DockController {
 
     // MARK: Mouse tracking (called ~30 times a second)
 
+    private var pressWasDown = false
+    private var pressLocation = NSPoint.zero
     private var collapseOn: Bool { model.config.collapse && !model.config.swapsWithSystemDock }
     private var autoHideOn: Bool { model.config.autoHide && !model.config.collapse && !model.config.swapsWithSystemDock }
 
@@ -505,6 +579,23 @@ final class DockController {
             previewSuppressedID = nil
             if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
         }
+
+        // v1.3 press feedback: latch the tile under the pointer when the button goes down.
+        let buttonDown = NSEvent.pressedMouseButtons & 1 != 0
+        var pressed: String? = nil
+        if buttonDown && model.hoveredID != nil {
+            pressed = pressWasDown ? model.pressedID : model.hoveredID
+        }
+        if buttonDown && !pressWasDown { pressLocation = mouse }
+        pressWasDown = buttonDown
+        if model.pressedID != pressed { model.pressedID = pressed }
+
+        // v1.3 widget magnification: a held button that has moved is a drag.
+        let dragging = dragStartMouse != nil
+            || (buttonDown && (abs(mouse.x - pressLocation.x) > 4 || abs(mouse.y - pressLocation.y) > 4))
+        let magnify = !popoverOpen && !DockManager.shared.menuOpen && !dragging
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if model.widgetMagnifyActive != magnify { model.widgetMagnifyActive = magnify }
 
         // Window previews: never while a menu is open or a mouse button is down (dragging, clicking).
         let menuOpen = DockManager.shared.menuOpen

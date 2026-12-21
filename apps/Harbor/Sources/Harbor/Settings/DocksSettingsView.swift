@@ -133,6 +133,7 @@ struct DocksSettingsView: View {
             dock.desktopLevel = true
             dock.alwaysOnTop = false
             dock.magnification = false
+            dock.widgetMagnification = 1
             dock.showLabels = false
             dock.tileSize = 72
             dock.background = .invisible
@@ -509,6 +510,14 @@ struct DockPositionEditor: View {
                              : "Where the dock would meet the notch it sits just below the menu bar. Elsewhere it sits flush with the top, over the menu bar.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                    if dock.edge != .top && !(dock.edge == .bottom && dock.swapWithSystemDock) {
+                        // v1.3: never under a visible macOS Dock
+                        Picker("When the macOS Dock is visible", selection: $dock.whenSystemDockVisible) {
+                            ForEach(SystemDockClash.allCases) { Text($0.title).tag($0) }
+                        }
+                        Text("Applies when the macOS Dock is on this edge with auto-hide off. “Sit beside it” needs Accessibility to find the Dock's ends; without it (or without room) the dock sits above.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if dock.edge == .bottom && dock.swapWithSystemDock {
                         Text("Centred in the macOS Dock's place while “Swap with the macOS Dock” is on (Behavior).")
                             .font(.caption).foregroundStyle(.secondary)
@@ -603,13 +612,24 @@ struct DockAppearanceEditor: View {
                 if dock.magnification {
                     LabeledSlider(title: "Magnification", value: $dock.magnificationScale, range: 1.1...2.2, unit: "×")
                 }
+                // v1.3: widgets magnify on their own, gentler scale
+                LabeledSlider(title: "Widget magnification", value: $dock.widgetMagnification, range: 1.0...1.3, unit: "×")
+                Text(dock.widgetMagnification < 1.005
+                     ? "Off. Widgets stay the same size under the pointer."
+                     : "The widget under the pointer grows and its neighbours make room. Off at 1.00×; not used with Reduce Motion.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Background") {
                 Picker("Style", selection: $dock.background) {
                     ForEach(DockBackground.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                if dock.background != .invisible {
+                if dock.background == .theme {
+                    Text("Follows the theme in Settings › Widgets (Dark Glass by default): its colour, blur and corner radius.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Toggle("Border", isOn: $dock.showBorder)
+                    Toggle("Shadow", isOn: $dock.showShadow)
+                } else if dock.background != .invisible {
                     ColorPicker("Tint", selection: Binding(
                         get: { Color(hex: dock.tintHex) },
                         set: { dock.tintHex = NSColor($0).hexString }

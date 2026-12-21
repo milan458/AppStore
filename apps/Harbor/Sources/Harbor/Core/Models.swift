@@ -31,6 +31,9 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
     var size: WidgetSize? = nil
     /// v1.2: per-widget look, e.g. "analog" for the clock. Empty means the widget's default.
     var widgetStyle: String = ""
+    /// v1.3: draw the tile background behind this widget. Off leaves only the content
+    /// (animated fills are still clipped to the tile's rounded shape).
+    var framed: Bool = true
 
     init(kind: DockItemKind) {
         self.kind = kind
@@ -38,7 +41,7 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, kind, path, bundleID, link, title, widget, wide, children, customIcon, iconTint
-        case size, widgetStyle
+        case size, widgetStyle, framed
     }
 
     init(from decoder: Decoder) throws {
@@ -57,6 +60,7 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
         iconTint = c.value(.iconTint, d.iconTint)
         size = c.value(.size, d.size)
         widgetStyle = c.value(.widgetStyle, d.widgetStyle)
+        framed = c.value(.framed, d.framed)
     }
 
     /// v1.2: the size variant actually shown. Stays in step with the older `wide` flag,
@@ -135,6 +139,19 @@ enum NotchMode: String, Codable, CaseIterable, Identifiable {
     var title: String { self == .hang ? "Hang from notch" : "Below the menu bar" }
 }
 
+/// v1.3: what an edge dock does when the macOS Dock is always visible on the same edge.
+enum SystemDockClash: String, Codable, CaseIterable, Identifiable {
+    case above, beside, overlap
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .above: return "Sit above it"
+        case .beside: return "Sit beside it"
+        case .overlap: return "Allow overlap"
+        }
+    }
+}
+
 enum DockPlacement: String, Codable, CaseIterable, Identifiable {
     case edge, floating
     var id: String { rawValue }
@@ -179,10 +196,12 @@ enum SpaceMode: String, Codable, CaseIterable, Identifiable {
 }
 
 enum DockBackground: String, Codable, CaseIterable, Identifiable {
-    case glass, tinted, invisible
+    /// v1.3: `theme` follows the widget theme (Dark Glass by default) and is the default.
+    case theme, glass, tinted, invisible
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .theme: return "Match Theme"
         case .glass: return "Glass"
         case .tinted: return "Tinted"
         case .invisible: return "Invisible"
@@ -224,14 +243,16 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var tileSize: Double = 48
     var spacing: Double = 6
     var padding: Double = 8
-    var cornerRadius: Double = 18
-    var background: DockBackground = .glass
+    var cornerRadius: Double = 22
+    var background: DockBackground = .theme
     var tintHex = "#1C1C1E"
     var tintOpacity: Double = 0.6
     var showBorder = true
     var showShadow = true
     var magnification = true
     var magnificationScale: Double = 1.45
+    /// v1.3: Dock-style magnification for widget tiles. 1.0 turns it off; gentler than app icons.
+    var widgetMagnification: Double = 1.15
     var showLabels = true
     var indicator: IndicatorStyle = .dot
 
@@ -251,6 +272,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var notchMode: NotchMode = .hang
     /// Bottom edge: take the macOS Dock's place and slide away when it rises.
     var swapWithSystemDock = false
+    /// v1.3: never draw under a visible macOS Dock unless the user allows it.
+    var whenSystemDockVisible: SystemDockClash = .above
 
     init() {}
 
@@ -258,10 +281,10 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case id, name, enabled, items, placement, edge, alignment, edgeGap, alongOffset, avoidSystemDock, besideSystemDock
         case floatX, floatY, floatVertical, displayMode, displayIDs, spaceMode
         case tileSize, spacing, padding, cornerRadius, background, tintHex, tintOpacity, showBorder, showShadow
-        case magnification, magnificationScale, showLabels, indicator
+        case magnification, magnificationScale, widgetMagnification, showLabels, indicator
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
-        case notchMode, swapWithSystemDock
+        case notchMode, swapWithSystemDock, whenSystemDockVisible
     }
 
     init(from decoder: Decoder) throws {
@@ -295,6 +318,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         showShadow = c.value(.showShadow, d.showShadow)
         magnification = c.value(.magnification, d.magnification)
         magnificationScale = c.value(.magnificationScale, d.magnificationScale)
+        widgetMagnification = c.value(.widgetMagnification, d.widgetMagnification)
         showLabels = c.value(.showLabels, d.showLabels)
         indicator = c.value(.indicator, d.indicator)
         autoHide = c.value(.autoHide, d.autoHide)
@@ -307,6 +331,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         desktopLevel = c.value(.desktopLevel, d.desktopLevel)
         notchMode = c.value(.notchMode, d.notchMode)
         swapWithSystemDock = c.value(.swapWithSystemDock, d.swapWithSystemDock)
+        whenSystemDockVisible = c.value(.whenSystemDockVisible, d.whenSystemDockVisible)
     }
 
     /// Orientation of the item row.
@@ -441,6 +466,8 @@ struct WidgetSettings: Codable, Equatable {
     // v1.2: widget tiles
     var tileSurface: TileSurfaceStyle = .dark
     var showAddWidgetTile = true
+    // v1.3: theme (absorbs `tileSurface`, which is still written for v1.2 builds)
+    var theme: HarborThemeID = .darkGlass
 
     static var localCurrency: String {
         Locale.current.currency?.identifier ?? "USD"
@@ -456,7 +483,7 @@ struct WidgetSettings: Codable, Equatable {
         case clipboardMaxItems, clipboardIgnoreConcealed, clipboardPasteOnClick
         case downloadsCount, calendarDaysAhead
         case currencyFrom, currencyTo, currencyFavorites, screenshotsCount
-        case tileSurface, showAddWidgetTile
+        case tileSurface, showAddWidgetTile, theme
     }
 
     init(from decoder: Decoder) throws {
@@ -490,6 +517,18 @@ struct WidgetSettings: Codable, Equatable {
         screenshotsCount = c.value(.screenshotsCount, d.screenshotsCount)
         tileSurface = c.value(.tileSurface, d.tileSurface)
         showAddWidgetTile = c.value(.showAddWidgetTile, d.showAddWidgetTile)
+        // v1.3: files written by v1.2 have no theme; carry their tile surface over.
+        var fallback = HarborThemeID.darkGlass
+        if tileSurface == .glass { fallback = .smokedGlass }
+        if tileSurface == .colorful { fallback = .colorful }
+        theme = c.value(.theme, fallback)
+    }
+}
+
+extension DockConfig {
+    /// v1.3: a dock that matches the theme takes the theme's dock radius (22 pt on Dark Glass).
+    func effectiveCornerRadius(_ theme: HarborThemeID) -> CGFloat {
+        background == .theme ? HarborTheme.dockCornerRadius(theme) : CGFloat(cornerRadius)
     }
 }
 

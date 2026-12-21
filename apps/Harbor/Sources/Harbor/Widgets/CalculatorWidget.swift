@@ -205,7 +205,7 @@ struct CalculatorDetail: View {
             VStack(alignment: .trailing, spacing: 2) {
                 TextField("0", text: $model.expression)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 22, weight: .medium, design: .rounded))
+                    .font(.system(size: 22, weight: .medium))
                     .multilineTextAlignment(.trailing)
                     .focused($focused)
                     .onSubmit { model.evaluate() }
@@ -259,7 +259,7 @@ struct CalculatorDetail: View {
             model.press(key)
         } label: {
             Text(key)
-                .font(.system(size: 16, weight: .medium, design: .rounded))
+                .font(.system(size: 16, weight: .medium))
                 .frame(maxWidth: .infinity, minHeight: 36)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
