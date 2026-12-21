@@ -30,6 +30,17 @@
 	<string>NSApplication</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Dogear asks your browser for the address and title of the current tab so it can save it as a bookmark. It never reads page contents or browsing history.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.inertiaprojects.dogear</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>dogear</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Inertia Projects</string>
 </dict>
