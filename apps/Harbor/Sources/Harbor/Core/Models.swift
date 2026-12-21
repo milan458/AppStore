@@ -468,6 +468,14 @@ struct WidgetSettings: Codable, Equatable {
     var showAddWidgetTile = true
     // v1.3: theme (absorbs `tileSurface`, which is still written for v1.2 builds)
     var theme: HarborThemeID = .darkGlass
+    // v1.4: GitHub widget. Nothing secret here: the token itself lives only in the Keychain.
+    /// The connected login, or the username for public-data mode. Empty = not connected.
+    var githubLogin = ""
+    /// True while a token is stored in the Keychain (so Harbor never touches the Keychain otherwise).
+    var githubTokenStored = false
+    var githubBaseURL = "https://api.github.com"
+    /// Draw the contribution grid in GitHub's green instead of the theme's accent.
+    var githubGreen = false
 
     static var localCurrency: String {
         Locale.current.currency?.identifier ?? "USD"
@@ -484,6 +492,7 @@ struct WidgetSettings: Codable, Equatable {
         case downloadsCount, calendarDaysAhead
         case currencyFrom, currencyTo, currencyFavorites, screenshotsCount
         case tileSurface, showAddWidgetTile, theme
+        case githubLogin, githubTokenStored, githubBaseURL, githubGreen
     }
 
     init(from decoder: Decoder) throws {
@@ -522,6 +531,10 @@ struct WidgetSettings: Codable, Equatable {
         if tileSurface == .glass { fallback = .smokedGlass }
         if tileSurface == .colorful { fallback = .colorful }
         theme = c.value(.theme, fallback)
+        githubLogin = c.value(.githubLogin, d.githubLogin)
+        githubTokenStored = c.value(.githubTokenStored, d.githubTokenStored)
+        githubBaseURL = c.value(.githubBaseURL, d.githubBaseURL)
+        githubGreen = c.value(.githubGreen, d.githubGreen)
     }
 }
 

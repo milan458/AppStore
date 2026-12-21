@@ -31,6 +31,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     // v1.3
     case stopwatch
     case stocks
+    // v1.4
+    case github
 
     var id: String { rawValue }
 
@@ -63,6 +65,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .bluetooth: return "Bluetooth Battery"
         case .stopwatch: return "Stopwatch"
         case .stocks: return "Stocks"
+        case .github: return "GitHub"
         }
     }
 
@@ -95,6 +98,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .bluetooth: return "battery.75"
         case .stopwatch: return "stopwatch"
         case .stocks: return "chart.line.uptrend.xyaxis"
+        case .github: return "chevron.left.forwardslash.chevron.right"
         }
     }
 
@@ -110,11 +114,13 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
             return "Files & Clipboard"
         case .colorPicker, .converter, .emoji, .currency, .calculator, .stocks:
             return "Creator Tools"
+        case .github:
+            return "Developer"
         }
     }
 
     static var categories: [String] {
-        ["Time & Planning", "Mac Controls", "Focus & Health", "Files & Clipboard", "Creator Tools"]
+        ["Time & Planning", "Mac Controls", "Focus & Health", "Files & Clipboard", "Creator Tools", "Developer"]
     }
 
     var defaultWide: Bool {
@@ -128,7 +134,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var needsKeyboard: Bool {
         switch self {
         case .notes, .converter, .emoji, .search, .clipboard, .reminders, .weather, .clock: return true
-        case .bookmarks, .currency, .calculator, .stocks: return true
+        case .bookmarks, .currency, .calculator, .stocks, .github: return true
         default: return false
         }
     }
@@ -162,6 +168,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .bluetooth: return CGSize(width: 320, height: 340)
         case .stopwatch: return CGSize(width: 280, height: 360)
         case .stocks: return CGSize(width: 340, height: 420)
+        case .github: return CGSize(width: 380, height: 540)
         }
     }
 }

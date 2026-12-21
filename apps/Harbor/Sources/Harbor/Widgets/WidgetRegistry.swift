@@ -82,6 +82,7 @@ struct WidgetTile: View {
         case .bluetooth: BluetoothTile(ctx: ctx)
         case .stopwatch: StopwatchTile(ctx: ctx)
         case .stocks: StocksTile(ctx: ctx)
+        case .github: GitHubTile(ctx: ctx)
         }
     }
 }
@@ -120,6 +121,7 @@ struct WidgetDetailView: View {
             case .bluetooth: BluetoothDetail()
             case .stopwatch: StopwatchDetail()
             case .stocks: StocksDetail()
+            case .github: GitHubDetail()
             }
         }
     }
