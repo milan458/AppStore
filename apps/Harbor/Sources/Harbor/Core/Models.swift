@@ -31,6 +31,9 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
     var size: WidgetSize? = nil
     /// v1.2: per-widget look, e.g. "analog" for the clock. Empty means the widget's default.
     var widgetStyle: String = ""
+    /// v1.3: draw the tile background behind this widget. Off leaves only the content
+    /// (animated fills are still clipped to the tile's rounded shape).
+    var framed: Bool = true
 
     init(kind: DockItemKind) {
         self.kind = kind
@@ -38,7 +41,7 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, kind, path, bundleID, link, title, widget, wide, children, customIcon, iconTint
-        case size, widgetStyle
+        case size, widgetStyle, framed
     }
 
     init(from decoder: Decoder) throws {
@@ -57,6 +60,7 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
         iconTint = c.value(.iconTint, d.iconTint)
         size = c.value(.size, d.size)
         widgetStyle = c.value(.widgetStyle, d.widgetStyle)
+        framed = c.value(.framed, d.framed)
     }
 
     /// v1.2: the size variant actually shown. Stays in step with the older `wide` flag,
@@ -179,10 +183,12 @@ enum SpaceMode: String, Codable, CaseIterable, Identifiable {
 }
 
 enum DockBackground: String, Codable, CaseIterable, Identifiable {
-    case glass, tinted, invisible
+    /// v1.3: `theme` follows the widget theme (Dark Glass by default) and is the default.
+    case theme, glass, tinted, invisible
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .theme: return "Match Theme"
         case .glass: return "Glass"
         case .tinted: return "Tinted"
         case .invisible: return "Invisible"
@@ -224,8 +230,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var tileSize: Double = 48
     var spacing: Double = 6
     var padding: Double = 8
-    var cornerRadius: Double = 18
-    var background: DockBackground = .glass
+    var cornerRadius: Double = 22
+    var background: DockBackground = .theme
     var tintHex = "#1C1C1E"
     var tintOpacity: Double = 0.6
     var showBorder = true
@@ -441,6 +447,8 @@ struct WidgetSettings: Codable, Equatable {
     // v1.2: widget tiles
     var tileSurface: TileSurfaceStyle = .dark
     var showAddWidgetTile = true
+    // v1.3: theme (absorbs `tileSurface`, which is still written for v1.2 builds)
+    var theme: HarborThemeID = .darkGlass
 
     static var localCurrency: String {
         Locale.current.currency?.identifier ?? "USD"
@@ -456,7 +464,7 @@ struct WidgetSettings: Codable, Equatable {
         case clipboardMaxItems, clipboardIgnoreConcealed, clipboardPasteOnClick
         case downloadsCount, calendarDaysAhead
         case currencyFrom, currencyTo, currencyFavorites, screenshotsCount
-        case tileSurface, showAddWidgetTile
+        case tileSurface, showAddWidgetTile, theme
     }
 
     init(from decoder: Decoder) throws {
@@ -490,6 +498,18 @@ struct WidgetSettings: Codable, Equatable {
         screenshotsCount = c.value(.screenshotsCount, d.screenshotsCount)
         tileSurface = c.value(.tileSurface, d.tileSurface)
         showAddWidgetTile = c.value(.showAddWidgetTile, d.showAddWidgetTile)
+        // v1.3: files written by v1.2 have no theme; carry their tile surface over.
+        var fallback = HarborThemeID.darkGlass
+        if tileSurface == .glass { fallback = .smokedGlass }
+        if tileSurface == .colorful { fallback = .colorful }
+        theme = c.value(.theme, fallback)
+    }
+}
+
+extension DockConfig {
+    /// v1.3: a dock that matches the theme takes the theme's dock radius (22 pt on Dark Glass).
+    func effectiveCornerRadius(_ theme: HarborThemeID) -> CGFloat {
+        background == .theme ? HarborTheme.dockCornerRadius(theme) : CGFloat(cornerRadius)
     }
 }
 

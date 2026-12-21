@@ -10,9 +10,9 @@ struct CountGlyph: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image(systemName: symbol).font(ctx.text(0.2, .semibold)).foregroundStyle(ctx.accent)
+            Image(systemName: symbol).font(ctx.symbol(0.2)).foregroundStyle(ctx.accent)
             Text(count).font(ctx.number(0.26)).lineLimit(1).minimumScaleFactor(0.5)
-            Text(label).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+            Text(label).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
         }
         .tileFill()
     }
@@ -32,11 +32,11 @@ struct ClipboardTile: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
                     Image(systemName: "doc.on.clipboard").foregroundStyle(ctx.accent)
-                    Text("Clipboard").foregroundStyle(Ink.secondary)
+                    Text("Clipboard").foregroundStyle(ctx.ink.secondary)
                     Spacer(minLength: 2)
                     if let first = store.entries.first {
                         Text(first.date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))
-                            .foregroundStyle(Ink.tertiary).lineLimit(1)
+                            .foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                     }
                 }
                 .font(ctx.caption)
@@ -48,28 +48,28 @@ struct ClipboardTile: View {
         case .wide:
             HStack(spacing: 4) {
                 if store.entries.isEmpty {
-                    Text("Nothing copied yet").font(ctx.body).foregroundStyle(Ink.secondary).tileFill()
+                    Text("Nothing copied yet").font(ctx.body).foregroundStyle(ctx.ink.secondary).tileFill()
                 }
                 ForEach(Array(store.entries.prefix(3))) { entry in
                     Button {
                         store.use(entry)
                     } label: {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(clean(entry.text) ?? "").font(ctx.caption).foregroundStyle(Ink.primary).lineLimit(2)
+                            Text(clean(entry.text) ?? "").font(ctx.caption).foregroundStyle(ctx.ink.primary).lineLimit(2)
                             Spacer(minLength: 0)
                             HStack(spacing: 2) {
                                 if entry.pinned { Image(systemName: "pin.fill").foregroundStyle(ctx.accent) }
                                 Text(entry.sourceApp.isEmpty ? "Copied" : entry.sourceApp).lineLimit(1)
                             }
                             .font(ctx.text(0.11, .semibold))
-                            .foregroundStyle(Ink.tertiary)
+                            .foregroundStyle(ctx.ink.tertiary)
                         }
                         .padding(4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .background(RoundedRectangle(cornerRadius: ctx.radius * 0.45, style: .continuous).fill(Ink.well))
+                        .background(RoundedRectangle(cornerRadius: ctx.radius * 0.45, style: .continuous).fill(ctx.ink.well))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TilePressStyle())
                     .help("Copy again")
                 }
             }
@@ -92,9 +92,9 @@ struct ShelfTile: View {
     var body: some View {
         if shelf.items.isEmpty {
             HStack(spacing: 4) {
-                Image(systemName: "tray.and.arrow.down").font(ctx.text(0.24, .semibold)).foregroundStyle(ctx.accent)
+                Image(systemName: "tray.and.arrow.down").font(ctx.symbol(0.24)).foregroundStyle(ctx.accent)
                 if ctx.size != .small {
-                    Text("Drop files here").font(ctx.body).foregroundStyle(Ink.secondary)
+                    Text("Drop files here").font(ctx.body).foregroundStyle(ctx.ink.secondary)
                 }
             }
             .tileFill()
@@ -110,7 +110,7 @@ struct ShelfTile: View {
                     stack(3)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("\(shelf.items.count)").font(ctx.number(0.28))
-                        Text(shelf.items.count == 1 ? "file" : "files").font(ctx.caption).foregroundStyle(Ink.secondary)
+                        Text(shelf.items.count == 1 ? "file" : "files").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                     }
                     Spacer(minLength: 0)
                 }
@@ -122,14 +122,14 @@ struct ShelfTile: View {
                                 .resizable()
                                 .frame(width: ctx.inner * 0.66, height: ctx.inner * 0.66)
                             Text((item.path as NSString).lastPathComponent)
-                                .font(ctx.text(0.11, .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+                                .font(ctx.text(0.11, .medium)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
                         .onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: item.path)) ?? NSItemProvider() }
                         .help((item.path as NSString).lastPathComponent)
                     }
                     if shelf.items.count > 5 {
-                        Text("+\(shelf.items.count - 5)").font(ctx.number(0.16)).foregroundStyle(Ink.secondary)
+                        Text("+\(shelf.items.count - 5)").font(ctx.number(0.16)).foregroundStyle(ctx.ink.secondary)
                     }
                 }
             }
@@ -151,8 +151,8 @@ struct ShelfTile: View {
         Text("\(shelf.items.count)")
             .font(ctx.number(0.13, .bold))
             .padding(.horizontal, 4)
-            .background(Capsule().fill(ctx.accent))
-            .foregroundStyle(Color.black.opacity(0.8))
+            .background(Capsule().fill(ctx.fill))
+            .foregroundStyle(ctx.onFill)
     }
 }
 
@@ -173,7 +173,7 @@ struct DownloadsTile: View {
                         fileIcon(first, side: ctx.inner * 0.86)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(first.url.lastPathComponent).font(ctx.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                            Text(detail(first)).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                            Text(detail(first)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
@@ -190,12 +190,12 @@ struct DownloadsTile: View {
                             VStack(spacing: 0) {
                                 fileIcon(entry, side: ctx.inner * 0.66)
                                 Text(entry.url.lastPathComponent).font(ctx.text(0.11, .medium))
-                                    .foregroundStyle(Ink.secondary).lineLimit(1).truncationMode(.middle)
+                                    .foregroundStyle(ctx.ink.secondary).lineLimit(1).truncationMode(.middle)
                             }
                             .frame(maxWidth: .infinity)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TilePressStyle())
                         .onDrag { NSItemProvider(contentsOf: entry.url) ?? NSItemProvider() }
                         .help(entry.url.lastPathComponent)
                     }
@@ -207,7 +207,7 @@ struct DownloadsTile: View {
 
     private var emptyText: some View {
         Text(service.accessDenied ? "Allow Downloads access" : "No downloads")
-            .font(ctx.body).foregroundStyle(Ink.secondary).tileFill()
+            .font(ctx.body).foregroundStyle(ctx.ink.secondary).tileFill()
     }
 
     private func fileIcon(_ entry: DownloadEntry, side: CGFloat) -> some View {
@@ -231,7 +231,7 @@ struct FaviconLetter: View {
     var body: some View {
         let hue = Double(host.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 360 }) / 360
         Text(String(host.prefix(1)).uppercased())
-            .font(.system(size: side * 0.55, weight: .bold, design: .rounded))
+            .font(.system(size: side * 0.55, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: side, height: side)
             .background(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
@@ -247,8 +247,8 @@ struct BookmarksTile: View {
         Group {
             if !service.found {
                 VStack(spacing: 1) {
-                    Image(systemName: "bookmark.fill").font(ctx.text(0.22, .semibold)).foregroundStyle(ctx.accent)
-                    Text("Dogear").font(ctx.caption).foregroundStyle(Ink.secondary)
+                    Image(systemName: "bookmark.fill").font(ctx.symbol(0.22)).foregroundStyle(ctx.accent)
+                    Text("Dogear").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                 }
                 .tileFill()
             } else {
@@ -290,13 +290,13 @@ struct BookmarksTile: View {
             HStack(spacing: 4) {
                 FaviconLetter(host: b.host, side: ctx.tile * 0.28)
                 VStack(alignment: .leading, spacing: -1) {
-                    Text(b.displayTitle).font(ctx.caption).foregroundStyle(Ink.primary).lineLimit(1)
-                    Text(b.host).font(ctx.text(0.11)).foregroundStyle(Ink.tertiary).lineLimit(1)
+                    Text(b.displayTitle).font(ctx.caption).foregroundStyle(ctx.ink.primary).lineLimit(1)
+                    Text(b.host).font(ctx.text(0.11)).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                 }
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TilePressStyle())
         .help(b.url)
     }
 }
@@ -309,13 +309,13 @@ struct SearchTile: View {
     var body: some View {
         if ctx.size == .small {
             Image(systemName: "magnifyingglass")
-                .font(ctx.text(0.3, .semibold))
+                .font(ctx.symbol(0.3))
                 .foregroundStyle(ctx.accent)
                 .tileFill()
         } else {
             HStack(spacing: 5) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Ink.secondary)
-                Text(ctx.size == .wide ? "Search apps and files…" : "Search…").foregroundStyle(Ink.tertiary).lineLimit(1)
+                Image(systemName: "magnifyingglass").foregroundStyle(ctx.ink.secondary)
+                Text(ctx.size == .wide ? "Search apps and files…" : "Search…").foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                 Spacer(minLength: 2)
                 Image(systemName: "arrow.right.circle.fill").foregroundStyle(ctx.accent)
             }
@@ -323,8 +323,8 @@ struct SearchTile: View {
             .padding(.horizontal, ctx.pad)
             .frame(maxWidth: .infinity)
             .frame(height: ctx.inner * 0.72)
-            .background(Capsule().fill(Ink.well))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
+            .background(Capsule().fill(ctx.ink.well))
+            .overlay(Capsule().strokeBorder(ctx.ink.divider, lineWidth: 0.75))
             .tileFill()
         }
     }

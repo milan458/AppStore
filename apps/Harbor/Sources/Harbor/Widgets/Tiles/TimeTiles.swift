@@ -51,14 +51,14 @@ struct ClockTile: View {
             .tileFill()
         default:
             VStack(spacing: 0) {
-                Text(ClockFormat.shortDate(now)).font(ctx.caption).foregroundStyle(ctx.accent)
                 Text(ClockFormat.time(now, h24: w.clock24Hour, seconds: false))
                     .font(ctx.number(0.32))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                if !w.clock24Hour {
-                    Text(ClockFormat.ampm(now)).font(ctx.caption).foregroundStyle(Ink.secondary)
-                }
+                Text(w.clock24Hour ? ClockFormat.shortDate(now) : ClockFormat.shortDate(now) + " " + ClockFormat.ampm(now))
+                    .font(ctx.caption).foregroundStyle(ctx.ink.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             .tileFill()
         }
@@ -75,7 +75,7 @@ struct ClockTile: View {
                     Text(now.formatted(.dateTime.weekday(.wide))).font(ctx.caption).foregroundStyle(ctx.accent).lineLimit(1)
                     Text(now.formatted(.dateTime.month(.abbreviated).day())).font(ctx.title).lineLimit(1)
                     Text(ClockFormat.time(now, h24: w.clock24Hour, seconds: w.clockShowSeconds))
-                        .font(ctx.number(0.17, .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+                        .font(ctx.number(0.17, .medium)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -85,7 +85,7 @@ struct ClockTile: View {
                 ForEach(Array((parts.0 + parts.1).enumerated()), id: \.offset) { pair in
                     FlipCard(text: String(pair.element), height: ctx.inner)
                     if pair.offset == parts.0.count - 1 {
-                        Text(":").font(ctx.number(0.3, .bold)).foregroundStyle(Ink.secondary)
+                        Text(":").font(ctx.number(0.3, .bold)).foregroundStyle(ctx.ink.secondary)
                     }
                 }
             }
@@ -100,18 +100,18 @@ struct ClockTile: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         if !w.clock24Hour {
-                            Text(ClockFormat.ampm(now)).font(ctx.caption).foregroundStyle(Ink.secondary)
+                            Text(ClockFormat.ampm(now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                         }
                     }
                 }
                 Spacer(minLength: 0)
                 if let first = w.worldClocks.first, let zone = TimeZone(identifier: first) {
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(ClockFormat.city(for: first)).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                        Text(ClockFormat.city(for: first)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                         Text(ClockFormat.time(now, zone: zone, h24: w.clock24Hour, seconds: false))
                             .font(ctx.number(0.24))
                             .lineLimit(1)
-                        Text(ClockFormat.offsetText(for: zone, at: now)).font(ctx.caption).foregroundStyle(Ink.tertiary).lineLimit(1)
+                        Text(ClockFormat.offsetText(for: zone, at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                     }
                 }
             }
@@ -137,15 +137,15 @@ struct ClockTile: View {
             HStack(spacing: 3) {
                 Image(systemName: day ? "sun.max.fill" : "moon.fill")
                     .font(.system(size: max(7, ctx.tile * 0.12)))
-                    .foregroundStyle(day ? ctx.accent : Ink.secondary)
-                Text(name).font(ctx.caption).foregroundStyle(local ? ctx.accent : Ink.secondary).lineLimit(1)
+                    .foregroundStyle(day ? ctx.accent : ctx.ink.secondary)
+                Text(name).font(ctx.caption).foregroundStyle(local ? ctx.accent : ctx.ink.secondary).lineLimit(1)
             }
             Text(ClockFormat.time(now, zone: zone, h24: h24, seconds: false))
                 .font(ctx.number(0.3))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(local ? ClockFormat.shortDate(now) : ClockFormat.offsetText(for: zone, at: now))
-                .font(ctx.caption).foregroundStyle(Ink.tertiary).lineLimit(1)
+                .font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
@@ -222,9 +222,9 @@ struct ProgressTile: View {
             HStack(spacing: ctx.pad) {
                 grid(period, now).frame(width: ctx.inner * 1.25)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(period.label(at: now)).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Text(period.label(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                     Text("\(Int(period.fraction(at: now) * 100))%").font(ctx.number(0.34)).foregroundStyle(ctx.accent)
-                    Text(period.remaining(at: now)).font(ctx.caption).foregroundStyle(Ink.tertiary).lineLimit(1)
+                    Text(period.remaining(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -249,7 +249,7 @@ struct ProgressTile: View {
 
     private func footer(_ period: ProgressPeriod, _ now: Date) -> some View {
         HStack(spacing: 2) {
-            Text(period.title).foregroundStyle(Ink.secondary)
+            Text(period.title).foregroundStyle(ctx.ink.secondary)
             Spacer(minLength: 0)
             Text("\(Int(period.fraction(at: now) * 100))%").monospacedDigit()
         }
@@ -293,7 +293,7 @@ struct CalendarTile: View {
             if showCount {
                 Text(todayCount == 0 ? "free" : "\(todayCount) today")
                     .font(ctx.caption)
-                    .foregroundStyle(Ink.secondary)
+                    .foregroundStyle(ctx.ink.secondary)
                     .lineLimit(1)
             }
         }
@@ -304,17 +304,17 @@ struct CalendarTile: View {
     private func nextEvent(_ now: Date) -> some View {
         if let event = service.nextEvent {
             HStack(spacing: ctx.pad * 0.8) {
-                Capsule().fill(Color(hex: event.colorHex)).frame(width: 3)
+                Capsule().fill(ctx.tint(Color(hex: event.colorHex))).frame(width: 3)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(event.title).font(ctx.title).lineLimit(1)
                     Text(event.allDay ? "All day" : "\(EventFormat.time(event.start)) – \(EventFormat.time(event.end))")
-                        .font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                        .font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                     Text(event.allDay ? EventFormat.dayHeader(event.start) : EventFormat.relative(event.start))
                         .font(ctx.caption).foregroundStyle(ctx.accent).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if let url = event.meetingURL {
-                    IconToggleButton(symbol: "video.fill", isOn: true, tint: Color(red: 0.2, green: 0.5, blue: 1.0),
+                    IconToggleButton(symbol: "video.fill", isOn: true, tint: HarborTheme.accentWater,
                                      diameter: ctx.inner * 0.62, help: "Join meeting") {
                         NSWorkspace.shared.open(url)
                     }
@@ -324,7 +324,7 @@ struct CalendarTile: View {
             HStack(spacing: ctx.pad) {
                 dateBadge(now, showCount: false).frame(width: ctx.inner)
                 Text(service.eventsAllowed ? "No more events" : "Allow Calendar access")
-                    .font(ctx.body).foregroundStyle(Ink.secondary).lineLimit(2)
+                    .font(ctx.body).foregroundStyle(ctx.ink.secondary).lineLimit(2)
                 Spacer(minLength: 0)
             }
         }
@@ -341,17 +341,18 @@ struct CalendarTile: View {
                 VStack(spacing: 0) {
                     Text(day.formatted(.dateTime.weekday(.abbreviated)))
                         .font(ctx.text(0.125, .semibold))
-                        .foregroundStyle(today ? Color.white : Ink.tertiary)
+                        .foregroundStyle(today ? ctx.onFill : ctx.ink.tertiary)
                         .lineLimit(1)
                     Text("\(cal.component(.day, from: day))")
                         .font(ctx.number(0.22))
+                        .foregroundStyle(today ? ctx.onFill : ctx.ink.primary)
                     Circle()
-                        .fill(busy.contains(day) ? (today ? Color.white : ctx.accent) : Color.clear)
+                        .fill(busy.contains(day) ? (today ? ctx.onFill : ctx.accent) : Color.clear)
                         .frame(width: 3, height: 3)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(RoundedRectangle(cornerRadius: ctx.radius * 0.5, style: .continuous)
-                    .fill(today ? ctx.accent : Color.clear))
+                    .fill(today ? ctx.fill : Color.clear))
             }
         }
     }
@@ -364,17 +365,17 @@ struct CalendarTile: View {
             VStack(alignment: .leading, spacing: 1) {
                 if upcoming.isEmpty {
                     Text(service.eventsAllowed ? "Nothing coming up" : "Allow Calendar access")
-                        .font(ctx.body).foregroundStyle(Ink.secondary)
+                        .font(ctx.body).foregroundStyle(ctx.ink.secondary)
                 }
                 ForEach(upcoming) { event in
                     HStack(spacing: 4) {
-                        Circle().fill(Color(hex: event.colorHex)).frame(width: 5, height: 5)
+                        Circle().fill(ctx.tint(Color(hex: event.colorHex))).frame(width: 5, height: 5)
                         Text(event.title).font(ctx.body).lineLimit(1)
                         Spacer(minLength: 2)
                         if event.meetingURL != nil {
                             Image(systemName: "video.fill").font(ctx.caption).foregroundStyle(ctx.accent)
                         }
-                        Text(agendaTime(event)).font(ctx.caption).foregroundStyle(Ink.secondary).monospacedDigit().lineLimit(1)
+                        Text(agendaTime(event)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).monospacedDigit().lineLimit(1)
                     }
                 }
             }
@@ -399,11 +400,11 @@ struct RemindersTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 0) {
-                Image(systemName: "checklist").font(ctx.text(0.18, .semibold)).foregroundStyle(ctx.accent)
+                Image(systemName: "checklist").font(ctx.symbol(0.18)).foregroundStyle(ctx.accent)
                 Text("\(service.reminders.count)").font(ctx.number(0.36))
                 Text(overdueCount > 0 ? "\(overdueCount) overdue" : "to do")
                     .font(ctx.caption)
-                    .foregroundStyle(overdueCount > 0 ? Color.orange : Ink.secondary)
+                    .foregroundStyle(overdueCount > 0 ? ctx.ink.warn : ctx.ink.secondary)
                     .lineLimit(1)
             }
             .tileFill()
@@ -422,7 +423,7 @@ struct RemindersTile: View {
             HStack(spacing: ctx.pad) {
                 Image(systemName: "checkmark.circle.fill").font(ctx.number(0.34)).foregroundStyle(ctx.accent)
                 Text(service.remindersAllowed ? "All done" : "Allow Reminders access")
-                    .font(ctx.body).foregroundStyle(Ink.secondary).lineLimit(2)
+                    .font(ctx.body).foregroundStyle(ctx.ink.secondary).lineLimit(2)
                 Spacer(minLength: 0)
             }
         } else {
@@ -433,22 +434,22 @@ struct RemindersTile: View {
                             service.complete(r)
                         } label: {
                             Image(systemName: "circle")
-                                .font(ctx.text(0.17, .regular))
-                                .foregroundStyle(Color(hex: r.colorHex))
+                                .font(ctx.symbol(0.17))
+                                .foregroundStyle(ctx.tint(Color(hex: r.colorHex)))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TilePressStyle())
                         .help("Mark as done")
                         Text(r.title).font(ctx.body).lineLimit(1)
                         Spacer(minLength: 2)
                         if let due = r.due {
                             Text(dueText(due)).font(ctx.caption)
-                                .foregroundStyle(due < Date() ? Color.orange : Ink.secondary)
+                                .foregroundStyle(due < Date() ? ctx.ink.warn : ctx.ink.secondary)
                                 .lineLimit(1)
                         }
                     }
                 }
                 if service.reminders.count > limit {
-                    Text("+\(service.reminders.count - limit) more").font(ctx.caption).foregroundStyle(Ink.tertiary)
+                    Text("+\(service.reminders.count - limit) more").font(ctx.caption).foregroundStyle(ctx.ink.tertiary)
                 }
             }
             .tileFill(.leading)

@@ -197,6 +197,7 @@ enum Format {
     static func duration(_ seconds: Int) -> String {
         let m = max(0, seconds) / 60
         let s = max(0, seconds) % 60
-        return String(format: "%d:%02d", m, s)
+        // Two-digit minutes keep timers the same width from 00:00 to 99:59 (no layout shift).
+        return String(format: "%02d:%02d", m, s)
     }
 }

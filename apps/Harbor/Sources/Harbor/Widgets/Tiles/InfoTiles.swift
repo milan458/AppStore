@@ -48,7 +48,7 @@ struct WeatherTile: View {
                 VStack(spacing: 0) {
                     symbol(current.weather_code, day: day, scale: 0.24)
                     Text(temp(current.temperature_2m)).font(ctx.number(0.28))
-                    Text(shortCity).font(ctx.text(0.11, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Text(shortCity).font(ctx.text(0.11, .semibold)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 }
                 .tileFill()
             case .medium:
@@ -63,15 +63,15 @@ struct WeatherTile: View {
                         symbol(current.weather_code, day: day, scale: 0.34)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(temp(current.temperature_2m)).font(ctx.number(0.34))
-                            Text(WeatherCode.text(current.weather_code)).font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
-                            Text(shortCity).font(ctx.caption).foregroundStyle(Ink.tertiary).lineLimit(1)
+                            Text(WeatherCode.text(current.weather_code)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                            Text(shortCity).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                         }
                     }
                     TileDivider()
                     HStack(spacing: 0) {
                         ForEach(Array(service.days(5).dropFirst().enumerated()), id: \.offset) { pair in
                             VStack(spacing: 1) {
-                                Text(pair.element.0).font(ctx.caption).foregroundStyle(Ink.secondary)
+                                Text(pair.element.0).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                                 symbol(pair.element.1, day: true, scale: 0.16)
                                 Text("\(Int(pair.element.2.rounded()))° \(Int(pair.element.3.rounded()))°")
                                     .font(ctx.number(0.12, .medium)).lineLimit(1).minimumScaleFactor(0.7)
@@ -84,9 +84,9 @@ struct WeatherTile: View {
         } else {
             VStack(spacing: 1) {
                 Image(systemName: service.hasLocation ? "cloud.sun" : "location.magnifyingglass")
-                    .font(ctx.text(0.24, .semibold)).foregroundStyle(ctx.accent)
+                    .font(ctx.symbol(0.24)).foregroundStyle(ctx.accent)
                 Text(service.hasLocation ? (service.loading ? "Loading" : "Offline") : "Set city")
-                    .font(ctx.caption).foregroundStyle(Ink.secondary)
+                    .font(ctx.caption).foregroundStyle(ctx.ink.secondary)
             }
             .tileFill()
         }
@@ -98,7 +98,7 @@ struct WeatherTile: View {
             ForEach(Array(hours.enumerated()), id: \.offset) { pair in
                 VStack(spacing: 1) {
                     Text(pair.offset == 0 ? "Now" : pair.element.0).font(ctx.caption)
-                        .foregroundStyle(pair.offset == 0 ? ctx.accent : Ink.secondary)
+                        .foregroundStyle(pair.offset == 0 ? ctx.accent : ctx.ink.secondary)
                     symbol(pair.element.2, day: true, scale: 0.15)
                     Text("\(Int(pair.element.1.rounded()))°").font(ctx.number(0.14))
                 }
@@ -116,8 +116,8 @@ struct WeatherTile: View {
         }
         return VStack(spacing: 1) {
             ZStack(alignment: .topTrailing) {
-                SunArc(progress: progress, tint: Color(red: 1.0, green: 0.72, blue: 0.25))
-                Text(temp(current.temperature_2m)).font(ctx.number(0.17)).foregroundStyle(Ink.secondary)
+                SunArc(progress: progress, tint: ctx.tint(HarborTheme.accentWarn))
+                Text(temp(current.temperature_2m)).font(ctx.number(0.17)).foregroundStyle(ctx.ink.secondary)
             }
             HStack {
                 Label(times.map { EventFormat.time($0.0) } ?? "–", systemImage: "sunrise.fill")
@@ -125,7 +125,7 @@ struct WeatherTile: View {
                 Label(times.map { EventFormat.time($0.1) } ?? "–", systemImage: "sunset.fill")
             }
             .font(ctx.number(0.12, .medium))
-            .foregroundStyle(Ink.secondary)
+            .foregroundStyle(ctx.ink.secondary)
             .labelStyle(CompactLabelStyle())
             .lineLimit(1)
         }
@@ -133,7 +133,7 @@ struct WeatherTile: View {
 
     private func symbol(_ code: Int, day: Bool, scale: CGFloat) -> some View {
         Image(systemName: WeatherCode.symbol(code, day: day))
-            .symbolRenderingMode(.multicolor)
+            .symbolRenderingMode(ctx.ink.multicolorSymbols ? .multicolor : .monochrome)
             .font(.system(size: max(9, ctx.tile * scale)))
     }
 
@@ -168,7 +168,7 @@ struct CurrencyTile: View {
             switch ctx.size {
             case .small:
                 VStack(spacing: 0) {
-                    Text("1 \(from)").font(ctx.caption).foregroundStyle(Ink.secondary)
+                    Text("1 \(from)").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                     Text(rate(from, to)).font(ctx.number(0.24)).lineLimit(1).minimumScaleFactor(0.4)
                     Text(to).font(ctx.caption).foregroundStyle(ctx.accent)
                 }
@@ -182,7 +182,7 @@ struct CurrencyTile: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(others(from, to), id: \.self) { code in
                             HStack {
-                                Text(code).foregroundStyle(Ink.secondary)
+                                Text(code).foregroundStyle(ctx.ink.secondary)
                                 Spacer(minLength: 2)
                                 Text(rate(from, code))
                             }
@@ -200,7 +200,7 @@ struct CurrencyTile: View {
     private func pairBlock(_ from: String, _ to: String) -> some View {
         HStack(spacing: ctx.pad) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("1 \(from) =").font(ctx.caption).foregroundStyle(Ink.secondary)
+                Text("1 \(from) =").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(rate(from, to)).font(ctx.number(0.3)).lineLimit(1).minimumScaleFactor(0.5)
                     Text(to).font(ctx.caption).foregroundStyle(ctx.accent)
@@ -212,11 +212,11 @@ struct CurrencyTile: View {
                 store.state.widgets.currencyTo = from
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(ctx.text(0.15, .semibold))
+                    .font(ctx.symbol(0.15))
                     .frame(width: ctx.inner * 0.5, height: ctx.inner * 0.5)
-                    .background(Circle().fill(Ink.well))
+                    .background(Circle().fill(ctx.ink.well))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TilePressStyle())
             .help("Swap currencies")
         }
     }
@@ -243,7 +243,7 @@ struct ColorPickerTile: View {
             VStack(spacing: 2) {
                 swatch(store.colors.first, side: ctx.inner * 0.62)
                 Text(store.colors.first ?? "Pick").font(.system(size: max(7.5, ctx.tile * 0.12), weight: .medium, design: .monospaced))
-                    .foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.6)
             }
             .tileFill()
         case .medium:
@@ -272,11 +272,11 @@ struct ColorPickerTile: View {
                             swatch(hex, side: ctx.inner * 0.6)
                             Text(hex.replacingOccurrences(of: "#", with: ""))
                                 .font(.system(size: max(7, ctx.tile * 0.1), weight: .medium, design: .monospaced))
-                                .foregroundStyle(store.lastCopied == hex ? ctx.accent : Ink.tertiary)
+                                .foregroundStyle(store.lastCopied == hex ? ctx.accent : ctx.ink.tertiary)
                                 .lineLimit(1)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TilePressStyle())
                     .help("Copy \(hex)")
                 }
                 Spacer(minLength: 0)
@@ -292,9 +292,9 @@ struct ColorPickerTile: View {
 
     private func swatch(_ hex: String?, side: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
-            .fill(hex.map { Color(hex: $0) } ?? Ink.well)
+            .fill(hex.map { Color(hex: $0) } ?? ctx.ink.well)
             .frame(width: side, height: side)
-            .overlay(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).strokeBorder(Color.white.opacity(0.2), lineWidth: 0.75))
+            .overlay(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).strokeBorder(ctx.ink.divider, lineWidth: 0.75))
     }
 }
 
@@ -315,8 +315,8 @@ struct ConverterTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 1) {
-                Image(systemName: "arrow.left.arrow.right").font(ctx.text(0.22, .semibold)).foregroundStyle(ctx.accent)
-                Text("Units").font(ctx.caption).foregroundStyle(Ink.secondary)
+                Image(systemName: "arrow.left.arrow.right").font(ctx.symbol(0.22)).foregroundStyle(ctx.accent)
+                Text("Units").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
             }
             .tileFill()
         case .medium:
@@ -329,7 +329,7 @@ struct ConverterTile: View {
             .tileFill(.leading)
         case .wide:
             HStack(spacing: ctx.pad) {
-                Image(systemName: "arrow.left.arrow.right").font(ctx.text(0.24, .semibold)).foregroundStyle(ctx.accent)
+                Image(systemName: "arrow.left.arrow.right").font(ctx.symbol(0.24)).foregroundStyle(ctx.accent)
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(Array(ConverterTile.samples.enumerated()), id: \.offset) { pair in
                         row(pair.element)
@@ -342,8 +342,8 @@ struct ConverterTile: View {
 
     private func row(_ pair: (String, String)) -> some View {
         HStack(spacing: 3) {
-            Text(pair.0).foregroundStyle(Ink.secondary)
-            Text("=").foregroundStyle(Ink.tertiary)
+            Text(pair.0).foregroundStyle(ctx.ink.secondary)
+            Text("=").foregroundStyle(ctx.ink.tertiary)
             Text(pair.1)
         }
         .font(ctx.number(0.14, .medium))
@@ -389,7 +389,7 @@ struct EmojiTile: View {
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TilePressStyle())
                             .help("Copy \(items[i])")
                         }
                     }

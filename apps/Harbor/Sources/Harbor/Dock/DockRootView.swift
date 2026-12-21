@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct DockRootView: View {
     @ObservedObject var model: DockViewModel
+    @ObservedObject private var store = HarborStore.shared
 
     var body: some View {
         let m = model.metrics
@@ -22,8 +23,8 @@ struct DockRootView: View {
                 .allowsHitTesting(!model.collapsed)
         }
         .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
-        // The dock glass is always dark, so draw labels, dots and separators for a dark backdrop.
-        .environment(\.colorScheme, .dark)
+        // Labels, dots and separators follow the backdrop: dark, unless the dock matches a light theme.
+        .environment(\.colorScheme, model.config.background == .theme && store.state.widgets.theme.isLight ? .light : .dark)
     }
 
     private func collapseAnchor(_ a: AnchorSide) -> UnitPoint {
@@ -87,7 +88,9 @@ struct CollapsedPill: View {
 
     var body: some View {
         ZStack {
-            if config.background == .tinted {
+            if config.background == .theme {
+                Capsule().fill(HarborTheme.dockTint(HarborStore.shared.state.widgets.theme).opacity(0.95))
+            } else if config.background == .tinted {
                 Capsule().fill(Color(hex: config.tintHex).opacity(max(0.5, config.tintOpacity)))
             } else {
                 VisualEffectBlur(material: .hudWindow, cornerRadius: 4)
@@ -103,11 +106,21 @@ struct CollapsedPill: View {
 struct DockBackgroundView: View {
     let config: DockConfig
     let targeted: Bool
+    @ObservedObject private var store = HarborStore.shared
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CGFloat(config.cornerRadius), style: .continuous)
+        let theme = store.state.widgets.theme
+        let radius = config.effectiveCornerRadius(theme)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             switch config.background {
+            case .theme:
+                // v1.3: the theme's tint over a behind-window blur. Dark Glass is the spec's
+                // rgba(18, 19, 23, 0.78); AppKit's blur has no saturation control, so the
+                // spec's saturate(160%) is whatever the system material applies.
+                VisualEffectBlur(material: .hudWindow, cornerRadius: radius, light: theme.isLight)
+                    .clipShape(shape)
+                shape.fill(HarborTheme.dockTint(theme))
             case .glass:
                 VisualEffectBlur(material: .hudWindow, cornerRadius: CGFloat(config.cornerRadius))
                     .clipShape(shape)
@@ -120,6 +133,8 @@ struct DockBackgroundView: View {
             }
             if targeted {
                 shape.strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            } else if config.showBorder && config.background == .theme {
+                shape.strokeBorder(HarborTheme.dockBorder(theme), lineWidth: 1)
             } else if config.showBorder && config.background != .invisible {
                 shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
             }
@@ -132,10 +147,17 @@ struct DockBackgroundView: View {
 struct VisualEffectBlur: NSViewRepresentable {
     var material: NSVisualEffectView.Material
     var cornerRadius: CGFloat = 0
+    /// v1.3: a light blur for light themes (`.hudWindow` is always dark).
+    var light = false
+
+    private func apply(to view: NSVisualEffectView) {
+        view.material = light ? .popover : material
+        view.appearance = light ? NSAppearance(named: NSAppearance.Name.aqua) : nil
+    }
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = material
+        apply(to: view)
         view.blendingMode = .behindWindow
         view.state = .active
         view.maskImage = VisualEffectBlur.mask(radius: cornerRadius)
@@ -143,7 +165,7 @@ struct VisualEffectBlur: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
-        view.material = material
+        apply(to: view)
         view.maskImage = VisualEffectBlur.mask(radius: cornerRadius)
     }
 
@@ -172,6 +194,16 @@ struct DockTileView: View {
 
     private var item: DockItem { display.item }
 
+    /// v1.3: this widget's position among the dock's widgets (Contrast alternates by it).
+    private var widgetSlot: Int {
+        var n = 0
+        for other in model.items {
+            if other.id == display.id { return n }
+            if other.item.kind == .widget { n += 1 }
+        }
+        return n
+    }
+
     var body: some View {
         let m = model.metrics
         let magnifiable = !display.isPlaceholder && item.kind != .widget && item.kind != .separator && item.kind != .spacer
@@ -181,6 +213,9 @@ struct DockTileView: View {
 
         tileContent(runningApp: runningApp, hovered: hovered)
             .scaleEffect(item.kind == .widget && hovered ? 1.04 : scale, anchor: scaleAnchor(m.anchor))
+            // v1.3 press feedback: 0.97 over 120 ms, cubic-bezier(0.22, 1, 0.36, 1).
+            .scaleEffect(model.pressedID == display.id && item.kind != .separator ? HarborTheme.pressScale : 1)
+            .animation(HarborTheme.press, value: model.pressedID == display.id)
             .overlay(alignment: indicatorAlignment(m.anchor)) {
                 if runningApp != nil && model.config.indicator != .none {
                     RunningIndicator(style: model.config.indicator, vertical: m.anchor.isVertical)
@@ -292,7 +327,7 @@ struct DockTileView: View {
                     Color.clear
                 }
             case .widget:
-                WidgetTile(item: item, tile: m.tile, vertical: m.anchor.isVertical)
+                WidgetTile(item: item, tile: m.tile, vertical: m.anchor.isVertical, slot: widgetSlot)
             }
         }
     }

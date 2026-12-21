@@ -39,7 +39,8 @@ struct NotchHangBackground: View {
 
     var body: some View {
         let ear = NotchHangBackground.ear
-        let radius = CGFloat(max(4, config.cornerRadius))
+        let theme = HarborStore.shared.state.widgets.theme
+        let radius = max(4, config.effectiveCornerRadius(theme))
         let shape = NotchHangShape(ear: ear, bottomRadius: radius)
         GeometryReader { geo in
             let bodyWidth = max(0, geo.size.width - ear * 2)
@@ -47,6 +48,11 @@ struct NotchHangBackground: View {
                 // The configured background, below the notch band.
                 Group {
                     switch config.background {
+                    case .theme:
+                        ZStack {
+                            VisualEffectBlur(material: .hudWindow, cornerRadius: 0, light: theme.isLight)
+                            HarborTheme.dockTint(theme)
+                        }
                     case .glass:
                         ZStack {
                             VisualEffectBlur(material: .hudWindow, cornerRadius: 0)

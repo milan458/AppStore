@@ -57,7 +57,7 @@ struct ClockDetail: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(ClockFormat.time(now, h24: w.clock24Hour, seconds: true))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .font(.system(size: 40, weight: .bold))
                     .monospacedDigit()
                 if !w.clock24Hour {
                     Text(ClockFormat.ampm(now)).font(.title3).foregroundStyle(.secondary)
@@ -78,7 +78,7 @@ struct ClockDetail: View {
                                 }
                                 Spacer()
                                 Text(ClockFormat.time(now, zone: zone, h24: w.clock24Hour, seconds: false) + (w.clock24Hour ? "" : " " + ClockFormat.ampm(now, zone: zone)))
-                                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 16, weight: .semibold))
                                     .monospacedDigit()
                                 Button {
                                     store.state.widgets.worldClocks.removeAll { $0 == id }

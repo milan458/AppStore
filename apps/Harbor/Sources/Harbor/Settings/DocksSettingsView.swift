@@ -609,7 +609,12 @@ struct DockAppearanceEditor: View {
                     ForEach(DockBackground.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                if dock.background != .invisible {
+                if dock.background == .theme {
+                    Text("Follows the theme in Settings › Widgets (Dark Glass by default): its colour, blur and corner radius.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Toggle("Border", isOn: $dock.showBorder)
+                    Toggle("Shadow", isOn: $dock.showShadow)
+                } else if dock.background != .invisible {
                     ColorPicker("Tint", selection: Binding(
                         get: { Color(hex: dock.tintHex) },
                         set: { dock.tintHex = NSColor($0).hexString }

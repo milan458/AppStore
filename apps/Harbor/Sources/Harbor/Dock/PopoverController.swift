@@ -9,6 +9,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private var popover: NSPopover?
     private(set) var ownerDockID: UUID?
     private var monitor: Any?
+    private var keyMonitors: [Any] = []
 
     var isShown: Bool { popover?.isShown ?? false }
 
@@ -18,9 +19,19 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         let p = NSPopover()
         p.behavior = .transient
         p.animates = true
+        // v1.3: popovers use the theme's panel colour (#16171B on Dark Glass) with a 1 px
+        // hairline, tabular digits throughout, and the theme's light or dark appearance.
+        let theme = HarborStore.shared.state.widgets.theme
         let root = view
+            .monospacedDigit()
             .frame(width: size.width, height: size.height)
+            .background(HarborTheme.panelBackground(theme))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1)
+                .allowsHitTesting(false))
+            .environment(\.colorScheme, HarborTheme.colorScheme(theme))
         let host = NSHostingController(rootView: root)
+        p.appearance = HarborTheme.appearance(theme)
         p.contentViewController = host
         p.contentSize = NSSize(width: size.width, height: size.height)
         p.delegate = self
@@ -30,6 +41,15 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         p.show(relativeTo: rect, of: anchor, preferredEdge: edge)
         popover = p
         self.ownerDockID = ownerDockID
+        // Colour the popover's own frame (and its arrow) to match the content.
+        if let frameView = host.view.window?.contentView?.superview {
+            let backdrop = NSView(frame: frameView.bounds)
+            backdrop.wantsLayer = true
+            backdrop.layer?.backgroundColor = HarborTheme.panelBackgroundNS(theme).cgColor
+            backdrop.autoresizingMask = [.width, .height]
+            frameView.addSubview(backdrop, positioned: .below, relativeTo: frameView.subviews.first)
+        }
+        installEscapeMonitors()
         // Close when the user clicks in another app (transient popovers only see our own clicks).
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in
             DispatchQueue.main.async {
@@ -46,7 +66,42 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// v1.3: Esc always closes the popover. The local monitor covers Harbor's own windows;
+    /// the global one covers popovers opened without activating Harbor (it only receives
+    /// keys when Accessibility is granted, and is harmless otherwise).
+    private func installEscapeMonitors() {
+        removeEscapeMonitors()
+        if let local = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { event in
+            if event.keyCode == 53 {
+                let shown = MainActor.assumeIsolated { () -> Bool in
+                    let controller = PopoverController.shared
+                    let wasShown = controller.isShown
+                    if wasShown { controller.close() }
+                    return wasShown
+                }
+                if shown { return nil }
+            }
+            return event
+        }) {
+            keyMonitors.append(local)
+        }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { event in
+            guard event.keyCode == 53 else { return }
+            DispatchQueue.main.async {
+                PopoverController.shared.close()
+            }
+        }) {
+            keyMonitors.append(global)
+        }
+    }
+
+    private func removeEscapeMonitors() {
+        for m in keyMonitors { NSEvent.removeMonitor(m) }
+        keyMonitors.removeAll()
+    }
+
     func close() {
+        removeEscapeMonitors()
         if let monitor = monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
@@ -60,6 +115,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         guard let closed = notification.object as? NSPopover, closed === popover else { return }
+        removeEscapeMonitors()
         if let monitor = monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
