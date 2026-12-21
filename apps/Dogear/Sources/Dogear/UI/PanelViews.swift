@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 // MARK: - Quick Save panel
@@ -88,6 +89,12 @@ struct QuickSaveView: View {
         .frame(minHeight: 380)
         .onAppear {
             focus = model.url.isEmpty ? .url : .tags
+        }
+        .onChange(of: model.focusToken) { _, _ in
+            // The panel is reused: focus again each time it is shown (after it became key).
+            DispatchQueue.main.async {
+                focus = model.url.isEmpty ? .url : .tags
+            }
         }
     }
 
@@ -179,6 +186,7 @@ struct LauncherView: View {
                 hint("↩", "Open")
                 hint("⌥↩", "Open in background")
                 hint("⌘↩", "Show in Dogear")
+                hint("⇧↩", "Reader")
                 hint("⌘C", "Copy link")
                 hint("⇧⌘C", "Copy Markdown")
                 Spacer()
@@ -190,6 +198,9 @@ struct LauncherView: View {
         }
         .frame(width: 640, height: 440)
         .onAppear { searchFocused = true }
+        .onChange(of: model.focusToken) { _, _ in
+            DispatchQueue.main.async { searchFocused = true }
+        }
     }
 
     private func hint(_ key: String, _ label: String) -> some View {
@@ -251,6 +262,7 @@ struct MenuBarView: View {
     @State private var query = ""
     @State private var savedID: UUID?
     @State private var collectionID: UUID?
+    @State private var hostWindow: NSWindow?
 
     private var items: [Bookmark] {
         if query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -314,12 +326,21 @@ struct MenuBarView: View {
         }
         .padding(12)
         .frame(width: 340)
-        .onAppear {
-            tab = app.captureForMenuBar()
-            savedID = nil
-            if let s = UserDefaults.standard.string(forKey: Prefs.lastImportFolderID), let id = UUID(uuidString: s), store.collection(id) != nil {
-                collectionID = id
-            }
+        .background(WindowReader { hostWindow = $0 })
+        .onAppear { refresh() }
+        // v1.1: a MenuBarExtra window keeps its view alive, so onAppear runs only once. Refresh whenever the
+        // popover's window becomes key (each time it opens).
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            if let w = note.object as? NSWindow, w === hostWindow { refresh() }
+        }
+    }
+
+    private func refresh() {
+        tab = app.captureForMenuBar()
+        savedID = nil
+        query = ""
+        if let s = UserDefaults.standard.string(forKey: Prefs.lastImportFolderID), let id = UUID(uuidString: s), store.collection(id) != nil {
+            collectionID = id
         }
     }
 
@@ -394,6 +415,28 @@ struct MenuBarRow: View {
             Button("Copy Link") { BrowserBridge.copyLinks([bookmark], markdown: false) }
             Button("Copy as Markdown") { BrowserBridge.copyLinks([bookmark], markdown: true) }
             Button("Show in Dogear") { app.reveal(bookmark.id) }
+        }
+    }
+}
+
+/// Reports the NSWindow that hosts a SwiftUI view.
+struct WindowReader: NSViewRepresentable {
+    var onWindow: (NSWindow?) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let v = WindowReaderView()
+        v.onWindow = onWindow
+        return v
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class WindowReaderView: NSView {
+        var onWindow: ((NSWindow?) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let w = window
+            DispatchQueue.main.async { [weak self] in self?.onWindow?(w) }
         }
     }
 }

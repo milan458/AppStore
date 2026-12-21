@@ -10,7 +10,7 @@ struct CollectionEditorRequest: Identifiable {
 extension CollectionEditorRequest: Equatable {}
 
 enum SettingsTab: String, Hashable {
-    case general, shortcuts, sync, importExport, library
+    case general, shortcuts, sync, reading, importExport, library
 }
 
 /// UI state of the main window.
@@ -35,6 +35,8 @@ final class UIState: ObservableObject {
     @Published var renamingTag: String?
     @Published var showSearchHelp = false
     @Published var settingsTab: SettingsTab = .general
+    /// v1.1: set when the window has no SwiftUI-bridged toolbar; the content header then shows its own controls.
+    @Published var toolbarMissing = false
 
     init() {
         let d = UserDefaults.standard
@@ -57,6 +59,7 @@ final class AppState: ObservableObject {
 
     @Published var hotKeyWarning: String?
 
+    private let mainWindowDelegate = MainWindowDelegate()
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
@@ -76,8 +79,23 @@ final class AppState: ObservableObject {
         store.onNeedsMetadata = { [weak self] ids in
             self?.metadata.enqueue(ids)
         }
+        // v1.1 hooks
+        store.onSavedNew = { ids in
+            PageArchive.shared.enqueue(ids)
+            AIAssistant.shared.requestAfterSave(ids)
+        }
+        store.onRemoteAdded = { ids in
+            PageArchive.shared.enqueue(ids)
+        }
+        store.onChanged = {
+            SpotlightIndexer.shared.scheduleUpdate()
+        }
         sync.restart()
         metadata.enqueue(store.bookmarksNeedingMetadata())
+        let keepArchives = Set(store.library.bookmarks.filter { !$0.deleted }.map { $0.id })
+        PageArchive.shared.removeOrphans(liveIDs: keepArchives)
+        PageTextIndex.shared.loadAll(from: PageArchive.shared.baseURL) {}
+        SpotlightIndexer.shared.scheduleUpdate(delay: 8)
 
         if let front = NSWorkspace.shared.frontmostApplication, BrowserBridge.isBrowser(front) {
             lastBrowserApp = front
@@ -153,10 +171,35 @@ final class AppState: ObservableObject {
             w.minSize = NSSize(width: 760, height: 460)
             w.toolbarStyle = .unified
             w.titlebarSeparatorStyle = .automatic
+            // v1.1: Edit › Undo/Redo act on the library's undo manager.
+            w.delegate = mainWindowDelegate
             mainWindow = w
+            NSApp.activate(ignoringOtherApps: true)
+            w.makeKeyAndOrderFront(nil)
+            // v1.1 robustness: if SwiftUI did not attach its toolbar to this AppKit window, the search field,
+            // view switcher and buttons would be unreachable. Detect that and show them in the content header.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                MainActor.assumeIsolated { self?.checkToolbar() }
+            }
+            return
         }
         NSApp.activate(ignoringOtherApps: true)
         mainWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func checkToolbar() {
+        guard let w = mainWindow else { return }
+        let items = w.toolbar?.items.count ?? 0
+        ui.toolbarMissing = w.toolbar == nil || items == 0 || !(w.toolbar?.isVisible ?? false)
+    }
+
+    /// v1.1 reader window.
+    func openReader(_ id: UUID, mode: ReaderModel.Mode = .reader, highlight: UUID? = nil) {
+        ReaderWindows.shared.open(id, mode: mode, highlight: highlight)
+    }
+
+    func openReaderSelection() {
+        if let id = ui.selection.first, ui.selection.count == 1 { openReader(id) }
     }
 
     func showSettings(tab: SettingsTab? = nil) {
@@ -200,26 +243,36 @@ final class AppState: ObservableObject {
     // MARK: Capture
 
     /// Global hotkey: grab the frontmost browser tab (or a clipboard URL) and show the Quick Save panel.
+    private var capturing = false
+
     func quickSaveFromBrowser() {
-        var tab: BrowserTab?
-        var problem: String?
+        if capturing { return }
         let ownID = Bundle.main.bundleIdentifier
         var candidate = NSWorkspace.shared.frontmostApplication
         if candidate?.bundleIdentifier == ownID { candidate = lastBrowserApp }
-        if let app = candidate {
-            if BrowserBridge.isSupported(app.bundleIdentifier) {
-                switch BrowserBridge.captureTab(from: app) {
-                case .success(let t): tab = t
-                case .failure(let e): problem = e.message
-                }
-            } else if app.bundleIdentifier == "org.mozilla.firefox" {
-                problem = "Firefox can’t share its current tab with other apps. Copy the address (⌘L, ⌘C) and press the shortcut again, or use the Dogear bookmarklet from Settings › Shortcuts."
+        func finish(_ tab: BrowserTab?, _ problem: String?) {
+            var t = tab
+            if t == nil, let clip = BrowserBridge.clipboardURL() {
+                t = BrowserTab(url: clip, title: "", browserName: "Clipboard")
             }
+            quickSave.show(url: t?.url ?? "", title: t?.title ?? "", source: t?.browserName, problem: t == nil ? problem : nil)
         }
-        if tab == nil, let clip = BrowserBridge.clipboardURL() {
-            tab = BrowserTab(url: clip, title: "", browserName: "Clipboard")
+        guard let app = candidate else { finish(nil, nil); return }
+        if BrowserBridge.isSupported(app.bundleIdentifier) {
+            // v1.1: the permission check (and the first-time consent dialog) runs off the main thread.
+            capturing = true
+            BrowserBridge.captureTabAsync(from: app) { [weak self] result in
+                self?.capturing = false
+                switch result {
+                case .success(let t): finish(t, nil)
+                case .failure(let e): finish(nil, e.message)
+                }
+            }
+        } else if app.bundleIdentifier == "org.mozilla.firefox" {
+            finish(nil, "Firefox can’t share its current tab with other apps. Copy the address (⌘L, ⌘C) and press the shortcut again, or use the Dogear bookmarklet from Settings › Capture.")
+        } else {
+            finish(nil, nil)
         }
-        quickSave.show(url: tab?.url ?? "", title: tab?.title ?? "", source: tab?.browserName, problem: tab == nil ? problem : nil)
     }
 
     func toggleLauncher() {
@@ -232,7 +285,9 @@ final class AppState: ObservableObject {
         if candidate?.bundleIdentifier == ownID || candidate.map({ !BrowserBridge.isSupported($0.bundleIdentifier) }) ?? true {
             candidate = lastBrowserApp
         }
-        guard let app = candidate, BrowserBridge.isSupported(app.bundleIdentifier), !app.isTerminated else { return nil }
+        guard let app = candidate, let id = app.bundleIdentifier, BrowserBridge.isSupported(id), !app.isTerminated else { return nil }
+        // v1.1: never trigger (and block on) the consent dialog from the menu-bar popover; only read when already allowed.
+        guard BrowserBridge.automationPermission(bundleID: id, ask: false) == .granted else { return nil }
         if case .success(let t) = BrowserBridge.captureTab(from: app) { return t }
         return nil
     }
@@ -296,9 +351,24 @@ final class AppState: ObservableObject {
         ui.selection.compactMap { store.bookmark($0) }
     }
 
-    func open(_ bookmarks: [Bookmark], with app: URL? = nil) {
-        let urls = bookmarks.compactMap { $0.urlValue }
-        BrowserBridge.open(urls, with: app)
+    /// Opens links. Without an explicit app, v1.1 browser rules (collection, then tag) pick the browser.
+    func open(_ bookmarks: [Bookmark], with app: URL? = nil, inBackground: Bool = false) {
+        if let app = app {
+            BrowserBridge.open(bookmarks.compactMap { $0.urlValue }, with: app, inBackground: inBackground)
+        } else {
+            var routed: [BrowserTarget: [URL]] = [:]
+            var plain: [URL] = []
+            for b in bookmarks {
+                guard let u = b.urlValue else { continue }
+                if let t = BrowserTarget(encoded: store.openWithRule(for: b)) {
+                    routed[t, default: []].append(u)
+                } else {
+                    plain.append(u)
+                }
+            }
+            if !plain.isEmpty { BrowserBridge.open(plain, inBackground: inBackground) }
+            for (t, urls) in routed { BrowserBridge.open(urls, target: t, inBackground: inBackground) }
+        }
         store.markOpened(bookmarks.map { $0.id })
     }
 
@@ -348,5 +418,12 @@ final class AppState: ObservableObject {
         ui.selection = [id]
         ui.showInspector = true
         showMain()
+    }
+}
+
+/// Hands the library's undo manager to the main window, so Edit › Undo/Redo (⌘Z/⇧⌘Z) undo library changes.
+final class MainWindowDelegate: NSObject, NSWindowDelegate {
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        MainActor.assumeIsolated { AppState.shared.store.undoManager }
     }
 }

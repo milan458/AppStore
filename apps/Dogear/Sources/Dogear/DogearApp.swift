@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import SwiftUI
 
 @main
@@ -60,6 +61,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for url in urls { AppState.shared.handleURLScheme(url) }
         }
     }
+
+    /// v1.1: a bookmark chosen in Spotlight opens its link (⌘-click in Spotlight shows it in Dogear instead is not
+    /// possible to detect, so "Show in Dogear" is in the app's own launcher).
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == CSSearchableItemActionType,
+              let s = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+              let id = UUID(uuidString: s) else { return false }
+        MainActor.assumeIsolated {
+            let app = AppState.shared
+            if let b = app.store.bookmark(id), b.isLive {
+                app.open([b])
+            } else {
+                app.showMain()
+            }
+        }
+        return true
+    }
 }
 
 struct DogearCommands: Commands {
@@ -96,6 +115,8 @@ struct DogearCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
             Button("Toggle Read Later") { AppState.shared.toggleReadLaterSelection() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
+            Button("Open in Reader") { AppState.shared.openReaderSelection() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
             Button("Refresh Preview") { AppState.shared.refreshMetadataSelection() }
                 .keyboardShortcut("r", modifiers: .command)
             Divider()

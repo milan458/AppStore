@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import Foundation
 
 struct BrowserTab {
@@ -46,6 +47,49 @@ enum BrowserBridge {
         isSupported(app.bundleIdentifier) || app.bundleIdentifier == "org.mozilla.firefox"
     }
 
+    enum AutomationPermission {
+        case granted, denied, needsAsking, notRunning, unknown
+    }
+
+    /// v1.1: asks macOS whether Dogear may send Apple events to the app, without a timeout.
+    /// With `ask` true this can show the system consent dialog and block until the user answers,
+    /// so call it off the main thread. (Before v1.1 the dialog raced the script's 4 s timeout.)
+    static func automationPermission(bundleID: String, ask: Bool) -> AutomationPermission {
+        let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
+        guard let desc = target.aeDesc else { return .unknown }
+        let wildcard = AEEventClass(0x2A2A_2A2A) // '****'
+        let status = AEDeterminePermissionToAutomateTarget(desc, wildcard, AEEventID(0x2A2A_2A2A), ask)
+        switch Int(status) {
+        case 0: return .granted
+        case -1743: return .denied          // errAEEventNotPermitted
+        case -1744: return .needsAsking     // errAEEventWouldRequireUserConsent
+        case -600: return .notRunning       // procNotFound
+        default: return .unknown
+        }
+    }
+
+    /// Captures the front tab without ever blocking the main thread on the consent dialog.
+    @MainActor
+    static func captureTabAsync(from app: NSRunningApplication, completion: @escaping (Result<BrowserTab, CaptureError>) -> Void) {
+        let name = app.localizedName ?? "This app"
+        guard let id = app.bundleIdentifier, isSupported(id) else {
+            completion(.failure(.notABrowser(name)))
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let permission = automationPermission(bundleID: id, ask: true)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if permission == .denied {
+                        completion(.failure(.notAuthorized(name)))
+                    } else {
+                        completion(captureTab(from: app))
+                    }
+                }
+            }
+        }
+    }
+
     /// Reads URL and title of the active tab with AppleScript. Must run on the main thread.
     @MainActor
     static func captureTab(from app: NSRunningApplication) -> Result<BrowserTab, CaptureError> {
@@ -54,7 +98,7 @@ enum BrowserBridge {
         let source: String
         if safariFamily.contains(id) {
             source = """
-            with timeout of 4 seconds
+            with timeout of 5 seconds
                 tell application id "\(id)"
                     if (count of windows) is 0 then return {"", ""}
                     set t to current tab of front window
@@ -64,7 +108,7 @@ enum BrowserBridge {
             """
         } else {
             source = """
-            with timeout of 4 seconds
+            with timeout of 5 seconds
                 tell application id "\(id)"
                     if (count of windows) is 0 then return {"", ""}
                     set t to active tab of front window
@@ -82,6 +126,7 @@ enum BrowserBridge {
             let code = (err[NSAppleScript.errorNumber] as? Int) ?? 0
             if code == -1743 || code == -1744 { return .failure(.notAuthorized(name)) }
             if code == -1712 { return .failure(.scriptFailed(name, "the browser didn’t answer in time")) }
+            if code == -600 || code == -609 { return .failure(.noWindow(name)) }
             let msg = (err[NSAppleScript.errorMessage] as? String) ?? "error \(code)"
             return .failure(.scriptFailed(name, msg))
         }
@@ -144,6 +189,63 @@ enum BrowserBridge {
         }
     }
 
+    // MARK: Browser routing (v1.1)
+
+    /// Opens the URLs in a specific browser, optionally in a Chromium profile (Shiori-style routing).
+    static func open(_ urls: [URL], target: BrowserTarget, inBackground: Bool = false) {
+        let web = urls.filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
+        guard !web.isEmpty else { return }
+        guard FileManager.default.fileExists(atPath: target.appURL.path) else {
+            open(web, inBackground: inBackground) // browser was removed: fall back to the default
+            return
+        }
+        if let profile = target.profile, !profile.isEmpty {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            var args = ["-n", "-a", target.appURL.path]
+            if inBackground { args.insert("-g", at: 0) }
+            args += ["--args", "--profile-directory=\(profile)"]
+            args += web.map { $0.absoluteString }
+            p.arguments = args
+            do {
+                try p.run()
+            } catch {
+                open(web, with: target.appURL, inBackground: inBackground)
+            }
+            return
+        }
+        open(web, with: target.appURL, inBackground: inBackground)
+    }
+
+    /// Chromium profiles (directory and display name) of a browser, read from its `Local State` file.
+    static func profiles(for appURL: URL) -> [(dir: String, name: String)] {
+        guard let id = Bundle(url: appURL)?.bundleIdentifier, let sub = chromiumSupportDirs[id] else { return [] }
+        let file = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support")
+            .appendingPathComponent(sub)
+            .appendingPathComponent("Local State")
+        guard let data = try? Data(contentsOf: file),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let profile = root["profile"] as? [String: Any],
+              let cache = profile["info_cache"] as? [String: Any] else { return [] }
+        var out: [(String, String)] = []
+        for (dir, value) in cache {
+            let name = ((value as? [String: Any])?["name"] as? String) ?? dir
+            out.append((dir, name))
+        }
+        return out.sorted { $0.1.localizedCaseInsensitiveCompare($1.1) == .orderedAscending }
+    }
+
+    static let chromiumSupportDirs: [String: String] = [
+        "com.google.Chrome": "Google/Chrome",
+        "com.google.Chrome.beta": "Google/Chrome Beta",
+        "com.google.Chrome.canary": "Google/Chrome Canary",
+        "com.brave.Browser": "BraveSoftware/Brave-Browser",
+        "com.microsoft.edgemac": "Microsoft Edge",
+        "com.vivaldi.Vivaldi": "Vivaldi",
+        "org.chromium.Chromium": "Chromium",
+    ]
+
     static func copyToPasteboard(_ text: String) {
         let pb = NSPasteboard.general
         pb.clearContents()
@@ -170,5 +272,33 @@ enum BrowserBridge {
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
             NSWorkspace.shared.open(u)
         }
+    }
+}
+
+/// A browser (and optional Chromium profile) a collection or tag routes its links to.
+/// Stored as `"<app path>"` or `"<app path>|<profile directory>"`.
+struct BrowserTarget: Hashable {
+    var appURL: URL
+    var profile: String?
+
+    init(appURL: URL, profile: String? = nil) {
+        self.appURL = appURL
+        self.profile = profile
+    }
+
+    init?(encoded: String?) {
+        guard let e = encoded, !e.isEmpty else { return nil }
+        let parts = e.split(separator: "|", maxSplits: 1).map(String.init)
+        appURL = URL(fileURLWithPath: parts[0])
+        profile = parts.count > 1 && !parts[1].isEmpty ? parts[1] : nil
+    }
+
+    var encoded: String { appURL.path + (profile.map { "|" + $0 } ?? "") }
+
+    var displayName: String {
+        let app = BrowserBridge.appName(appURL)
+        guard let p = profile else { return app }
+        let name = BrowserBridge.profiles(for: appURL).first { $0.dir == p }?.name ?? p
+        return "\(app) – \(name)"
     }
 }
