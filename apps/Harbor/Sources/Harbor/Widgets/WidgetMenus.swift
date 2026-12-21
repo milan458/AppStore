@@ -128,7 +128,7 @@ struct WidgetContextMenuItems: View {
     let controller: DockController?
 
     var body: some View {
-        Button(item.widget == .water ? "Reminders & Goal…" : "Open \(item.widget.title)") {
+        Button(item.widget == .water ? "Reminders & Goal…" : (item.widget == .github ? "Show GitHub Panel" : "Open \(item.widget.title)")) {
             DockActions.openDetail(display, controller: controller)
         }
         WidgetKindMenuItems(kind: item.widget, item: item, dockID: dockID, display: display, controller: controller)
@@ -157,6 +157,9 @@ struct WidgetContextMenuItems: View {
         ))
         Button("Customize…") {
             WidgetActions.showQuickSettings(item: item, dockID: dockID, display: display, controller: controller)
+        }
+        if item.widget == .github {
+            Button("Account…") { GitHubActions.showAccount() }
         }
         Button("Widget Gallery…") {
             WidgetGallery.shared.show(dockID: dockID, controller: controller)
@@ -292,6 +295,11 @@ struct WidgetKindMenuItems: View {
             Button("Reset") { watch.reset() }
         case .stocks:
             Button("Edit Watchlist…") { DockActions.openDetail(display, controller: controller) }
+        case .github:
+            Button("Open GitHub") { GitHubActions.open(GitHubService.shared.profileURL) }
+            Button("Open Notifications") { GitHubActions.open(GitHubService.shared.notificationsURL) }
+            Button("Refresh") { GitHubService.shared.refresh() }
+                .disabled(!GitHubService.shared.isConfigured)
         }
     }
 }
@@ -313,6 +321,7 @@ struct WidgetQuickSettings: View {
         case .clock: extra += 60
         case .weather: extra += 60
         case .calendar: extra += 44
+        case .github: extra += 64
         default: break
         }
         return base + extra
@@ -420,6 +429,10 @@ struct WidgetQuickSettings: View {
                 store.state.widgets.calendarDaysAhead = min(14, store.state.widgets.calendarDaysAhead + 1)
                 CalendarService.shared.reload()
             }
+        case .github:
+            Toggle("GitHub green grid", isOn: $store.state.widgets.githubGreen)
+            Button("Account…") { GitHubActions.showAccount() }
+                .controlSize(.small)
         default:
             EmptyView()
         }

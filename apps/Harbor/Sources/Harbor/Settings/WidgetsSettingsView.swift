@@ -1,7 +1,18 @@
 import SwiftUI
 
 struct WidgetsSettingsView: View {
+    @ObservedObject var model: SettingsModel
     @ObservedObject private var store = HarborStore.shared
+
+    /// v1.4: the GitHub account (token sign-in, username-only mode, Enterprise URL).
+    private var githubSection: some View {
+        Section("GitHub") {
+            GitHubAccountView()
+            Toggle("Use GitHub green for the contribution grid", isOn: $store.state.widgets.githubGreen)
+            Text("Off: the grid uses the theme's accent, in four steps. The widget refreshes every 5 minutes while it is in a dock that is showing, and when you open its panel.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
 
     private func themeButton(_ theme: HarborThemeID) -> some View {
         Button {
@@ -15,6 +26,9 @@ struct WidgetsSettingsView: View {
 
     var body: some View {
         Form {
+            if model.widgetsFocus == "github" {
+                githubSection
+            }
             Section("Tiles") {
                 Text("Theme").font(.system(size: 13, weight: .medium))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
@@ -46,6 +60,10 @@ struct WidgetsSettingsView: View {
                 }
                 Text("Right-click a widget in a dock for its actions, Size (small, medium, wide), Style and Customize…. Sizes can also be changed per item under Docks › Items.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+
+            if model.widgetsFocus != "github" {
+                githubSection
             }
 
             Section("Widget gallery") {

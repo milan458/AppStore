@@ -39,6 +39,7 @@ enum WidgetCategory: String, CaseIterable, Identifiable {
     case files = "Files"
     case utilities = "Utilities"
     case info = "Weather & Info"
+    case developer = "Developer"
 
     var id: String { rawValue }
 
@@ -51,6 +52,7 @@ enum WidgetCategory: String, CaseIterable, Identifiable {
         case .files: return "folder"
         case .utilities: return "wrench.and.screwdriver"
         case .info: return "cloud.sun"
+        case .developer: return "hammer"
         }
     }
 }
@@ -71,12 +73,14 @@ extension WidgetKind {
         case .clipboard, .shelf, .downloads, .bookmarks, .search: return .files
         case .colorPicker, .converter, .emoji, .calculator: return .utilities
         case .weather, .currency, .stocks: return .info
+        case .github: return .developer
         }
     }
 
     /// Tiles the wide variant spans (small = 1, medium = 2).
     var wideSpan: Int {
         switch self {
+        case .github: return 4
         case .clock, .weather, .calendar, .clipboard, .emoji, .screenshots, .toggles, .reminders, .systemStats: return 4
         default: return 3
         }
@@ -106,6 +110,7 @@ extension WidgetKind {
         case .screenshots, .colorPicker, .emoji: return HarborTheme.Hue.violet
         case .clipboard, .shelf, .downloads, .search: return HarborTheme.Hue.teal
         case .bookmarks, .notes: return HarborTheme.Hue.yellow
+        case .github: return HarborTheme.Hue.indigo
         }
     }
 
@@ -133,6 +138,10 @@ extension WidgetKind {
                     WidgetStyleOption(id: "storage", title: "Storage"),
                     WidgetStyleOption(id: "battery", title: "Battery"),
                     WidgetStyleOption(id: "network", title: "Network")]
+        case .github:
+            return [WidgetStyleOption(id: "contributions", title: "Contributions"),
+                    WidgetStyleOption(id: "pulls", title: "Pull Requests"),
+                    WidgetStyleOption(id: "notifications", title: "Notifications")]
         default:
             return []
         }
@@ -168,6 +177,7 @@ extension WidgetKind {
         case .bluetooth: return "Battery rings for AirPods, mouse, keyboard"
         case .stopwatch: return "Start, lap and reset; keeps running while Harbor is open"
         case .stocks: return "Your watchlist with sparklines (prices entered by hand)"
+        case .github: return "Contribution grid, streak, pull requests to review and notifications"
         }
     }
 

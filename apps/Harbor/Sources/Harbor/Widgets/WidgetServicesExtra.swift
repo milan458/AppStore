@@ -15,5 +15,7 @@ extension WidgetServices {
         BookmarksService.shared.start()
         CurrencyService.shared.start()
         BluetoothBatteryService.shared.start()
+        // v1.4
+        GitHubService.shared.start()
     }
 }
