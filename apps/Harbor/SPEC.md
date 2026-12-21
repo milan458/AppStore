@@ -1,4 +1,4 @@
-# Harbor — product spec (v1)
+# Harbor — product spec (v1, v1.1)
 
 Harbor is a native macOS menu-bar app by Inertia Projects. It merges three ideas into one app:
 
@@ -142,3 +142,51 @@ This is a clean-room product. Everything below comes from public pages (product 
 - `HarborStore` holds a single `HarborState` (docks, profiles, presets, rules, settings, widget settings) saved as debounced JSON at `~/Library/Application Support/com.inertiaprojects.harbor/state.json`. Widget data has its own files: `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`. Decoding is tolerant, so files from older builds still load.
 - `DockManager` diffs (dock × screen) and keeps one `DockController` per pair. Each controller owns a non-activating borderless `NSPanel` hosting `DockRootView`. Geometry (`DockMetrics`) is computed deterministically, so hover hit-testing, popover anchors and magnification never depend on SwiftUI layout feedback. A 30 Hz pointer poll drives hover, magnification, auto-hide and previews. Panels ignore mouse events outside the visible band, so the transparent headroom never blocks clicks.
 - `WindowPreviewController` (ScreenCaptureKit + AX), `BadgeService` (Dock AX tree), `SystemDock`/`PresetManager` (CFPreferences on `com.apple.dock` + `killall Dock`), `AutomationEngine`, `HotkeyCenter` (Carbon hot keys, no permission needed), `PermissionCenter`, `LoginItem` (SMAppService).
+
+---
+
+## 7. v1.1 (version 1.1.0, build 2)
+
+v1 was built without running on a Mac, so v1.1 starts with a robustness pass. Everything new is additive: new settings decode with defaults, so v1 `state.json` files load unchanged, and the defaults keep v1 behaviour.
+
+### 7.1 Robustness fixes
+| Area | Problem in v1 | v1.1 fix |
+|---|---|---|
+| Preset apply | An empty or broken preset could wipe the Dock; missing apps became "?" tiles; nothing was verified before `killall Dock`. | Missing apps are skipped. A preset whose apps are all missing is refused. An empty preset is never applied automatically, and a manual apply asks first. After writing, Harbor checks that `CFPreferencesAppSynchronize` succeeded and reads `persistent-apps` back. If either check fails, it does not restart the Dock. |
+| Dock restarts | Rapid applies (hotkeys, URLs, rules, the auto-hide toggle) each ran `killall Dock`. | Restarts are coalesced: at most one every 1.5 s, and the latest request wins. |
+| Undo | No way back except the first-launch backup. | Before every switch, Harbor saves the current Dock to `dock-backups/` and keeps the newest 10. **Undo Last Dock Switch** is in the menu bar and in Presets (↶). Each undo walks one step further back. |
+| Window focus from previews | Title matching beat frame matching, so the wrong window could win. With no match, a random window was raised. `openApplication` sent a "reopen" event, which can create new windows. | Frame distance decides and title breaks ties. If nothing is close (for example, the window is on another Space), Harbor activates the app instead of raising the wrong window. The app is brought forward with AX `kAXFrontmost` (cooperative activation ignores `activate()` from background apps), then the window is raised and focused, with a fallback 0.2 s later. |
+| Menus and docks | While a tile's context menu was open, the auto-hide dock faded away and window previews could pop up over the menu. | Harbor tracks top-level menus (`NSMenu.didBeginTracking`). While a menu is open, docks don't hide or collapse and previews close. |
+| Previews while clicking or dragging | Previews could open while a mouse button was held, for example while dragging a tile. | Previews open only when no mouse button is down. |
+| Preview hover corridor | Moving slowly from the icon up to the previews crossed the label headroom and closed them. | The area between the tile and the preview panel counts as inside. |
+| Automation permission pill | It showed "Not asked yet" whenever System Events wasn't running. | `procNotFound` keeps the last known state. |
+
+### 7.2 New widgets (25 widget types in total)
+| Widget | Behaviour | Idea from |
+|---|---|---|
+| **Screenshots** | Follows `com.apple.screencapture location` (default: Desktop). On the Desktop it shows only real captures (`kMDItemIsScreenCapture`, plus localised file-name prefixes); a dedicated folder shows all images and movies. Thumbnail grid: click opens Quick Look (arrow keys browse), double-click opens the file, drag out to any app. The context menu has Copy Image, Copy Path, Show in Finder, Add to Shelf and Trash. A camera button opens the Screenshot app. | CoolDock "Screenshots" widget; the CleanShot X / Dropover style of quick access to recent captures |
+| **Voice Memo** | AVAudioRecorder (AAC m4a, mono) saves to `~/Music/Harbor Memos`. A big record button with a live level ring and timer; the tile shows a pulsing red dot while recording. The list has play/stop with progress, rename, show in Finder, Add to Shelf, trash and drag out. Microphone access is asked on first record and is listed in Permissions. | CoolDock "Voice Memo"; Apple Voice Memos' one-button flow |
+| **Bookmarks** | Read-only view of **Dogear**. It reads `~/Library/Application Support/com.inertiaprojects.dogear/library.json`. If that file is missing, it merges the `library-<deviceID>.json` files in Dogear's sync folder (Dogear's `sync.folder` preference, else `iCloud Drive/Dogear`), with the newest edit winning. Shows Pinned and Recent (by last opened, else created), plus search. Click a bookmark to open it; Copy Link and Copy as Markdown are in the context menu. With no Dogear library, it shows an explanation instead. | CoolDock "Bookmarks"; Raycast/Alfred-style quick open |
+| **Currency** | ECB reference rates from Frankfurter (`api.frankfurter.dev`, falling back to `api.frankfurter.app`), with no key. Cached in `currency-rates.json`, refreshed at most every 12 h while the widget is on a dock, and works offline with the last rates (the panel says when it does). Amount, from/to pickers, swap, copy, and a quick list of favourite currencies. The tile shows the live rate. | CoolDock "Converter (units and currency)"; macOS Spotlight conversions |
+| **Calculator** | Keypad plus a typed expression, with a safe recursive-descent parser (+ − × ÷ % ^, parentheses, unary minus; no NSExpression, which crashes on bad input). Live "= result" preview, one smart ( ) key, and a history of the last 20 results (click to copy), kept in `calculator.json`. | CoolDock "calculator"; macOS Calculator layout |
+| **Bluetooth Battery** | Uses no Bluetooth API and triggers no prompt. Reads `ioreg -r -a -k BatteryPercent` for Apple HID devices (Magic Mouse, Keyboard, Trackpad) and `system_profiler SPBluetoothDataType -json` for AirPods and Beats (left, right, case). The tile shows the lowest level; the panel has per-part bars. Refreshes every 2 min; `system_profiler` runs at most every 10 min, or on open. | ExtraDock "Bluetooth battery" widget; AirBuddy |
+
+### 7.3 Dock features
+- **Collapse mode** (ExtraDock "collapse mode"). The dock shrinks to a small glass pill on its edge side and expands when the pointer reaches it. It collapses again 0.6 s after the pointer leaves, but never while a popover, preview, menu or drag is active. It replaces auto-hide when both are on.
+- **Custom icon per item** (ExtraDock "custom icons", ActiveDock). Apps, folders, files, links and app groups can show a picked image (copied into `icons/`) or an SF Symbol on a coloured squircle in one of 10 tints. Set it from the tile's right-click › Change Icon or from the paintbrush in Settings › Docks › Items. Restore Default Icon puts the original back.
+- **Desktop widget mode** (ExtraDock "desktop-widget mode", macOS Sonoma desktop widgets). The dock sits just above the Finder's desktop icons and behind every window. There is a new template, **+ › Desktop widget board**: a floating, invisible-background board with Clock, Weather, Calendar and System Stats.
+
+### 7.4 Window previews (ExtraDock options, DockDoor layouts)
+- **Layout**: Automatic, Thumbnails, or Compact list. In Automatic, apps with more windows than the threshold (default 6) get the compact list. Without Screen Recording, the compact list is always used (it replaces v1's empty placeholder cards).
+- **Order**: most recent first (front-to-back stacking order from `CGWindowList`; off-screen windows last) or by title.
+- **Include minimized windows**: known minimized windows (through Accessibility) are labelled "Minimized" and can be filtered out.
+- **Show previews for hidden apps** on/off.
+- **Per-app exclude list** in General › Window previews, and from an app tile's right-click (Don't Preview This App's Windows).
+
+### 7.5 Still later
+- Account-connected widgets (Milan keeps v1.x local-only).
+- Private-API features: notch layout, reserve screen space, pinning the macOS Dock to one display.
+- Photos widget (PhotoKit permission and a picker), IP address, GIF, metronome or clicker, an app-switcher widget.
+- Writing to Dogear from Harbor (pin/unpin or save the current tab). It's read-only on purpose, so Dogear stays the only writer to its files.
+- An icon library (bundled icon packs); v1.1 supports single images and SF Symbols.
+- Signing, notarisation, Sparkle and DMG are handled by the release pipeline, not in app code. For a hardened-runtime signature, Harbor needs `com.apple.security.device.audio-input` (Voice Memo) and `com.apple.security.automation.apple-events` (Now Playing, Dark Mode toggle).
