@@ -1,7 +1,7 @@
-# Harbor: FAILED
+# Harbor: PASSED
 branch: app/Harbor
-commit: 3225a41efe0ad05897717993b8e6540594705a4a
-date: 2026-12-21T05:06:40Z
+commit: 5aba950a8bc4d492aec73284c6438bb4ff156a25
+date: 2026-12-21T05:08:26Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,20 +12,20 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: eecc2e1cbeaaef58efd55d3e6573223e
+Build description signature: 5ca6ef8782bc8afb1e6ee7ce8876bcb2
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/eecc2e1cbeaaef58efd55d3e6573223e.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/5ca6ef8782bc8afb1e6ee7ce8876bcb2.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
-0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
+0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Write Harbor.SwiftFileList (x86_64)
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Write Harbor_const_extract_protocols.json (x86_64)
+0%: Write Harbor.SwiftFileList (x86_64)
 0%: Write Harbor.LinkFileList (x86_64)
 0%: Write Harbor-OutputFileMap.json (x86_64)
 0%: Write Harbor_const_extract_protocols.json (arm64)
@@ -36,3 +36,14 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write Harbor.DependencyMetadataFileList
 51%: Planning Swift module Harbor (arm64)
 51%: Planning Swift module Harbor (x86_64)
+92%: Link Harbor (arm64)
+92%: Link Harbor (x86_64)
+98%: Create universal binary Harbor
+98%: Generate Harbor.dSYM for Harbor
+99%: Register execution policy exception for Harbor
+100%: Build succeeded
+Build complete!
+/Users/runner/work/AppStore/AppStore/dist/Harbor.app: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Harbor.app: valid on disk
+/Users/runner/work/AppStore/AppStore/dist/Harbor.app: satisfies its Designated Requirement
+Bundled /Users/runner/work/AppStore/AppStore/dist/Harbor.app
