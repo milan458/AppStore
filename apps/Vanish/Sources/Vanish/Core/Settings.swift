@@ -1,0 +1,254 @@
+import Foundation
+
+/// The concrete animations Vanish can play.
+enum EffectKind: String, CaseIterable, Codable, Identifiable {
+    case dust
+    case shrink
+    case genie
+    case burn
+    case shatter
+    case smoke
+    case blackHole
+    case tvOff
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .dust: return "Disintegrate"
+        case .shrink: return "Shrink & Fade"
+        case .genie: return "Genie"
+        case .burn: return "Burn"
+        case .shatter: return "Shatter"
+        case .smoke: return "Puff of Smoke"
+        case .blackHole: return "Black Hole"
+        case .tvOff: return "Power Off"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .dust: return "aqi.medium"
+        case .shrink: return "arrow.down.right.and.arrow.up.left"
+        case .genie: return "dock.arrow.down.rectangle"
+        case .burn: return "flame"
+        case .shatter: return "rectangle.split.3x3"
+        case .smoke: return "cloud"
+        case .blackHole: return "hurricane"
+        case .tvOff: return "tv"
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .dust: return "Crumbles into drifting dust, left to right."
+        case .shrink: return "A quiet, quick scale-down and fade."
+        case .genie: return "Pours itself into its Dock icon."
+        case .burn: return "Burns away from the bottom edge, with embers."
+        case .shatter: return "Cracks like glass and falls apart."
+        case .smoke: return "Vanishes in a cartoon puff."
+        case .blackHole: return "Spirals into a tiny singularity."
+        case .tvOff: return "Collapses like an old CRT switching off."
+        }
+    }
+}
+
+/// What the user picked for a trigger: a specific effect or "random".
+enum EffectChoice: String, CaseIterable, Codable, Identifiable {
+    case random
+    case dust
+    case shrink
+    case genie
+    case burn
+    case shatter
+    case smoke
+    case blackHole
+    case tvOff
+
+    var id: String { rawValue }
+
+    var kind: EffectKind? { EffectKind(rawValue: rawValue) }
+
+    init(kind: EffectKind) {
+        self = EffectChoice(rawValue: kind.rawValue) ?? .random
+    }
+
+    var title: String { kind?.title ?? "Random" }
+    var symbol: String { kind?.symbol ?? "shuffle" }
+
+    func resolve(pool: [EffectKind]) -> EffectKind {
+        if let kind = kind { return kind }
+        let candidates = pool.isEmpty ? EffectKind.allCases : pool
+        return candidates.randomElement() ?? .dust
+    }
+}
+
+/// The window events that can trigger an effect.
+enum Trigger: String, CaseIterable, Codable, Identifiable {
+    case close
+    case minimize
+    case quit
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .close: return "Close Window"
+        case .minimize: return "Minimize"
+        case .quit: return "Quit App"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .close: return "xmark.circle"
+        case .minimize: return "minus.circle"
+        case .quit: return "power.circle"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .close: return "Red button, ⌘W or File ▸ Close"
+        case .minimize: return "Yellow button or ⌘M (plays with the system animation)"
+        case .quit: return "⌘Q, Dock ▸ Quit or any app exit"
+        }
+    }
+}
+
+enum ReduceMotionBehavior: String, CaseIterable, Codable, Identifiable {
+    case gentle
+    case disable
+    case ignore
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .gentle: return "Use a gentle fade"
+        case .disable: return "Turn effects off"
+        case .ignore: return "Play effects anyway"
+        }
+    }
+}
+
+struct VanishSettings: Codable, Equatable {
+    var enabled: Bool = true
+    var closeEnabled: Bool = true
+    var minimizeEnabled: Bool = false
+    var quitEnabled: Bool = true
+    var closeEffect: EffectChoice = .dust
+    var minimizeEffect: EffectChoice = .genie
+    var quitEffect: EffectChoice = .smoke
+    var randomPool: [EffectKind] = EffectKind.allCases
+    var duration: Double = 0.9
+    var soundEnabled: Bool = true
+    var volume: Double = 0.5
+    var excludedBundleIDs: [String] = []
+    var reduceMotion: ReduceMotionBehavior = .gentle
+    var animateDialogs: Bool = false
+    var showMenuBarIcon: Bool = true
+    var hasCompletedOnboarding: Bool = false
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = VanishSettings()
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            if let v = try? c.decodeIfPresent(T.self, forKey: key) {
+                return v
+            }
+            return fallback
+        }
+        enabled = value(.enabled, d.enabled)
+        closeEnabled = value(.closeEnabled, d.closeEnabled)
+        minimizeEnabled = value(.minimizeEnabled, d.minimizeEnabled)
+        quitEnabled = value(.quitEnabled, d.quitEnabled)
+        closeEffect = value(.closeEffect, d.closeEffect)
+        minimizeEffect = value(.minimizeEffect, d.minimizeEffect)
+        quitEffect = value(.quitEffect, d.quitEffect)
+        randomPool = value(.randomPool, d.randomPool)
+        duration = value(.duration, d.duration)
+        soundEnabled = value(.soundEnabled, d.soundEnabled)
+        volume = value(.volume, d.volume)
+        excludedBundleIDs = value(.excludedBundleIDs, d.excludedBundleIDs)
+        reduceMotion = value(.reduceMotion, d.reduceMotion)
+        animateDialogs = value(.animateDialogs, d.animateDialogs)
+        showMenuBarIcon = value(.showMenuBarIcon, d.showMenuBarIcon)
+        hasCompletedOnboarding = value(.hasCompletedOnboarding, d.hasCompletedOnboarding)
+        duration = min(max(duration, 0.3), 3.0)
+    }
+
+    func choice(for trigger: Trigger) -> EffectChoice {
+        switch trigger {
+        case .close: return closeEffect
+        case .minimize: return minimizeEffect
+        case .quit: return quitEffect
+        }
+    }
+
+    mutating func setChoice(_ choice: EffectChoice, for trigger: Trigger) {
+        switch trigger {
+        case .close: closeEffect = choice
+        case .minimize: minimizeEffect = choice
+        case .quit: quitEffect = choice
+        }
+    }
+
+    func isEnabled(_ trigger: Trigger) -> Bool {
+        switch trigger {
+        case .close: return closeEnabled
+        case .minimize: return minimizeEnabled
+        case .quit: return quitEnabled
+        }
+    }
+
+    mutating func setEnabled(_ on: Bool, for trigger: Trigger) {
+        switch trigger {
+        case .close: closeEnabled = on
+        case .minimize: minimizeEnabled = on
+        case .quit: quitEnabled = on
+        }
+    }
+}
+
+@MainActor
+final class SettingsStore: ObservableObject {
+    static let shared = SettingsStore()
+
+    @Published var settings: VanishSettings {
+        didSet {
+            if settings != oldValue {
+                save()
+                onChange?()
+            }
+        }
+    }
+
+    var onChange: (() -> Void)?
+
+    private let fileURL: URL
+
+    init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        let dir = base.appendingPathComponent("com.inertiaprojects.vanish", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        fileURL = dir.appendingPathComponent("settings.json")
+        if let data = try? Data(contentsOf: fileURL),
+           let decoded = try? JSONDecoder().decode(VanishSettings.self, from: data) {
+            settings = decoded
+        } else {
+            settings = VanishSettings()
+        }
+    }
+
+    func save() {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(settings) {
+            try? data.write(to: fileURL, options: .atomic)
+        }
+    }
+}
