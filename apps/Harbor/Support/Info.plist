@@ -30,6 +30,17 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Inertia Projects</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.inertiaprojects.harbor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>harbor</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Harbor talks to Music, Spotify and System Events to show what is playing and to run quick toggles such as Dark Mode.</string>
 	<key>NSCalendarsUsageDescription</key>
