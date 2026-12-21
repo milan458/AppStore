@@ -1,0 +1,122 @@
+import AppKit
+import SwiftUI
+
+@main
+struct DogearApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @AppStorage(Prefs.showMenuBarIcon) private var showMenuBarIcon = true
+
+    init() {
+        Prefs.registerDefaults()
+    }
+
+    var body: some Scene {
+        MenuBarExtra(isInserted: $showMenuBarIcon) {
+            MenuBarView()
+                .environmentObject(AppState.shared)
+                .environmentObject(AppState.shared.store)
+        } label: {
+            Image(systemName: "bookmark.fill")
+        }
+        .menuBarExtraStyle(.window)
+        .commands {
+            DogearCommands()
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            AppState.shared.start()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated {
+            AppState.shared.showMain()
+        }
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            AppState.shared.store.saveNow()
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            AppState.shared.sync.poll(force: false)
+        }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated {
+            for url in urls { AppState.shared.handleURLScheme(url) }
+        }
+    }
+}
+
+struct DogearCommands: Commands {
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { AppState.shared.showSettings() }
+                .keyboardShortcut(",", modifiers: .command)
+        }
+        CommandGroup(replacing: .newItem) {
+            Button("New Bookmark…") { AppState.shared.newBookmark() }
+                .keyboardShortcut("n", modifiers: .command)
+            Button("Add Link from Clipboard") { AppState.shared.addFromClipboard() }
+                .keyboardShortcut("v", modifiers: [.command, .shift])
+            Button("New Collection…") { AppState.shared.ui.collectionEditor = CollectionEditorRequest(id: nil, parentID: nil) }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+            Divider()
+            Button("Save Current Browser Tab") { AppState.shared.quickSaveFromBrowser() }
+            Button("Open Launcher") { AppState.shared.toggleLauncher() }
+                .keyboardShortcut("k", modifiers: .command)
+        }
+        CommandGroup(after: .importExport) {
+            Button("Import Bookmarks…") { AppState.shared.showSettings(tab: .importExport) }
+            Button("Export Bookmarks…") { AppState.shared.showSettings(tab: .importExport) }
+        }
+        CommandMenu("Bookmark") {
+            Button("Open") { AppState.shared.openSelection() }
+                .keyboardShortcut("o", modifiers: .command)
+            Button("Copy Link") { AppState.shared.copySelection(markdown: false) }
+                .keyboardShortcut("c", modifiers: [.command, .option])
+            Button("Copy as Markdown") { AppState.shared.copySelection(markdown: true) }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+            Divider()
+            Button("Toggle Pin") { AppState.shared.togglePinSelection() }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+            Button("Toggle Read Later") { AppState.shared.toggleReadLaterSelection() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+            Button("Refresh Preview") { AppState.shared.refreshMetadataSelection() }
+                .keyboardShortcut("r", modifiers: .command)
+            Divider()
+            Button("Move to Trash") { AppState.shared.trashSelection() }
+                .keyboardShortcut(.delete, modifiers: .command)
+        }
+        CommandGroup(after: .sidebar) {
+            Button("Grid") { AppState.shared.ui.viewMode = .grid }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("List") { AppState.shared.ui.viewMode = .list }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("Compact") { AppState.shared.ui.viewMode = .compact }
+                .keyboardShortcut("3", modifiers: .command)
+            Divider()
+            Button("Show Inspector") { AppState.shared.ui.showInspector.toggle() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+            Divider()
+        }
+        CommandGroup(replacing: .help) {
+            Button("Show Welcome Guide") { AppState.shared.showOnboarding() }
+            Button("Search Syntax") { AppState.shared.ui.showSearchHelp = true; AppState.shared.showMain() }
+        }
+    }
+}
