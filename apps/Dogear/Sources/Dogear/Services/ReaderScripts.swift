@@ -94,7 +94,12 @@ enum ReaderScripts {
     }
 
     var base = doc.baseURI;
-    function abs(u) { try { return new URL(u, base).href; } catch (e) { return ''; } }
+    function abs(u) {
+      try {
+        var x = new URL(u, base);
+        return (x.protocol === 'http:' || x.protocol === 'https:' || x.protocol === 'mailto:') ? x.href : '';
+      } catch (e) { return ''; }
+    }
     function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     var keep = { P: 'p', H1: 'h2', H2: 'h2', H3: 'h3', H4: 'h4', H5: 'h5', H6: 'h6', UL: 'ul', OL: 'ol', LI: 'li',
       BLOCKQUOTE: 'blockquote', PRE: 'pre', CODE: 'code', EM: 'em', I: 'em', STRONG: 'strong', B: 'strong',
@@ -123,9 +128,11 @@ enum ReaderScripts {
         if (!img) return '';
         var src = img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-lazy-src') || img.getAttribute('src') || '';
         if (!src || src.indexOf('data:') === 0) return '';
+        var srcAbs = abs(src);
+        if (!srcAbs) return '';
         var w = parseInt(img.getAttribute('width') || '0', 10);
         if (w && w < 40) return '';
-        return '<img src="' + esc(abs(src)) + '" alt="' + esc(img.getAttribute('alt') || '') + '">';
+        return '<img src="' + esc(srcAbs) + '" alt="' + esc(img.getAttribute('alt') || '') + '">';
       }
       if ((tag === 'H1' || tag === 'H2') && !sawHeading) {
         sawHeading = true;
@@ -143,8 +150,10 @@ enum ReaderScripts {
       if (isBlock) flush();
       if (tag === 'A') {
         var href = node.getAttribute('href') || '';
-        if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return inner;
-        return '<a href="' + esc(abs(href)) + '">' + inner + '</a>';
+        if (!href || href.charAt(0) === '#') return inner;
+        var absolute = abs(href);
+        if (!absolute) return inner;
+        return '<a href="' + esc(absolute) + '">' + inner + '</a>';
       }
       var out = keep[tag];
       if (!out) return inner;

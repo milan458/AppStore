@@ -87,7 +87,10 @@ final class AIAssistant: ObservableObject {
             let current = Set((store.bookmark(id)?.tags ?? []).map { $0.lowercased() })
             let fresh = parsed.tags.filter { !current.contains($0.lowercased()) }
             if UserDefaults.standard.bool(forKey: Prefs.aiAutoTags) {
-                for t in fresh { store.addTag(t, to: [id]) }
+                if !fresh.isEmpty {
+                    // Not an undoable user action: add without touching the undo stack.
+                    store.update(id) { b in b.tags = store.cleanTags(b.tags + fresh) }
+                }
                 self.suggestions[id] = nil
             } else {
                 self.suggestions[id] = fresh
