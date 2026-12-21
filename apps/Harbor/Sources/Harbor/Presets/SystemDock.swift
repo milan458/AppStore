@@ -207,9 +207,14 @@ final class PresetManager: ObservableObject {
         }
         SystemDock.apply(preset)
         for path in preset.launchApps where FileManager.default.fileExists(atPath: path) {
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = false
-            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: config, completionHandler: nil)
+            let url = URL(fileURLWithPath: path)
+            if url.pathExtension.lowercased() == "app" {
+                let config = NSWorkspace.OpenConfiguration()
+                config.activates = false
+                NSWorkspace.shared.openApplication(at: url, configuration: config, completionHandler: nil)
+            } else {
+                NSWorkspace.shared.open(url)
+            }
         }
         if !preset.wallpaperPath.isEmpty, FileManager.default.fileExists(atPath: preset.wallpaperPath) {
             let url = URL(fileURLWithPath: preset.wallpaperPath)

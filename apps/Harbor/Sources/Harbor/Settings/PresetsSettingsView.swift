@@ -180,7 +180,7 @@ struct PresetEditorView: View {
                 }
 
                 Section("When applied, also…") {
-                    LabeledContent("Open apps") {
+                    LabeledContent("Open apps, files or projects") {
                         VStack(alignment: .trailing) {
                             ForEach(preset.wrappedValue.launchApps, id: \.self) { path in
                                 HStack {
@@ -230,8 +230,10 @@ struct PresetEditorView: View {
 
     private func chooseLaunchApps() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
+        panel.message = "Choose apps, documents or project folders to open when this preset is applied."
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         if panel.runModal() == .OK {
             for url in panel.urls where !preset.wrappedValue.launchApps.contains(url.path) {
