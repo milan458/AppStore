@@ -139,6 +139,19 @@ enum NotchMode: String, Codable, CaseIterable, Identifiable {
     var title: String { self == .hang ? "Hang from notch" : "Below the menu bar" }
 }
 
+/// v1.3: what an edge dock does when the macOS Dock is always visible on the same edge.
+enum SystemDockClash: String, Codable, CaseIterable, Identifiable {
+    case above, beside, overlap
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .above: return "Sit above it"
+        case .beside: return "Sit beside it"
+        case .overlap: return "Allow overlap"
+        }
+    }
+}
+
 enum DockPlacement: String, Codable, CaseIterable, Identifiable {
     case edge, floating
     var id: String { rawValue }
@@ -257,6 +270,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var notchMode: NotchMode = .hang
     /// Bottom edge: take the macOS Dock's place and slide away when it rises.
     var swapWithSystemDock = false
+    /// v1.3: never draw under a visible macOS Dock unless the user allows it.
+    var whenSystemDockVisible: SystemDockClash = .above
 
     init() {}
 
@@ -267,7 +282,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case magnification, magnificationScale, showLabels, indicator
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
-        case notchMode, swapWithSystemDock
+        case notchMode, swapWithSystemDock, whenSystemDockVisible
     }
 
     init(from decoder: Decoder) throws {
@@ -313,6 +328,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         desktopLevel = c.value(.desktopLevel, d.desktopLevel)
         notchMode = c.value(.notchMode, d.notchMode)
         swapWithSystemDock = c.value(.swapWithSystemDock, d.swapWithSystemDock)
+        whenSystemDockVisible = c.value(.whenSystemDockVisible, d.whenSystemDockVisible)
     }
 
     /// Orientation of the item row.

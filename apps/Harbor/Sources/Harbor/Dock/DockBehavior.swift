@@ -237,6 +237,98 @@ final class SystemDockSwap {
     }
 }
 
+// MARK: - A visible macOS Dock (v1.3)
+
+/// Where the macOS Dock sits while it is always visible (auto-hide off), so Harbor docks on the
+/// same edge can stay out from under it.
+@MainActor
+enum SystemDockPresence {
+    private static var cachedAt = Date.distantPast
+    private static var cachedAutohide = false
+    private static var cachedOrientation = "bottom"
+    private static var cachedTileSize: Double = 48
+    private static var cachedMagnification = false
+
+    static func invalidate() {
+        cachedAt = .distantPast
+        SystemDockGeometry.invalidate()
+    }
+
+    private static func refresh() {
+        guard Date().timeIntervalSince(cachedAt) > 1 else { return }
+        cachedAt = Date()
+        cachedAutohide = SystemDock.autohide
+        cachedOrientation = SystemDock.orientation
+        cachedTileSize = SystemDock.tileSize
+        cachedMagnification = SystemDock.magnification
+    }
+
+    static var autohide: Bool {
+        refresh()
+        return cachedAutohide
+    }
+
+    /// "bottom", "left" or "right".
+    static var orientation: String {
+        refresh()
+        return cachedOrientation
+    }
+
+    /// Everything a relayout depends on; the slow tick compares it to spot changes.
+    static var signature: String {
+        refresh()
+        var parts = ["\(cachedAutohide)", cachedOrientation, "\(Int(cachedTileSize))", "\(cachedMagnification)"]
+        if let f = SystemDockGeometry.frame {
+            parts.append("\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width)),\(Int(f.height))")
+        }
+        for screen in NSScreen.screens {
+            let v = screen.visibleFrame
+            parts.append("\(Int(v.minX)),\(Int(v.minY)),\(Int(v.width)),\(Int(v.height))")
+        }
+        return parts.joined(separator: "|")
+    }
+
+    /// The strip the visible Dock covers on this screen, and whether its extent along the edge
+    /// is exact (from Accessibility) or the whole edge (from the screen's visible frame).
+    /// nil when the Dock auto-hides or is not on this screen.
+    static func occupied(screenFrame: NSRect, visibleFrame: NSRect) -> (rect: NSRect, exact: Bool)? {
+        refresh()
+        guard !cachedAutohide else { return nil }
+        let pad: CGFloat = 6
+        if let f = SystemDockGeometry.frame, f.intersects(screenFrame) {
+            switch cachedOrientation {
+            case "left":
+                if f.height >= f.width {
+                    return (NSRect(x: screenFrame.minX, y: f.minY - pad, width: f.maxX + pad - screenFrame.minX, height: f.height + pad * 2), true)
+                }
+            case "right":
+                if f.height >= f.width {
+                    return (NSRect(x: f.minX - pad, y: f.minY - pad, width: screenFrame.maxX - f.minX + pad, height: f.height + pad * 2), true)
+                }
+            default:
+                if f.width >= f.height {
+                    return (NSRect(x: f.minX - pad, y: screenFrame.minY, width: f.width + pad * 2, height: f.maxY + pad - screenFrame.minY), true)
+                }
+            }
+        }
+        // No Accessibility: the Dock's strip is the gap between the screen and its visible frame.
+        switch cachedOrientation {
+        case "left":
+            let width = visibleFrame.minX - screenFrame.minX
+            guard width > 4 else { return nil }
+            return (NSRect(x: screenFrame.minX, y: screenFrame.minY, width: width, height: screenFrame.height), false)
+        case "right":
+            let width = screenFrame.maxX - visibleFrame.maxX
+            guard width > 4 else { return nil }
+            return (NSRect(x: visibleFrame.maxX, y: screenFrame.minY, width: width, height: screenFrame.height), false)
+        default:
+            let height = visibleFrame.minY - screenFrame.minY
+            guard height > 4 else { return nil }
+            return (NSRect(x: screenFrame.minX, y: screenFrame.minY, width: screenFrame.width, height: height), false)
+        }
+    }
+}
+
 // MARK: - Full-screen detection
 
 @MainActor

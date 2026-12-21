@@ -509,6 +509,14 @@ struct DockPositionEditor: View {
                              : "Where the dock would meet the notch it sits just below the menu bar. Elsewhere it sits flush with the top, over the menu bar.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                    if dock.edge != .top && !(dock.edge == .bottom && dock.swapWithSystemDock) {
+                        // v1.3: never under a visible macOS Dock
+                        Picker("When the macOS Dock is visible", selection: $dock.whenSystemDockVisible) {
+                            ForEach(SystemDockClash.allCases) { Text($0.title).tag($0) }
+                        }
+                        Text("Applies when the macOS Dock is on this edge with auto-hide off. “Sit beside it” needs Accessibility to find the Dock's ends; without it (or without room) the dock sits above.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if dock.edge == .bottom && dock.swapWithSystemDock {
                         Text("Centred in the macOS Dock's place while “Swap with the macOS Dock” is on (Behavior).")
                             .font(.caption).foregroundStyle(.secondary)
