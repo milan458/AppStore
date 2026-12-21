@@ -1,7 +1,7 @@
 # Harbor: PASSED
 branch: app/Harbor
-commit: bf27bae6af5774eeaf92c95737b0d20becff87a1
-date: 2026-12-21T04:55:33Z
+commit: 9821f0361d881d5222adad684878e9d548893617
+date: 2026-12-21T05:02:57Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 6ac80cd5c5d4123d30da7876e747e5cc
+Build description signature: 14ca6ed11fc58995834acbbc1197f19d
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/6ac80cd5c5d4123d30da7876e747e5cc.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/14ca6ed11fc58995834acbbc1197f19d.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -36,8 +36,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write Harbor.DependencyMetadataFileList
 51%: Planning Swift module Harbor (arm64)
 51%: Planning Swift module Harbor (x86_64)
-92%: Link Harbor (arm64)
-95%: Link Harbor (x86_64)
+92%: Link Harbor (x86_64)
+95%: Link Harbor (arm64)
 98%: Create universal binary Harbor
 98%: Generate Harbor.dSYM for Harbor
 99%: Register execution policy exception for Harbor
