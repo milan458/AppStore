@@ -224,14 +224,10 @@ final class ScriptRunner {
         let graceDeadline = DispatchTime.now() + 2
         let outFinished = outEOF.wait(timeout: graceDeadline) == .success
         let errFinished = errEOF.wait(timeout: graceDeadline) == .success
-        if !outFinished {
-            outPipe.fileHandleForReading.readabilityHandler = nil
-            try? outPipe.fileHandleForReading.close()
-        }
-        if !errFinished {
-            errPipe.fileHandleForReading.readabilityHandler = nil
-            try? errPipe.fileHandleForReading.close()
-        }
+        // Stop listening; the read ends close when the pipes are released. (Closing them here could
+        // race with a handler that is still running and raise an exception.)
+        if !outFinished { outPipe.fileHandleForReading.readabilityHandler = nil }
+        if !errFinished { errPipe.fileHandleForReading.readabilityHandler = nil }
 
         state.lock.lock()
         let o = String(decoding: state.outData, as: UTF8.self)
