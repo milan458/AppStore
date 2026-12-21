@@ -78,6 +78,7 @@ struct DogearCommands: Commands {
             Divider()
             Button("Save Current Browser Tab") { AppState.shared.quickSaveFromBrowser() }
             Button("Open Launcher") { AppState.shared.toggleLauncher() }
+                .keyboardShortcut("k", modifiers: .command)
         }
         CommandGroup(after: .importExport) {
             Button("Import Bookmarks…") { AppState.shared.showSettings(tab: .importExport) }

@@ -43,9 +43,9 @@ state; no notes beyond the description field; no visual (card) view.
 | Quick Find launcher, keyboard-only, open/copy | Anybox Quick Find; Shiori arrow-key navigation | anybox.app; peerlist listing |
 | Card / List / Compact views | Anybox (Cards, List, Icons); Raindrop (Grid, Headlines, List) | anybox.app; raindrop.io |
 | Copy as Markdown | Anybox and GoodLinks "copy as Markdown" | numericcitizen.me; goodlinks.app |
-| Read Later state + "opening marks as read" | GoodLinks (unread/read, Starred), Pinboard (to-read) | goodlinks.app; makerstack Pinboard review |
+| Read Later state with an "Open Next" button (oldest unread first) | GoodLinks (unread/read, Starred), Pinboard (to-read) | goodlinks.app; makerstack Pinboard review |
 | Duplicate finder with URL normalisation (http/https, www, trailing slash, tracking params, #fragment) | **Raindrop.io** Duplicates filter | help.raindrop.io/duplicates |
-| Broken-link checker with modes (404/410 only → + DNS failures → + server errors/timeouts), shown as a sidebar filter, flags treated as hints | Raindrop.io Broken links | help.raindrop.io/broken-links |
+| Broken-link checker using Raindrop's "Default" rule (404/410 or a host that no longer resolves; timeouts and 5xx are ignored), shown as a sidebar filter and a badge, flags treated as hints | Raindrop.io Broken links | help.raindrop.io/broken-links |
 | Search operators (`#tag`, `site:`, `in:`, `is:pinned`, `is:unread`) | Raindrop search by type/tag/domain; Pinboard tag-centric search | raindrop.io |
 | Saved Filters = saved searches, shown in the sidebar | Shiori Saved Filters; Anybox Smart Lists | shioriapp.io; anybox.app |
 | "Open all in collection" | Shiori Link Groups | extrabar.app docs |
@@ -63,8 +63,8 @@ state; no notes beyond the description field; no visual (card) view.
 * **Three views** switchable in the toolbar (and ⌘1/⌘2/⌘3): Cards (og:image previews), List (favicon,
   title, domain, tags, date), Compact (Table, the Pinboard-style dense view).
 * **Keyboard first:** ⌘N new, ⇧⌘V add from clipboard, ⌘K Quick Find inside the app, global
-  ⌃⌥D Quick Save (from browser) and ⌃⌥F Quick Find (both re-bindable), Return/double-click opens, Space
-  toggles inspector, ⌫ moves to Trash.
+  ⌃⌥D Quick Save (from browser) and ⌃⌥B Quick Find (both re-bindable in Settings › Capture),
+  Return/double-click opens, ⌥⌘I toggles the inspector, ⌘⌫ moves to Trash, ⌘1/2/3 switch views.
 * **Menu-bar popover** (Shiori's main surface): the current browser tab with a one-click Save, search,
   pinned bookmarks then recents.
 * **Floating panels** for Quick Save and Quick Find (Spotlight-style, close with Esc, return focus to
@@ -75,33 +75,37 @@ state; no notes beyond the description field; no visual (card) view.
 
 * SwiftPM executable, SwiftUI + AppKit, no third-party packages.
 * `Library` (Codable) holds bookmarks, collections, tag styles, saved filters and tombstones. Every
-  record has a UUID and `updatedAt`.
+  record has a UUID and `modifiedAt`.
 * Local store: `~/Library/Application Support/com.inertiaprojects.dogear/library.json`, written
   atomically with a 0.8 s debounce.
 * **Sync (no CloudKit).** Ad-hoc signed builds cannot use CloudKit, and Shiori-style server sync
   needs an account backend. Dogear instead syncs through a folder:
   * Default folder: `~/Library/Mobile Documents/com~apple~CloudDocs/Dogear/` when iCloud Drive exists;
     any folder (Dropbox, Google Drive, Syncthing, a NAS) can be chosen instead; or sync off.
-  * Each Mac writes **only its own file** `<Mac name>-<device id>.dogear.json`. No two Macs ever write
+  * Each Mac writes **only its own file** `library-<device id>.json` (the Mac's name is stored inside). No two Macs ever write
     the same file, so iCloud/Dropbox "conflicted copy" files cannot happen.
   * Every Mac reads all peers' files (polled every 5 s and on app activation, iCloud placeholders are
-    asked to download) and merges **per record**: newest `updatedAt` wins; deletions are tombstones
-    that beat older edits; tombstones are pruned after 90 days.
+    asked to download) and merges **per record**: newest `modifiedAt` wins; permanent deletions are
+    tombstones (`deleted = true`) that beat older edits. Tombstones are kept (not pruned) in v1 so an
+    offline Mac can never resurrect a deleted bookmark.
+  * Local-only bookkeeping (open count, link-check result) does not bump `modifiedAt`, so it can't
+    overwrite a real edit made on another Mac. Known limit: last-writer-wins is per bookmark, not per field.
   * Trash is a soft delete (`trashedAt`), so it syncs like any edit.
 * Metadata: `URLSession` GET + lightweight HTML parsing of `<title>`, `description`, `og:*`,
   `twitter:*`, `<link rel=icon/apple-touch-icon>`; images cached in memory and in
-  `~/Library/Caches/com.inertiaprojects.dogear/`.
-* Browser capture: `NSAppleScript` asks Safari / Safari TP / Orion (`current tab`) or Chromium browsers
+  `~/Library/Caches/com.inertiaprojects.dogear/images/` (not synced; each Mac fetches its own).
+* Browser capture: `NSAppleScript` asks Safari / Safari TP (`current tab`) or Chromium browsers
   — Chrome, Brave, Edge, Arc, Vivaldi, Opera, Chromium — (`active tab`) for URL + title. macOS asks the
   user once per browser (Automation permission). Firefox has no scripting: Dogear falls back to a URL on
-  the clipboard.
+  the clipboard, or the `dogear://add?url=…&title=…` bookmarklet (works in any browser).
 * Global hotkeys: Carbon `RegisterEventHotKey` (no Accessibility permission needed).
 * Launch at login: `SMAppService.mainApp`.
 
 ## 5. v1 scope (this build)
 
 - [x] Save: global Quick Save hotkey (front browser tab), menu-bar popover save, ⌘N sheet, paste
-      (⇧⌘V / ⌘V in list), drag & drop URLs onto the window or onto a collection.
+      (⇧⌘V), drag & drop URLs onto the window or onto a collection/tag/Pinned/Read Later,
+      `dogear://add` URL scheme + bookmarklet.
 - [x] Automatic metadata: title, description, favicon, og:image, site name; "Refresh metadata".
 - [x] Nested collections with icon + colour, tags with colours, pin, read later, notes.
 - [x] Fuzzy search with operators, Saved Filters, Quick Find launcher.
@@ -121,5 +125,6 @@ state; no notes beyond the description field; no visual (card) view.
 - Browser routing rules per tag (Shiori beta) and "Open with" defaults per collection.
 - A floating bookmarks bar ("dock") like Anybox Anydock — consider integrating with Harbor instead.
 - iOS companion reading the same sync folder via iCloud Drive.
-- Spotlight indexing, Shortcuts/AppIntents, URL scheme, Raycast/Alfred extensions.
+- Spotlight indexing, Shortcuts/AppIntents, Raycast/Alfred extensions.
+- Undo, arrow-key navigation in the card grid, per-field sync merge, tombstone pruning.
 - Sharing/public collections (needs a server).

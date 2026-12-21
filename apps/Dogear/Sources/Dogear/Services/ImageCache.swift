@@ -137,11 +137,14 @@ struct LetterTile: View {
     let text: String
     var size: CGFloat
 
-    var body: some View {
-        let letter = text.first.map { String($0).uppercased() } ?? "•"
+    private var hue: Double {
         var sum = 0
         for s in text.unicodeScalars { sum = (sum &* 31 &+ Int(s.value)) % 100_003 }
-        let hue = Double(sum % 360) / 360.0
+        return Double(sum % 360) / 360.0
+    }
+
+    var body: some View {
+        let letter = text.first.map { String($0).uppercased() } ?? "•"
         RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
             .fill(Color(hue: hue, saturation: 0.45, brightness: 0.75))
             .overlay(
