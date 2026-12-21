@@ -67,6 +67,27 @@ final class PreviewController {
     }
 }
 
+extension PreviewController {
+    /// v1.1: previews an open animation: the sample window appears with `effect`, stays a
+    /// moment, then fades away.
+    func playOpen(_ effect: OpenEffect, settings: VanishSettings) {
+        let size = CGSize(width: 520, height: 360)
+        let renderer = ImageRenderer(content: PreviewSampleView().frame(width: size.width, height: size.height))
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+        guard let image = renderer.cgImage else { return }
+        let screen = NSScreen.main ?? NSScreen.screens.first
+        let visible = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let cocoa = CGRect(x: visible.midX - size.width / 2 + 160, y: visible.midY - size.height / 2 + 40,
+                           width: size.width, height: size.height)
+        let axFrame = CGRect(x: cocoa.minX, y: ScreenGeometry.primaryMaxY - cocoa.maxY,
+                             width: cocoa.width, height: cocoa.height)
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && settings.reduceMotion != .ignore
+        OverlayController.shared.playAppear(reduce ? .fadeScale : effect.resolve(), image: image, frameAX: axFrame,
+                                            background: nil, backgroundAX: .null, duration: settings.duration,
+                                            preferMetal: settings.useMetal, standalone: true, holdAfter: 0.7)
+    }
+}
+
 /// A self-drawn fake window used for previews.
 struct PreviewSampleView: View {
     var body: some View {

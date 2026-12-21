@@ -160,6 +160,87 @@ enum Trigger: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+/// v1.1: effects for windows appearing (open animations).
+enum OpenEffect: String, CaseIterable, Codable, Identifiable {
+    case fadeScale
+    case unfold
+    case materialise
+    case random
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .fadeScale: return "Fade & Scale"
+        case .unfold: return "Unfold"
+        case .materialise: return "Materialise"
+        case .random: return "Random"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .fadeScale: return "arrow.up.left.and.arrow.down.right"
+        case .unfold: return "rectangle.expand.vertical"
+        case .materialise: return "sparkles"
+        case .random: return "shuffle"
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .fadeScale: return "Grows in gently from 90 %."
+        case .unfold: return "Opens out from a bright line, like a CRT warming up."
+        case .materialise: return "Assembles itself from flying pixels."
+        case .random: return "A different one each time."
+        }
+    }
+
+    func resolve() -> OpenEffect {
+        if self != .random { return self }
+        return [OpenEffect.fadeScale, .unfold, .materialise].randomElement() ?? .fadeScale
+    }
+}
+
+/// v1.1: effects for one app that replace the global choice (nil = use the global effect).
+struct AppEffectOverride: Codable, Equatable, Identifiable {
+    var bundleID: String
+    var close: EffectChoice?
+    var minimize: EffectChoice?
+    var quit: EffectChoice?
+
+    var id: String { bundleID }
+
+    init(bundleID: String) {
+        self.bundleID = bundleID
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bundleID = try c.decode(String.self, forKey: .bundleID)
+        // An effect this version doesn't know falls back to "Default".
+        close = try? c.decodeIfPresent(EffectChoice.self, forKey: .close)
+        minimize = try? c.decodeIfPresent(EffectChoice.self, forKey: .minimize)
+        quit = try? c.decodeIfPresent(EffectChoice.self, forKey: .quit)
+    }
+
+    func choice(for trigger: Trigger) -> EffectChoice? {
+        switch trigger {
+        case .close: return close
+        case .minimize: return minimize
+        case .quit: return quit
+        }
+    }
+
+    mutating func setChoice(_ choice: EffectChoice?, for trigger: Trigger) {
+        switch trigger {
+        case .close: close = choice
+        case .minimize: minimize = choice
+        case .quit: quit = choice
+        }
+    }
+}
+
 enum SnapshotRefresh: String, CaseIterable, Codable, Identifiable {
     case frequent
     case relaxed
@@ -224,6 +305,13 @@ struct VanishSettings: Codable, Equatable {
     var useMetal: Bool = true
     /// Bumped when new effects ship so they join an existing Random mix once.
     var effectsVersion: Int = 2
+    /// Play an effect when a window appears (off by default).
+    var openEnabled: Bool = false
+    var openEffect: OpenEffect = .fadeScale
+    /// Per-app effect overrides.
+    var appOverrides: [AppEffectOverride] = []
+    /// Hold ⌘W for up to ~80 ms while a fresh snapshot is taken (off by default).
+    var preciseCloseCapture: Bool = false
 
     init() {}
 
@@ -255,6 +343,10 @@ struct VanishSettings: Codable, Equatable {
             }
         }
         effectsVersion = 2
+        openEnabled = value(.openEnabled, d.openEnabled)
+        openEffect = value(.openEffect, d.openEffect)
+        appOverrides = value(.appOverrides, d.appOverrides)
+        preciseCloseCapture = value(.preciseCloseCapture, d.preciseCloseCapture)
         duration = value(.duration, d.duration)
         soundEnabled = value(.soundEnabled, d.soundEnabled)
         volume = value(.volume, d.volume)
@@ -266,6 +358,15 @@ struct VanishSettings: Codable, Equatable {
         hasCompletedOnboarding = value(.hasCompletedOnboarding, d.hasCompletedOnboarding)
         useMetal = value(.useMetal, d.useMetal)
         duration = min(max(duration, 0.3), 3.0)
+    }
+
+    /// The effect for `trigger` in the app `bundleID`: its override, else the global choice.
+    func choice(for trigger: Trigger, bundleID: String?) -> EffectChoice {
+        if let id = bundleID, let entry = appOverrides.first(where: { $0.bundleID == id }),
+           let choice = entry.choice(for: trigger) {
+            return choice
+        }
+        return choice(for: trigger)
     }
 
     func choice(for trigger: Trigger) -> EffectChoice {

@@ -13,8 +13,9 @@ import CoreGraphics
 /// Optional "precise ⌘W capture" (off by default): the tap holds a ⌘W key-down (and any key
 /// events that follow it) for at most `holdDeadline` while the main thread takes a fresh
 /// snapshot, then re-posts them in order. A watchdog on the tap thread releases the events if
-/// the capture runs over time, and hold mode switches itself off for the session after a system
-/// tap timeout, a stalled main thread or repeated overruns.
+/// the capture runs over time (or the main thread hasn't picked the hold up within 60 ms), and
+/// hold mode switches itself off for the session after a system tap timeout or three
+/// overruns in a row.
 @MainActor
 final class InputMonitor {
     enum Intent {
@@ -343,8 +344,8 @@ final class TapCore: @unchecked Sendable {
         let ackTimer = Timer(timeInterval: ackDeadline, repeats: false) { [weak self] _ in
             guard let self = self, self.holding, self.holdSerial == serial else { return }
             if !self.isAcknowledged(serial) {
+                // Main thread is busy: holding longer would not help. Counts as an overrun.
                 self.release(serial: serial, timedOut: true)
-                self.trip("Vanish’s main thread did not respond in time, so ⌘W is no longer held.")
             }
         }
         let watchdog = Timer(timeInterval: holdDeadline, repeats: false) { [weak self] _ in
@@ -362,7 +363,7 @@ final class TapCore: @unchecked Sendable {
         if timedOut {
             overruns += 1
             if overruns >= 3 {
-                trip("Snapshots took longer than \(Int(holdDeadline * 1000)) ms three times in a row.")
+                trip("Snapshots took longer than \(Int(holdDeadline * 1000)) ms three times in a row, so ⌘W is no longer held.")
             }
         } else {
             overruns = 0

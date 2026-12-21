@@ -66,6 +66,8 @@ final class WindowTracker {
     private var timer: Timer?
     private var pruneTimer: Timer?
     private var observeAttempts: [pid_t: Int] = [:]
+    /// Captures in progress per window, with everyone waiting for them (dedupes ⌘W + hold).
+    private var inFlight: [CGWindowID: [(Bool) -> Void]] = [:]
     /// At most this many windows keep a snapshot, and together at most `maxSnapshotBytes`.
     private let maxCachedSnapshots = 8
     private let maxSnapshotBytes = 96 * 1024 * 1024
@@ -157,6 +159,11 @@ final class WindowTracker {
         records.removeAll()
         captureTokens.removeAll()
         hiddenPIDs.removeAll()
+        let waiting = inFlight.values.flatMap { $0 }
+        inFlight.removeAll()
+        for waiter in waiting {
+            waiter(false)
+        }
     }
 
     // MARK: - Queries
@@ -390,17 +397,29 @@ final class WindowTracker {
         if let frame = AX.frame(record.element) {
             record.axFrame = frame
         }
+        let id = record.windowID
+        if inFlight[id] != nil {
+            if let done = completion {
+                inFlight[id]?.append(done)
+            }
+            return
+        }
+        inFlight[id] = completion.map { [$0] } ?? []
         let cocoa = ScreenGeometry.cocoaRect(fromAX: record.axFrame)
         let scale = ScreenGeometry.screen(for: cocoa)?.backingScaleFactor ?? 2
-        capturer.capture(windowID: record.windowID, pointSize: record.axFrame.size, scale: scale) { [weak self, weak record] image in
-            guard let self = self, let record = record, let image = image else {
-                completion?(false)
-                return
+        capturer.capture(windowID: id, pointSize: record.axFrame.size, scale: scale) { [weak self, weak record] image in
+            guard let self = self else { return }
+            let waiters = self.inFlight.removeValue(forKey: id) ?? []
+            var ok = false
+            if let record = record, let image = image {
+                record.snapshot = image
+                record.snapshotDate = Date()
+                self.trimCache(keeping: record)
+                ok = true
             }
-            record.snapshot = image
-            record.snapshotDate = Date()
-            self.trimCache(keeping: record)
-            completion?(true)
+            for waiter in waiters {
+                waiter(ok)
+            }
         }
     }
 

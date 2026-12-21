@@ -4,6 +4,7 @@ import SwiftUI
 /// Actions the SwiftUI screens can ask the app to perform.
 struct AppActions {
     var preview: (EffectKind) -> Void
+    var previewOpen: (OpenEffect) -> Void
     var showOnboarding: () -> Void
     var finishOnboarding: () -> Void
     var showSettings: () -> Void
@@ -31,6 +32,10 @@ final class AppController: WindowTrackerDelegate {
 
     lazy var actions = AppActions(
         preview: { [weak self] kind in self?.preview(kind) },
+        previewOpen: { [weak self] effect in
+            guard let self = self else { return }
+            PreviewController.shared.playOpen(effect, settings: self.store.settings)
+        },
         showOnboarding: { [weak self] in self?.showOnboarding() },
         finishOnboarding: { [weak self] in self?.finishOnboarding() },
         showSettings: { [weak self] in self?.showSettings() }
@@ -47,6 +52,11 @@ final class AppController: WindowTrackerDelegate {
         }
         input.onKeyIntent = { [weak self] intent in self?.handleKeyIntent(intent) }
         input.onMouseDown = { [weak self] point in self?.handleMouseDown(point) }
+        input.onHoldBegan = { [weak self] serial in self?.handleHold(serial) }
+        input.onHoldDisabled = { [weak self] reason in
+            NSLog("Vanish: precise ⌘W capture switched off: %@", reason)
+            self?.store.objectWillChange.send()
+        }
 
         menuBar.controller = self
         menuBar.install()
@@ -64,6 +74,7 @@ final class AppController: WindowTrackerDelegate {
                     self.lastActiveEnd[self.currentFrontPID] = Date()
                 }
                 self.currentFrontPID = app.processIdentifier
+                self.updateHoldPolicy()
             }
         }
 
@@ -98,11 +109,52 @@ final class AppController: WindowTrackerDelegate {
             input.stop()
             tracker.stop()
         }
+        updateHoldPolicy()
         menuBar.refreshIcon()
+    }
+
+    /// Tells the event tap whether it may hold ⌘W right now (precise capture).
+    func updateHoldPolicy() {
+        let s = store.settings
+        var allowed = s.enabled && s.closeEnabled && s.preciseCloseCapture
+            && permissions.accessibility && permissions.screenRecording && tracker.isRunning
+        if allowed {
+            let pid = currentFrontPID
+            if pid == ownPID || pid <= 0 {
+                allowed = false
+            } else if let id = tracker.bundleID(for: pid), s.excludedBundleIDs.contains(id) {
+                allowed = false
+            }
+        }
+        input.setHoldAllowed(allowed)
+    }
+
+    var preciseCaptureDisabledReason: String? {
+        return input.holdDisabledReason
+    }
+
+    func resetPreciseCapture() {
+        input.resetHoldWatchdog()
+        updateHoldPolicy()
+        store.objectWillChange.send()
+    }
+
+    /// ⌘W is being held by the event tap: take a fresh snapshot, then let it through.
+    private func handleHold(_ serial: Int) {
+        guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ownPID,
+              let record = tracker.focusedRecord(pid: front.processIdentifier) else {
+            input.releaseHold(serial)
+            return
+        }
+        recentIntents[front.processIdentifier] = Date()
+        tracker.captureNow(record) { [weak self] _ in
+            self?.input.releaseHold(serial)
+        }
     }
 
     private func settingsChanged() {
         tracker.purgeExcludedSnapshots()
+        updateHoldPolicy()
         tracker.refreshInterval = store.settings.snapshotRefresh.interval
         menuBar.setVisible(store.settings.showMenuBarIcon)
         menuBar.refreshIcon()
@@ -225,6 +277,19 @@ final class AppController: WindowTrackerDelegate {
     }
 
     func trackerWindowDidAppear(_ record: WindowRecord) {
+        let s = store.settings
+        guard s.enabled, s.openEnabled, record.pid != ownPID else { return }
+        if let id = tracker.bundleID(for: record.pid), s.excludedBundleIDs.contains(id) { return }
+        guard !tracker.isHidden(pid: record.pid) else { return }
+        // Only for the app being used, or one that has just launched.
+        let app = NSRunningApplication(processIdentifier: record.pid)
+        let launchedRecently = app?.launchDate.map { Date().timeIntervalSince($0) < 10 } ?? false
+        guard currentFrontPID == record.pid || launchedRecently else { return }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && s.reduceMotion != .ignore { return }
+        guard OverlayController.shared.activeCount < 6 else { return }
+        AppearController.shared.windowAppeared(record, effect: s.openEffect, duration: s.duration,
+                                               preferMetal: s.useMetal, capturer: tracker.capturer,
+                                               allowDialogs: s.animateDialogs)
     }
 
     func trackerWindowDidMinimize(_ record: WindowRecord) {
@@ -280,7 +345,7 @@ final class AppController: WindowTrackerDelegate {
 
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if reduce && s.reduceMotion == .disable { return false }
-        let kind = s.choice(for: trigger).resolve(pool: s.randomPool)
+        let kind = s.choice(for: trigger, bundleID: bundleID).resolve(pool: s.randomPool)
         let gentle = reduce && s.reduceMotion == .gentle
 
         let frame = ScreenGeometry.cocoaRect(fromAX: record.axFrame)

@@ -124,6 +124,38 @@ final class OverlayController {
         }
     }
 
+    /// v1.1: a fresh transparent, click-through overlay panel covering `screenFrame`, with a
+    /// plain container view (same settings as `play`). Used by open animations.
+    func makeOverlayPanel(_ screenFrame: CGRect) -> OverlayPanel? {
+        guard screenFrame.width >= 4, screenFrame.height >= 4 else { return nil }
+        let panel = OverlayPanel(contentRect: screenFrame,
+                                 styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered,
+                                 defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+        panel.hidesOnDeactivate = false
+        panel.setFrame(screenFrame, display: false)
+        let view = NSView(frame: NSRect(origin: .zero, size: screenFrame.size))
+        view.wantsLayer = true
+        panel.contentView = view
+        return panel
+    }
+
+    func registerActive(_ panel: NSPanel) {
+        active.append(panel)
+    }
+
+    func unregisterActive(_ panel: NSPanel) {
+        active.removeAll { $0 === panel }
+    }
+
     /// The GPU version of a style, if there is one.
     static func metalEffect(for style: RenderStyle) -> MetalEffect? {
         switch style {

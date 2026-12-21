@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case effects
+    case perApp
     case general
     case apps
     case sound
@@ -14,6 +15,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .effects: return "Effects"
+        case .perApp: return "Per-App Effects"
         case .general: return "General"
         case .apps: return "Excluded Apps"
         case .sound: return "Sound"
@@ -25,6 +27,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .effects: return "sparkles"
+        case .perApp: return "square.stack.3d.up"
         case .general: return "gearshape"
         case .apps: return "app.badge.checkmark"
         case .sound: return "speaker.wave.2"
@@ -70,6 +73,7 @@ struct SettingsRootView: View {
     private var detail: some View {
         switch section ?? .effects {
         case .effects: EffectsPage(store: store, actions: actions)
+        case .perApp: PerAppEffectsPage(store: store, actions: actions)
         case .general: GeneralPage(store: store)
         case .apps: ExcludedAppsPage(store: store)
         case .sound: SoundPage(store: store, actions: actions)
@@ -150,6 +154,8 @@ struct EffectsPage: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            OpenEffectsSection(store: store, actions: actions)
         }
     }
 }
@@ -327,10 +333,11 @@ struct GeneralPage: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                PreciseCaptureSection(store: store)
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
-            .frame(minHeight: 560)
+            .frame(minHeight: 1020)
         }
         .onAppear { launchAtLogin = LoginItem.isEnabled }
     }
