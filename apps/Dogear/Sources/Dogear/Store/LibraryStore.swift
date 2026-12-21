@@ -227,12 +227,23 @@ final class LibraryStore: ObservableObject {
         return names.joined(separator: " › ")
     }
 
+    /// Memoised URL normalisation (parsing every URL on each lookup is slow for big libraries).
+    private var keyMemo: [String: String] = [:]
+
+    func urlKey(_ url: String) -> String {
+        if let k = keyMemo[url] { return k }
+        let k = URLNormalizer.key(url)
+        if keyMemo.count > 50_000 { keyMemo.removeAll() }
+        keyMemo[url] = k
+        return k
+    }
+
     func existing(urlKey key: String) -> Bookmark? {
-        live.first { URLNormalizer.key($0.url) == key }
+        live.first { urlKey($0.url) == key }
     }
 
     func duplicateGroups() -> [[Bookmark]] {
-        let grouped = Dictionary(grouping: live) { URLNormalizer.key($0.url) }
+        let grouped = Dictionary(grouping: live) { urlKey($0.url) }
         return grouped.values.filter { $0.count > 1 }
             .map { $0.sorted { $0.createdAt < $1.createdAt } }
             .sorted { $0[0].displayTitle.localizedCaseInsensitiveCompare($1[0].displayTitle) == .orderedAscending }
@@ -319,7 +330,7 @@ final class LibraryStore: ObservableObject {
     @discardableResult
     func addURLs(_ urls: [String], collectionID: UUID? = nil, tags: [String] = [], readLater: Bool = false) -> Int {
         var newIDs: [UUID] = []
-        var keys = Set(live.map { URLNormalizer.key($0.url) })
+        var keys = Set(live.map { urlKey($0.url) })
         for u in urls {
             let k = URLNormalizer.key(u)
             if keys.contains(k) { continue }
@@ -612,7 +623,7 @@ final class LibraryStore: ObservableObject {
 
     func importItems(_ items: [ImportedItem], into parentID: UUID?, folderName: String?) -> ImportSummary {
         var summary = ImportSummary()
-        var keys = Set(live.map { URLNormalizer.key($0.url) })
+        var keys = Set(live.map { urlKey($0.url) })
         var newIDs: [UUID] = []
 
         var root = parentID
