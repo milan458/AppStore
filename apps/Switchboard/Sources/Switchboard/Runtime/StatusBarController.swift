@@ -66,6 +66,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func configure(_ item: NSStatusItem, for bar: BarItem) {
+        // A ⌘-drag out of the menu bar hides the item; visibility is controlled from the editor instead.
+        if !item.isVisible { item.isVisible = true }
         applyAppearance(bar, to: item)
         item.button?.identifier = NSUserInterfaceItemIdentifier(bar.id.uuidString)
         item.button?.toolTip = bar.name

@@ -606,7 +606,7 @@ struct BarItem: Codable, Identifiable, Equatable {
 
 struct AppSettings: Codable, Equatable {
     var showControlItem: Bool = true
-    var launcherHotkey: KeyCombo? = KeyCombo(keyCode: 49, modifiers: NSEvent.ModifierFlags([.option, .command]).rawValue)
+    var launcherHotkey: KeyCombo? = KeyCombo(keyCode: 49, modifiers: NSEvent.ModifierFlags([.control, .option]).rawValue)
     var outputAutoCloseSeconds: Double = 10
     var onboardingDone: Bool = false
     var notifyOnFailure: Bool = true

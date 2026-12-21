@@ -108,7 +108,7 @@ struct OnboardingView: View {
                 FeatureLine(symbol: "menubar.rectangle", title: "Custom menus", detail: "Icons, submenus, headers and separators — as many items as you like.")
                 FeatureLine(symbol: "bolt.fill", title: "Real actions", detail: "Apps, files, deep links, shell, AppleScript, Shortcuts, keystrokes, snippets, system toggles, chains.")
                 FeatureLine(symbol: "text.alignleft", title: "Live output", detail: "Show a script's output right in the menu bar, refreshed on a timer.")
-                FeatureLine(symbol: "keyboard", title: "Hotkeys & search", detail: "Give any action a global shortcut, or press ⌥⌘Space to search them all.")
+                FeatureLine(symbol: "keyboard", title: "Hotkeys & search", detail: "Give any action a global shortcut, or press ⌃⌥Space to search them all.")
             }
             Spacer()
         }

@@ -146,7 +146,7 @@ struct SettingsView: View {
                 LabeledContent("Global shortcut") {
                     ShortcutField(combo: settings.launcherHotkey)
                 }
-                HelpText("Opens a search panel for every action in every menu. Default ⌥⌘Space.")
+                HelpText("Opens a search panel for every action in every menu. Default ⌃⌥Space.")
             }
             Section("Script Output") {
                 Stepper(value: settings.outputAutoCloseSeconds, in: 0...120, step: 5) {
