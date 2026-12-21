@@ -281,3 +281,20 @@ Every widget's right-click menu: **Open…**, its own actions, **Size ▸**, **S
 - Widgets that need new data sources seen in the competitor's catalogue (stocks, email unread, social follower counts, revenue) — out of scope (local only).
 - The vertical-dock variants reuse the small layout; dedicated tall layouts could follow.
 - Tile size itself is still per dock (Docks › Appearance). Data-dense tiles read best at 56–64 pt.
+
+## 10. More widgets (56 widget types in total)
+
+Milan pointed out that Harbor had 25 widgets while CoolDock advertises 130+. That number counts every size and style of a widget, and their account-connected ones. Harbor's 25 types already came in three sizes each (75 tiles, plus the clock, weather, calendar and progress styles). This batch adds 31 new local types, which makes 56 types and 168 size variants. All are local: no accounts, and no network except the public-IP lookup, which only runs on a click.
+
+Code lives in `Widgets/Extra/`. `WidgetKindExtra.swift` holds one metadata table (`WidgetMeta`: title, symbol, gallery category, blurb, popover size, keyboard) and two shared tile layouts: `SimpleTile` (glyph + value; a ring when it has progress) and `GaugeTile` (ring, sparkline or bar). The older `switch` statements fall through to this table, so a new widget touches three places: the enum case, the table row, and its tile/detail views. The gallery gained two categories, **Focus & Health** and **Developer**.
+
+| Group | Widgets |
+|---|---|
+| Time | **Stopwatch** (laps), **Timer** (presets 1–60 min, chime + notification), **Countdown** (days to your dates, `countdowns.json`), **Month Calendar** (grid, no permission), **Moon Phase** (computed from the synodic month), **Date & Week** (week number, day of year, quarter, ISO date) |
+| System | **CPU**, **Memory**, **Disk Space**, **Network Speed**, **Mac Battery** (single-stat tiles on `SystemStats`), **IP Address** (local via `getifaddrs`; public from api.ipify.org on click), **Running Apps** (switch to or quit), **Keep Awake** (one-tap, shares the Quick Toggles assertion) |
+| Focus & Health | **Breathing** (box, 4-7-8, 5-5), **Eye Rest** (20-20-20 reminders, only while on a dock), **Habits** (daily ticks and streaks, `habits.json`), **Daily Quote** (31 bundled public-domain lines and proverbs) |
+| Productivity | **Counter** (click the small tile to add one, `counters.json`), **To-Do** (local list, `todos.json`), **Metronome** (30–240 BPM) |
+| Utilities | **Password Generator**, **QR Code** (CoreImage), **Text Tools** (case, trim, sort lines, counts), **Randomizer** (die, coin, range, UUID), **Lorem Ipsum** |
+| Developer | **Unix Time**, **Hash** (MD5, SHA-1, SHA-256 via CryptoKit), **JSON Formatter**, **Number Base**, **Encode / Decode** (Base64, URL) |
+
+Still later: per-widget context-menu actions and Customize settings for the new widgets, bespoke wide layouts for the tool widgets (they share `SimpleTile`), and anything that needs an account.

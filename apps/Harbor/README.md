@@ -147,6 +147,18 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - [ ] While panned, hover an app (magnification and label line up with the icon under the pointer), click it, open a widget popover (anchored to the right tile) and a window preview (above the right icon).
 - [ ] Same on a left- or right-edge dock with many items (pans vertically).
 
+### 6d. New: 31 more widgets (56 in total)
+
+Open the Widget Gallery (the **+** tile). There are two new category chips, **Focus & Health** and **Developer**, and every new widget shows Small, Medium and Wide previews.
+
+- [ ] **Time**: Stopwatch (start, lap, reset; the tile keeps counting), Timer (pick 1 min, wait for the chime and notification), Countdown (add a date; the tile shows days to go), Month Calendar (today is highlighted; arrows change month), Moon Phase, Date & Week (copy buttons work).
+- [ ] **System**: CPU, Memory, Disk Space, Network Speed and Mac Battery tiles show live numbers that match System Stats. IP Address lists local addresses; **Show Public IP** fetches it only when clicked. Running Apps: click an app to switch, Quit closes it. Keep Awake: the small tile toggles with one click and matches the Quick Toggles button.
+- [ ] **Focus & Health**: Breathing (Start; the circle grows on Inhale and shrinks on Exhale), Eye Rest (turn on, set 5 min, wait for the notification), Habits (add, tick today, streak shows 1), Daily Quote (Another, Copy).
+- [ ] **Productivity**: Counter (click the small tile to add one; medium has − and +), To-Do (add, tick on the tile, Clear Done), Metronome (Start ticks; the slider changes tempo while running).
+- [ ] **Utilities**: Password Generator (length and options regenerate it), QR Code (type a link, scan it with a phone, Copy Image pastes into Preview), Text Tools, Randomizer, Lorem Ipsum.
+- [ ] **Developer**: Unix Time (paste a timestamp in seconds or milliseconds), Hash (check "abc" → MD5 `900150983cd24fb0d6963f7d28e17f72`), JSON Formatter (Pretty, Minify, an error line for bad JSON), Number Base (255 decimal → FF), Encode / Decode (Base64 and URL round-trip).
+- [ ] Quit and relaunch: countdowns, habits, counters and to-dos are kept.
+
 ### 6c. New in v1.2: widget redesign
 Tip: Docks › Appearance › Tile size 56–64 makes the dense tiles easiest to read.
 
