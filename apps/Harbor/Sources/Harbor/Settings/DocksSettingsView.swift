@@ -439,11 +439,7 @@ struct DockItemRow: View {
         case .app, .folder, .file:
             Image(nsImage: IconCache.icon(forPath: item.path)).resizable()
         case .widget:
-            Image(systemName: item.widget.symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(WidgetStyle.gradient(for: item.widget)))
+            GlyphWell(symbol: item.widget.symbol, tint: item.widget.accent, side: 24)
         case .link: Image(systemName: "link.circle.fill").resizable().foregroundStyle(Color.accentColor)
         case .group: Image(systemName: "square.grid.2x2.fill").resizable().foregroundStyle(Color.accentColor)
         case .separator: Image(systemName: "poweron").resizable().aspectRatio(contentMode: .fit).foregroundStyle(.secondary)

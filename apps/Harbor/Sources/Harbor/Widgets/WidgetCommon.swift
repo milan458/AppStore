@@ -75,11 +75,7 @@ struct WidgetHeader<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(WidgetStyle.gradient(for: kind)))
+            GlyphWell(symbol: kind.symbol, tint: kind.accent, side: 24)
             Text(kind.title).font(.headline)
             Spacer()
             trailing

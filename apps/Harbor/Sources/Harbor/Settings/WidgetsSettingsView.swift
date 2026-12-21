@@ -51,7 +51,7 @@ struct WidgetsSettingsView: View {
             Section("Widget gallery") {
                 Text("Add any widget to a dock. Click a widget in the dock to open its panel; right-click for its size, style and actions.")
                     .font(.caption).foregroundStyle(.secondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 10)], spacing: 10) {
                     ForEach(WidgetKind.allCases) { kind in
                         WidgetGalleryCell(kind: kind)
                     }
@@ -92,13 +92,13 @@ struct WidgetGalleryCell: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(WidgetStyle.gradient(for: kind)))
+            // v1.3.1: the live small tile in the active theme, instead of the v1.1 coloured icon.
+            WidgetTile(kind: kind, size: .small, tile: 40, isPreview: true)
+                .frame(width: 40, height: 40)
+                .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 1) {
-                Text(kind.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Text(kind.title).font(.system(size: 12, weight: .medium))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(kind.category).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
