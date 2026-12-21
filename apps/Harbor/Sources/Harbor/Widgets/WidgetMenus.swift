@@ -112,8 +112,7 @@ struct AddWidgetTile: View {
                 .font(.system(size: tile * 0.24, weight: .semibold))
                 .foregroundStyle(Color.white.opacity(hover ? 0.95 : 0.6))
         }
-        .padding(vertical ? 2 : 0)
-        .padding(.vertical, vertical ? 0 : tile * 0.12)
+        .padding(vertical ? .horizontal : .vertical, tile * 0.12)
         .onHover { hover = $0 }
         .help("Add a widget")
     }
