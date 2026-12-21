@@ -1,7 +1,7 @@
 # Dogear: PASSED
 branch: main
-commit: 37a717c1f048980ab46175aa78bc2089e0750393
-date: 2026-12-21T09:45:01Z
+commit: c7757569b96ad9851bc690a4eb9a119ee331b49c
+date: 2026-12-21T10:10:49Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 6ee5e8728a572d01a6a7ff5a4c37a79f
+Build description signature: 49926d555ca9a5488de02ea3a09ed9e0
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/6ee5e8728a572d01a6a7ff5a4c37a79f.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/49926d555ca9a5488de02ea3a09ed9e0.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -24,8 +24,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Write Dogear.SwiftFileList (x86_64)
 0%: Write Dogear_const_extract_protocols.json (x86_64)
+0%: Write Dogear.SwiftFileList (x86_64)
 0%: Write Dogear.LinkFileList (x86_64)
 0%: Write Dogear-OutputFileMap.json (x86_64)
 0%: Write Dogear_const_extract_protocols.json (arm64)
@@ -34,8 +34,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Write Dogear-OutputFileMap.json (arm64)
 0%: Write Dogear.DependencyStaticMetadataFileList
 0%: Write Dogear.DependencyMetadataFileList
-51%: Planning Swift module Dogear (x86_64)
 51%: Planning Swift module Dogear (arm64)
+51%: Planning Swift module Dogear (x86_64)
 91%: Link Dogear (arm64)
 94%: Link Dogear (x86_64)
 98%: Create universal binary Dogear
