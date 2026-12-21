@@ -78,6 +78,15 @@ final class HarborStore: ObservableObject {
         }
     }
 
+    /// True if an enabled dock shows this widget. Background services use it so
+    /// nothing polls (or triggers a permission prompt) for widgets the user hasn't added.
+    func hasWidget(_ kind: WidgetKind) -> Bool {
+        if state.settings.docksHidden { return false }
+        return state.docks.contains { dock in
+            dock.enabled && dock.items.contains { $0.kind == .widget && $0.widget == kind }
+        }
+    }
+
     // MARK: Profiles
 
     func applyProfile(_ profileID: UUID) {

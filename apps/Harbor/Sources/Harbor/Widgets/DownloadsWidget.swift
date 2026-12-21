@@ -25,7 +25,11 @@ final class DownloadsService: ObservableObject {
     func start() {
         guard timer == nil else { return }
         let t = Timer(timeInterval: 15, repeats: true) { _ in
-            MainActor.assumeIsolated { DownloadsService.shared.reload() }
+            MainActor.assumeIsolated {
+                if HarborStore.shared.hasWidget(.downloads) {
+                    DownloadsService.shared.reload()
+                }
+            }
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t

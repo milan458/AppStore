@@ -48,6 +48,8 @@ final class ClipboardStore: ObservableObject {
         let pb = NSPasteboard.general
         guard pb.changeCount != lastChange else { return }
         lastChange = pb.changeCount
+        // Only record history while a Clipboard widget is in an enabled dock.
+        guard HarborStore.shared.hasWidget(.clipboard) else { return }
         if skipChange == pb.changeCount { return }
         let settings = HarborStore.shared.widgets
         let types = pb.types ?? []

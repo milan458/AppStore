@@ -25,12 +25,16 @@ final class NowPlayingService: ObservableObject {
         guard timer == nil else { return }
         let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.refresh()
+                if HarborStore.shared.hasWidget(.nowPlaying) {
+                    self?.refresh()
+                }
             }
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
-        refresh()
+        if HarborStore.shared.hasWidget(.nowPlaying) {
+            refresh()
+        }
     }
 
     private func isRunning(_ bundleID: String) -> Bool {
