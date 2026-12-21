@@ -70,6 +70,7 @@ struct WidgetTile: View {
         case .currency: CurrencyTile(ctx: ctx)
         case .calculator: CalculatorTile(ctx: ctx)
         case .bluetooth: BluetoothTile(ctx: ctx)
+        default: ExtraWidgetTile(ctx: ctx)
         }
     }
 }
@@ -106,6 +107,7 @@ struct WidgetDetailView: View {
             case .currency: CurrencyDetail()
             case .calculator: CalculatorDetail()
             case .bluetooth: BluetoothDetail()
+            default: ExtraWidgetDetail(kind: kind)
             }
         }
     }

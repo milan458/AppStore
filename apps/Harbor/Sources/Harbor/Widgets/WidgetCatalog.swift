@@ -39,6 +39,8 @@ enum WidgetCategory: String, CaseIterable, Identifiable {
     case files = "Files"
     case utilities = "Utilities"
     case info = "Weather & Info"
+    case health = "Focus & Health"
+    case developer = "Developer"
 
     var id: String { rawValue }
 
@@ -51,6 +53,8 @@ enum WidgetCategory: String, CaseIterable, Identifiable {
         case .files: return "folder"
         case .utilities: return "wrench.and.screwdriver"
         case .info: return "cloud.sun"
+        case .health: return "heart"
+        case .developer: return "chevron.left.forwardslash.chevron.right"
         }
     }
 }
@@ -71,6 +75,7 @@ extension WidgetKind {
         case .clipboard, .shelf, .downloads, .bookmarks, .search: return .files
         case .colorPicker, .converter, .emoji, .calculator: return .utilities
         case .weather, .currency: return .info
+        default: return extraMeta?.gallery ?? .utilities
         }
     }
 
@@ -112,6 +117,7 @@ extension WidgetKind {
         case .colorPicker, .emoji: return Color(red: 0.85, green: 0.50, blue: 1.0)
         case .converter, .calculator: return Color(red: 1.0, green: 0.62, blue: 0.22)
         case .currency: return Color(red: 0.35, green: 0.85, blue: 0.50)
+        default: return extraMeta?.accent ?? Color(red: 0.85, green: 0.50, blue: 1.0)
         }
     }
 
@@ -165,6 +171,7 @@ extension WidgetKind {
         case .currency: return "Exchange rates, offline after first load"
         case .calculator: return "Last result and history"
         case .bluetooth: return "Battery rings for AirPods, mouse, keyboard"
+        default: return extraMeta?.blurb ?? ""
         }
     }
 

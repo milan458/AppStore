@@ -32,6 +32,8 @@ enum WidgetStyle {
             colors = [Color(red: 0.95, green: 0.42, blue: 0.36), Color(red: 0.78, green: 0.25, blue: 0.30)]
         case "Files & Clipboard":
             colors = [Color(red: 0.20, green: 0.66, blue: 0.62), Color(red: 0.10, green: 0.45, blue: 0.48)]
+        case "Developer Tools":
+            colors = [Color(red: 0.96, green: 0.58, blue: 0.20), Color(red: 0.80, green: 0.36, blue: 0.12)]
         default:
             colors = [Color(red: 0.62, green: 0.38, blue: 0.95), Color(red: 0.42, green: 0.22, blue: 0.78)]
         }

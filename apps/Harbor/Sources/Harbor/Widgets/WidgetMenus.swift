@@ -278,6 +278,8 @@ struct WidgetKindMenuItems: View {
             Button("Clear History") { CalculatorModel.shared.clearHistory() }
         case .bluetooth:
             Button("Refresh Batteries") { BluetoothBatteryService.shared.refresh(full: true) }
+        default:
+            EmptyView()
         }
     }
 }
