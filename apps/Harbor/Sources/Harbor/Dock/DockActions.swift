@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What happens when tiles are clicked, dropped on, or used from the context menu.
 @MainActor
@@ -97,6 +98,79 @@ enum DockActions {
 
     static func showSettings(dockID: UUID?) {
         AppDelegate.shared?.showSettings(section: .docks, dockID: dockID)
+    }
+}
+
+/// Drag-to-reorder support: tiles carry their item ID with a private type.
+enum DockDrag {
+    static let typeID = "com.inertiaprojects.harbor.dock-item"
+    static let type = UTType(exportedAs: "com.inertiaprojects.harbor.dock-item", conformingTo: .data)
+
+    static func provider(for itemID: UUID) -> NSItemProvider {
+        let provider = NSItemProvider()
+        let text = itemID.uuidString
+        provider.registerDataRepresentation(forTypeIdentifier: typeID, visibility: .ownProcess) { completion in
+            completion(text.data(using: .utf8), nil)
+            return nil
+        }
+        return provider
+    }
+
+    /// Returns true if the providers carried a Harbor item (and handles the move).
+    static func handle(_ providers: [NSItemProvider], toDock dockID: UUID, near targetID: UUID?) -> Bool {
+        guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(typeID) }) else { return false }
+        _ = provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
+            guard let data = data, let text = String(data: data, encoding: .utf8), let id = UUID(uuidString: text) else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    DockActions.moveItem(id, toDock: dockID, near: targetID)
+                }
+            }
+        }
+        return true
+    }
+}
+
+extension DockDrag {
+    /// Dropping a Harbor tile on the Trash tile removes it from its dock.
+    static func handleRemove(_ providers: [NSItemProvider]) -> Bool {
+        guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(typeID) }) else { return false }
+        _ = provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
+            guard let data = data, let text = String(data: data, encoding: .utf8), let id = UUID(uuidString: text) else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let store = HarborStore.shared
+                    var docks = store.state.docks
+                    for i in docks.indices {
+                        docks[i].items.removeAll { $0.id == id && $0.kind != .trash }
+                    }
+                    store.state.docks = docks
+                    NSSound(named: NSSound.Name("Pop"))?.play()
+                }
+            }
+        }
+        return true
+    }
+}
+
+extension DockActions {
+    /// Moves an item within a dock or between docks. Moving right lands after the target, otherwise before.
+    static func moveItem(_ id: UUID, toDock dockID: UUID, near targetID: UUID?) {
+        if targetID == id { return }
+        let store = HarborStore.shared
+        var docks = store.state.docks
+        guard let src = docks.firstIndex(where: { $0.items.contains { $0.id == id } }),
+              let srcIndex = docks[src].items.firstIndex(where: { $0.id == id }),
+              let dst = docks.firstIndex(where: { $0.id == dockID }) else { return }
+        let originalTarget = targetID.flatMap { t in docks[dst].items.firstIndex { $0.id == t } }
+        let item = docks[src].items.remove(at: srcIndex)
+        if let t = targetID, let ti = docks[dst].items.firstIndex(where: { $0.id == t }) {
+            let movingRight = src == dst && (originalTarget ?? 0) > srcIndex
+            docks[dst].items.insert(item, at: movingRight ? ti + 1 : ti)
+        } else {
+            docks[dst].items.append(item)
+        }
+        store.state.docks = docks
     }
 }
 

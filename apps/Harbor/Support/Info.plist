@@ -41,6 +41,19 @@
 			</array>
 		</dict>
 	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.inertiaprojects.harbor.dock-item</string>
+			<key>UTTypeDescription</key>
+			<string>Harbor Dock Item</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Harbor talks to Music, Spotify and System Events to show what is playing and to run quick toggles such as Dark Mode.</string>
 	<key>NSCalendarsUsageDescription</key>

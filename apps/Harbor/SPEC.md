@@ -101,7 +101,7 @@ This is a clean-room product. Everything below comes from public pages (product 
 | 8 | System stats | CPU (with a 2-minute sparkline), memory, disk, battery, network up/down, uptime. |
 | 9 | Now Playing | Music and Spotify through AppleScript: title, artist, artwork, play/pause, next, previous. Never launches a player that isn't running. |
 | 10 | Calendar & Reminders | EventKit: upcoming events for N days with Join links for meetings; incomplete reminders with tick-off and quick add. |
-| 11 | Quick toggles | Dark Mode, hidden files, desktop icons, keep awake (caffeinate), macOS Dock auto-hide, Night-time display sleep, lock screen, empty clipboard. |
+| 11 | Quick toggles | Dark Mode (System Events), Keep Awake (IOPM assertion, like caffeinate), hidden files, desktop icons, macOS Dock auto-hide, mute, plus Sleep Display and Screen Saver actions. |
 | 12 | Sound | Output device picker and volume/mute (CoreAudio). |
 | 13 | Notes | Multiple quick notes with auto-save. |
 | 14 | Clock & world time | Local time and date, world clocks with offsets, 24h option; day/week/month/year progress widget. |

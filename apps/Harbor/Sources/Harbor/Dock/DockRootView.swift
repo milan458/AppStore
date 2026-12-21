@@ -23,11 +23,12 @@ struct DockRootView: View {
                             model.controller?.dragEnded()
                         }
                 )
-                .onDrop(of: [UTType.fileURL], isTargeted: Binding(
+                .onDrop(of: [UTType.fileURL, DockDrag.type], isTargeted: Binding(
                     get: { model.dropTargeted },
                     set: { model.dropTargeted = $0 }
                 )) { providers in
                     let dockID = model.config.id
+                    if DockDrag.handle(providers, toDock: dockID, near: nil) { return true }
                     DropLoader.loadFileURLs(providers) { urls in
                         let items = urls.map { DockItem.fileSystem(url: $0) }
                         HarborStore.shared.addItems(items, toDock: dockID)
@@ -138,8 +139,20 @@ struct DockTileView: View {
                     DockActions.primaryClick(display, controller: model.controller)
                 }
             }
-            .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in
-                handleDrop(providers)
+            .onDrop(of: [UTType.fileURL, DockDrag.type], isTargeted: $dropTargeted) { providers in
+                if item.kind == .trash && DockDrag.handleRemove(providers) { return true }
+                if !display.isRunningExtra && !display.isPlaceholder,
+                   DockDrag.handle(providers, toDock: model.config.id, near: item.id) {
+                    return true
+                }
+                if DockDrag.handle(providers, toDock: model.config.id, near: nil) { return true }
+                return handleDrop(providers)
+            }
+            .onDrag {
+                if display.isRunningExtra || display.isPlaceholder {
+                    return NSItemProvider()
+                }
+                return DockDrag.provider(for: item.id)
             }
             .contextMenu { contextMenu(runningApp: runningApp) }
     }
