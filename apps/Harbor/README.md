@@ -4,7 +4,8 @@ Extra docks on every display, a library of live local widgets, and instant macOS
 
 - **Product spec, research and scope:** [SPEC.md](SPEC.md)
 - **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
-- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`)
+- **Version:** 1.1.0 (build 2). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2).
+- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`). Voice memos go to `~/Music/Harbor Memos/`.
 
 ## Build
 CI builds a universal binary with `swift build -c release` and wraps it with `scripts/bundle-app.sh Harbor`. A green build is published as the GitHub prerelease **`nightly-Harbor`** (`Harbor.zip`). Locally on a Mac:
@@ -33,6 +34,7 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 | Automation | Now Playing (Music/Spotify) and the Dark Mode toggle. Prompts appear on first use. |
 | Calendars / Reminders | Calendar and Reminders widgets |
 | Notifications | Pomodoro end and water reminders |
+| Microphone (v1.1) | Voice Memo widget; asked on the first recording |
 | Open at login | switch in Welcome or General |
 
 > Each new nightly build is a new ad-hoc identity, so macOS may forget Accessibility and Screen Recording. If Harbor says a permission is missing but System Settings shows it on, remove Harbor from that list with **−** and add it again.
@@ -82,7 +84,38 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 - [ ] **Converter**, **Emoji** (search "heart"), **Downloads** (allow folder access), **Search** (type an app name, then Return).
 - [ ] **Weather**: search a city in the panel (or Settings › Widgets), °C/°F.
 
-### 6. General
+### 6. New in v1.1
+Add the new widgets from Settings › Docks › Items › Add Widget, or from Settings › Widgets (the + on each card).
+
+**Robustness (please try to break these)**
+- [ ] Switch presets quickly with ⌃⌥⌘1, ⌃⌥⌘2, ⌃⌥⌘1. The Dock should restart at most about once every 1.5 s and end on the last preset.
+- [ ] Menu bar › **Undo Last Dock Switch** (or ↶ in Settings › macOS Dock Presets) puts back the Dock as it was before the last switch. Undo again to go one more step back.
+- [ ] Edit a preset, remove every app, and apply it. Harbor asks first. Rules never apply an empty preset.
+- [ ] Right-click a tile on an **auto-hide** dock and wait with the menu open. The dock must stay visible, and no window preview should appear over the menu.
+- [ ] Hover Safari or Finder with several windows, move **slowly** up into the previews (they must stay open), then click a card. **That exact window** must come to the front, including when two windows have the same title.
+- [ ] Click a card for a minimized window: it un-minimizes and comes to the front.
+
+**Widgets**
+- [ ] **Screenshots**: take one with ⇧⌘4. Within about 10 s it appears in the tile and the panel. Click a thumbnail for Quick Look (← → to browse), double-click to open it, drag one into Mail or Messages, and right-click › Copy Image, then paste. If you changed the save location in ⇧⌘5 › Options, Harbor follows it. Allow Desktop access when macOS asks.
+- [ ] **Voice Memo**: click the red button. Allow the microphone, speak, and watch the level ring and timer. Stop, then play the memo back. Right-click › Rename, Show in Finder (`~/Music/Harbor Memos`). Close the popover while recording: the tile keeps a pulsing red dot.
+- [ ] **Bookmarks**: with Dogear installed and some bookmarks pinned, the panel shows Pinned and Recent, plus search. Click one to open it in the browser. Without Dogear, the panel explains what the widget is for.
+- [ ] **Currency**: rates load (the footer shows the ECB date). Change from/to, type an amount, swap, copy. Turn Wi-Fi off and reopen: it still converts and says it's showing saved rates. Edit the quick list in Settings › Widgets › Currency.
+- [ ] **Calculator**: type `12*(3+4)` and press Return, or use the keypad. The ( ) key opens and closes groups. Click a history line to copy its result.
+- [ ] **Bluetooth Battery**: with AirPods connected (in or out of the case) or a Magic Mouse/Keyboard/Trackpad, levels appear (AirPods: left, right, case). The refresh button re-reads them. This is best effort: devices that don't report a level don't appear.
+
+**Docks**
+- [ ] Docks › Behavior › **Collapse to a small handle**: the dock shrinks to a glass pill. Touch the pill and it expands; move away and it collapses after about ½ s. It stays open while a widget popover or menu is open.
+- [ ] Right-click an app tile › **Change Icon** › Use SF Symbol… (try `terminal`), then Symbol Colour › Green, then Choose Image… (any PNG), then Restore Default Icon. The paintbrush in Settings › Docks › Items does the same.
+- [ ] Docks › + › **Desktop widget board**: a board of widgets on the wallpaper, behind every window. Show the desktop (F11 or a trackpad spread) and click a widget.
+
+**Window previews** (Settings › General › Window previews)
+- [ ] Layout **Compact list**: hovering shows a list of window titles with – and × buttons. **Automatic** switches to the list when an app has more windows than the threshold (set it to 2 to test).
+- [ ] Order **By title** vs **Most recent first** (the window you used last comes first).
+- [ ] Turn off **Include minimized windows**: minimized windows disappear (needs Accessibility).
+- [ ] Turn off **Show previews for hidden apps**, hide an app with ⌘H, and hover it: no preview.
+- [ ] Right-click an app tile › **Don't Preview This App's Windows**: no previews for it. It now appears under "Never preview" in General, where − removes it.
+
+### 7. General
 - [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `harbor://` URLs.
 - [ ] Quit and relaunch: docks, items, presets and widget data all come back.
 
@@ -97,5 +130,6 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 - **Previews** match a thumbnail to its AX window by title and frame, so focusing can pick the wrong window when two windows share a title and position. Windows on other Spaces or minimised show placeholders (macOS can't capture them).
 - **Keyboard widgets** (Notes, Search, Converter…) briefly make Harbor the active app while their panel is open. That's expected.
 - **Desktop Icons / Hidden Files** restart Finder, and **Hide Dock** restarts the Dock.
-- **Not in v1** (see SPEC §5): account-connected widgets (Stripe, Shopify, GitHub, Linear, Plausible…), currency conversion, screenshots/voice memo/photos/bookmarks widgets, custom icon packs, notch layout, Sparkle updates.
+- **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, GitHub, Linear, Plausible…), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
+- **v1.1 risks:** Voice Memo needs the audio-input entitlement once Harbor is signed with the hardened runtime. Desktop widget mode relies on window levels, which Stage Manager may treat differently. Bluetooth levels depend on what `ioreg` and `system_profiler` report on each macOS version. Screenshots on the Desktop need Desktop folder access (macOS asks once).
 - Built and CI-compiled on Linux without running it on a Mac, so the first real run is Milan's morning test. UI spacing may need polish.

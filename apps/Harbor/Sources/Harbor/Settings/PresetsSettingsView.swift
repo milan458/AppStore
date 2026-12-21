@@ -53,6 +53,13 @@ struct PresetsSettingsView: View {
                     .buttonStyle(.borderless)
                     .disabled(model.selectedPresetID == nil)
                     Spacer()
+                    Button {
+                        manager.undoLastSwitch()
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Undo the last Dock switch (Harbor keeps the last 10 Dock layouts)")
                 }
                 .padding(8)
             }

@@ -82,6 +82,16 @@ struct WidgetsExtraSettings: View {
     @ObservedObject private var store = HarborStore.shared
     @ObservedObject private var weather = WeatherService.shared
     @State private var cityQuery = ""
+    @State private var currencyText = ""
+
+    private func saveCurrencies() {
+        let codes = currencyText.uppercased()
+            .split(whereSeparator: { $0 == "," || $0 == " " })
+            .map { String($0) }
+            .filter { $0.count == 3 }
+        store.state.widgets.currencyFavorites = codes
+        currencyText = codes.joined(separator: ", ")
+    }
 
     var body: some View {
         Section("Weather") {
@@ -117,6 +127,24 @@ struct WidgetsExtraSettings: View {
         Section("Calendar & downloads") {
             Stepper("Show events for \(store.state.widgets.calendarDaysAhead) days", value: $store.state.widgets.calendarDaysAhead, in: 1...14)
             Stepper("List \(store.state.widgets.downloadsCount) recent downloads", value: $store.state.widgets.downloadsCount, in: 5...50, step: 1)
+        }
+        Section("Screenshots") {
+            LabeledContent("Folder") {
+                Text(ScreenshotsService.shared.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    .foregroundStyle(.secondary)
+            }
+            Stepper("Show \(store.state.widgets.screenshotsCount) recent screenshots", value: $store.state.widgets.screenshotsCount, in: 6...60, step: 3)
+            Text("Harbor follows the folder set in the Screenshot app (⇧⌘5 › Options › Save to). On the Desktop it shows only screen captures.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        Section("Currency") {
+            TextField("Quick list (currency codes)", text: $currencyText)
+                .onAppear { currencyText = store.state.widgets.currencyFavorites.joined(separator: ", ") }
+                .onSubmit { saveCurrencies() }
+            Button("Save Quick List") { saveCurrencies() }
+                .controlSize(.small)
+            Text("Rates are the European Central Bank's daily reference rates via Frankfurter (no account or key). They're saved, so the converter works offline with the last rates.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

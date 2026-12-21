@@ -119,6 +119,22 @@ struct DockMetrics: Equatable {
         }
     }
 
+    /// v1.1 collapse mode: the small pill shown instead of the dock, centred on the band's edge side.
+    var collapsedPillRect: CGRect {
+        let long: CGFloat = min(max(48, length * 0.35), 96)
+        let short: CGFloat = 8
+        switch anchor {
+        case .bottom:
+            return CGRect(x: bandRect.midX - long / 2, y: bandRect.maxY - short - 3, width: long, height: short)
+        case .top:
+            return CGRect(x: bandRect.midX - long / 2, y: bandRect.minY + 3, width: long, height: short)
+        case .left:
+            return CGRect(x: bandRect.minX + 3, y: bandRect.midY - long / 2, width: short, height: long)
+        case .right:
+            return CGRect(x: bandRect.maxX - short - 3, y: bandRect.midY - long / 2, width: short, height: long)
+        }
+    }
+
     /// Magnification factor for an item given the pointer position along the main axis.
     func scale(for id: String, mouseMain: CGFloat?, magnifiable: Bool) -> CGFloat {
         guard magnifiable, magnify > 1.001, let mouse = mouseMain, let rect = itemRects[id] else { return 1 }

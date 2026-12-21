@@ -23,13 +23,17 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
     var wide: Bool = false
     /// Apps inside an app group.
     var children: [DockItem] = []
+    /// v1.1: "" (default icon), "sf:<symbol name>", or the path of an image in Harbor's icons folder.
+    var customIcon: String = ""
+    /// v1.1: background colour for SF Symbol icons.
+    var iconTint: String = "#0A84FF"
 
     init(kind: DockItemKind) {
         self.kind = kind
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, path, bundleID, link, title, widget, wide, children
+        case id, kind, path, bundleID, link, title, widget, wide, children, customIcon, iconTint
     }
 
     init(from decoder: Decoder) throws {
@@ -44,6 +48,8 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
         widget = c.value(.widget, d.widget)
         wide = c.value(.wide, d.wide)
         children = c.value(.children, d.children)
+        customIcon = c.value(.customIcon, d.customIcon)
+        iconTint = c.value(.iconTint, d.iconTint)
     }
 
     static func app(url: URL) -> DockItem {
@@ -204,6 +210,10 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var showBadges = true
     var windowPreviews = true
     var alwaysOnTop = true
+    /// v1.1: shrink to a small pill and expand when the pointer reaches it.
+    var collapse = false
+    /// v1.1: sit at desktop level, behind every window (a widget board on the wallpaper).
+    var desktopLevel = false
 
     init() {}
 
@@ -213,6 +223,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case tileSize, spacing, padding, cornerRadius, background, tintHex, tintOpacity, showBorder, showShadow
         case magnification, magnificationScale, showLabels, indicator
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
+        case collapse, desktopLevel
     }
 
     init(from decoder: Decoder) throws {
@@ -254,6 +265,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
         showBadges = c.value(.showBadges, d.showBadges)
         windowPreviews = c.value(.windowPreviews, d.windowPreviews)
         alwaysOnTop = c.value(.alwaysOnTop, d.alwaysOnTop)
+        collapse = c.value(.collapse, d.collapse)
+        desktopLevel = c.value(.desktopLevel, d.desktopLevel)
     }
 
     /// Orientation of the item row.
@@ -271,6 +284,26 @@ struct DockProfile: Codable, Identifiable, Equatable {
     var enabledDockIDs: [UUID] = []
 }
 
+// MARK: - Window preview options (v1.1)
+
+enum PreviewLayout: String, Codable, CaseIterable, Identifiable {
+    case auto, thumbnails, list
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .auto: return "Automatic"
+        case .thumbnails: return "Thumbnails"
+        case .list: return "Compact list"
+        }
+    }
+}
+
+enum PreviewSort: String, Codable, CaseIterable, Identifiable {
+    case recent, title
+    var id: String { rawValue }
+    var title: String { self == .recent ? "Most recent first" : "By title" }
+}
+
 // MARK: - App settings
 
 struct AppSettings: Codable, Equatable {
@@ -283,12 +316,22 @@ struct AppSettings: Codable, Equatable {
     var previewSize: Double = 200
     var confirmBeforeApplyingPreset = false
     var restartDockQuietly = true
+    // v1.1 window previews
+    var previewLayout: PreviewLayout = .auto
+    /// In automatic layout, apps with more windows than this get the compact list.
+    var previewCompactThreshold = 6
+    var previewSort: PreviewSort = .recent
+    var previewShowMinimized = true
+    var previewShowHiddenApps = true
+    var previewExcludedBundleIDs: [String] = []
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
+        case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
+        case previewExcludedBundleIDs
     }
 
     init(from decoder: Decoder) throws {
@@ -303,6 +346,12 @@ struct AppSettings: Codable, Equatable {
         previewSize = c.value(.previewSize, d.previewSize)
         confirmBeforeApplyingPreset = c.value(.confirmBeforeApplyingPreset, d.confirmBeforeApplyingPreset)
         restartDockQuietly = c.value(.restartDockQuietly, d.restartDockQuietly)
+        previewLayout = c.value(.previewLayout, d.previewLayout)
+        previewCompactThreshold = c.value(.previewCompactThreshold, d.previewCompactThreshold)
+        previewSort = c.value(.previewSort, d.previewSort)
+        previewShowMinimized = c.value(.previewShowMinimized, d.previewShowMinimized)
+        previewShowHiddenApps = c.value(.previewShowHiddenApps, d.previewShowHiddenApps)
+        previewExcludedBundleIDs = c.value(.previewExcludedBundleIDs, d.previewExcludedBundleIDs)
     }
 }
 
@@ -338,6 +387,16 @@ struct WidgetSettings: Codable, Equatable {
     var downloadsCount = 12
     // Calendar
     var calendarDaysAhead = 3
+    // v1.1: Currency
+    var currencyFrom = WidgetSettings.localCurrency
+    var currencyTo = WidgetSettings.localCurrency == "EUR" ? "USD" : "EUR"
+    var currencyFavorites: [String] = ["USD", "EUR", "GBP", "JPY", "INR", "CNY"]
+    // v1.1: Screenshots
+    var screenshotsCount = 24
+
+    static var localCurrency: String {
+        Locale.current.currency?.identifier ?? "USD"
+    }
 
     init() {}
 
@@ -348,6 +407,7 @@ struct WidgetSettings: Codable, Equatable {
         case worldClocks, clock24Hour, clockShowSeconds
         case clipboardMaxItems, clipboardIgnoreConcealed, clipboardPasteOnClick
         case downloadsCount, calendarDaysAhead
+        case currencyFrom, currencyTo, currencyFavorites, screenshotsCount
     }
 
     init(from decoder: Decoder) throws {
@@ -375,6 +435,10 @@ struct WidgetSettings: Codable, Equatable {
         clipboardPasteOnClick = c.value(.clipboardPasteOnClick, d.clipboardPasteOnClick)
         downloadsCount = c.value(.downloadsCount, d.downloadsCount)
         calendarDaysAhead = c.value(.calendarDaysAhead, d.calendarDaysAhead)
+        currencyFrom = c.value(.currencyFrom, d.currencyFrom)
+        currencyTo = c.value(.currencyTo, d.currencyTo)
+        currencyFavorites = c.value(.currencyFavorites, d.currencyFavorites)
+        screenshotsCount = c.value(.screenshotsCount, d.screenshotsCount)
     }
 }
 

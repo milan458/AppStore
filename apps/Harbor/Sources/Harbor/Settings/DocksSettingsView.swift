@@ -41,6 +41,7 @@ struct DocksSettingsView: View {
                         Button("Bottom-edge widget dock") { addDock(template: .widgets) }
                         Button("Dock on every display (apps)") { addDock(template: .everyDisplay) }
                         Button("Vertical side dock") { addDock(template: .side) }
+                        Button("Desktop widget board") { addDock(template: .desktop) }
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -99,7 +100,7 @@ struct DocksSettingsView: View {
         return "\(place) · \(dock.items.count) items · \(screens)"
     }
 
-    enum Template { case floating, widgets, everyDisplay, side }
+    enum Template { case floating, widgets, everyDisplay, side, desktop }
 
     private func addDock(template: Template) {
         var dock = DockConfig()
@@ -123,6 +124,22 @@ struct DocksSettingsView: View {
             dock.edge = .left
             dock.alignment = .center
             dock.tileSize = 42
+        case .desktop:
+            dock.name = "Desktop Widgets"
+            dock.placement = .floating
+            dock.floatX = 0.04
+            dock.floatY = 0.7
+            dock.desktopLevel = true
+            dock.alwaysOnTop = false
+            dock.magnification = false
+            dock.showLabels = false
+            dock.tileSize = 72
+            dock.background = .invisible
+            var clock = DockItem.widget(.clock)
+            clock.wide = true
+            var weather = DockItem.widget(.weather)
+            weather.wide = true
+            dock.items = [clock, weather, .widget(.calendar), .widget(.systemStats)]
         }
         store.state.docks.append(dock)
         model.selectedDockID = dock.id
@@ -353,6 +370,22 @@ struct DockItemRow: View {
             if item.kind == .widget {
                 Toggle("Wide", isOn: $item.wide).toggleStyle(.checkbox)
             }
+            if CustomIcons.canCustomize(item.kind) {
+                Menu {
+                    IconMenuItems(item: item) { value, tint in
+                        let old = item.customIcon
+                        item.customIcon = value
+                        if let tint = tint { item.iconTint = tint }
+                        if old != value { CustomIcons.discard(old) }
+                    }
+                } label: {
+                    Image(systemName: "paintbrush")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Change this item's icon")
+            }
             if item.kind == .group {
                 Button("Add Apps…") { addGroupApps() }.controlSize(.small)
                 if !item.children.isEmpty {
@@ -370,6 +403,15 @@ struct DockItemRow: View {
 
     @ViewBuilder
     private var icon: some View {
+        if !item.customIcon.isEmpty && CustomIcons.canCustomize(item.kind) {
+            CustomIconView(value: item.customIcon, tint: item.iconTint)
+        } else {
+            defaultIcon
+        }
+    }
+
+    @ViewBuilder
+    private var defaultIcon: some View {
         switch item.kind {
         case .app, .folder, .file:
             Image(nsImage: IconCache.icon(forPath: item.path)).resizable()
@@ -583,9 +625,21 @@ struct DockBehaviorEditor: View {
     var body: some View {
         Form {
             Section("Visibility") {
+                Toggle("Collapse to a small handle until the pointer reaches it", isOn: $dock.collapse)
                 Toggle("Automatically hide and show", isOn: $dock.autoHide)
+                    .disabled(dock.collapse)
+                if dock.collapse && dock.autoHide {
+                    Text("Collapse replaces auto-hide while it's on.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Toggle("Hide when an app is full screen", isOn: $dock.hideInFullScreen)
+                Toggle("Desktop widget mode (sit on the wallpaper, behind windows)", isOn: $dock.desktopLevel)
                 Toggle("Keep above other windows", isOn: $dock.alwaysOnTop)
+                    .disabled(dock.desktopLevel)
+                if dock.desktopLevel {
+                    Text("Windows cover this dock. Use Show Desktop (Mission Control gesture or F11) or click the wallpaper to reach it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("Apps") {
                 Toggle("Show running apps that aren't pinned", isOn: $dock.showRunningApps)

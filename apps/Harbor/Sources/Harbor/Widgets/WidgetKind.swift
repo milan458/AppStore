@@ -21,6 +21,13 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case emoji
     case downloads
     case search
+    // v1.1
+    case screenshots
+    case voiceMemo
+    case bookmarks
+    case currency
+    case calculator
+    case bluetooth
 
     var id: String { rawValue }
 
@@ -45,6 +52,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .emoji: return "Emoji"
         case .downloads: return "Recent Downloads"
         case .search: return "Search"
+        case .screenshots: return "Screenshots"
+        case .voiceMemo: return "Voice Memo"
+        case .bookmarks: return "Bookmarks"
+        case .currency: return "Currency"
+        case .calculator: return "Calculator"
+        case .bluetooth: return "Bluetooth Battery"
         }
     }
 
@@ -69,6 +82,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .emoji: return "face.smiling"
         case .downloads: return "arrow.down.circle"
         case .search: return "magnifyingglass"
+        case .screenshots: return "camera.viewfinder"
+        case .voiceMemo: return "mic.fill"
+        case .bookmarks: return "bookmark.fill"
+        case .currency: return "banknote"
+        case .calculator: return "plus.forwardslash.minus"
+        case .bluetooth: return "battery.75"
         }
     }
 
@@ -76,13 +95,13 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .clock, .weather, .progress, .calendar, .reminders:
             return "Time & Planning"
-        case .systemStats, .toggles, .audio, .nowPlaying:
+        case .systemStats, .toggles, .audio, .nowPlaying, .bluetooth:
             return "Mac Controls"
-        case .pomodoro, .water, .notes:
+        case .pomodoro, .water, .notes, .voiceMemo:
             return "Focus & Health"
-        case .clipboard, .shelf, .downloads, .search:
+        case .clipboard, .shelf, .downloads, .search, .screenshots, .bookmarks:
             return "Files & Clipboard"
-        case .colorPicker, .converter, .emoji:
+        case .colorPicker, .converter, .emoji, .currency, .calculator:
             return "Creator Tools"
         }
     }
@@ -102,6 +121,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var needsKeyboard: Bool {
         switch self {
         case .notes, .converter, .emoji, .search, .clipboard, .reminders, .weather, .clock: return true
+        case .bookmarks, .currency, .calculator: return true
         default: return false
         }
     }
@@ -127,6 +147,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .emoji: return CGSize(width: 380, height: 420)
         case .downloads: return CGSize(width: 360, height: 440)
         case .search: return CGSize(width: 420, height: 440)
+        case .screenshots: return CGSize(width: 400, height: 460)
+        case .voiceMemo: return CGSize(width: 340, height: 440)
+        case .bookmarks: return CGSize(width: 380, height: 480)
+        case .currency: return CGSize(width: 340, height: 420)
+        case .calculator: return CGSize(width: 280, height: 440)
+        case .bluetooth: return CGSize(width: 320, height: 340)
         }
     }
 }

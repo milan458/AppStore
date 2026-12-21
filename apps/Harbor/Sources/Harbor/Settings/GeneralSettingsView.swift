@@ -37,8 +37,23 @@ struct GeneralSettingsView: View {
 
             Section("Window previews") {
                 LabeledSlider(title: "Hover delay", value: $store.state.settings.previewHoverDelay, range: 0.1...1.5, unit: "s")
-                LabeledSlider(title: "Thumbnail width", value: $store.state.settings.previewSize, range: 120...360, unit: "pt", step: 10)
+                Picker("Layout", selection: $store.state.settings.previewLayout) {
+                    ForEach(PreviewLayout.allCases) { Text($0.title).tag($0) }
+                }
+                if store.state.settings.previewLayout == .auto {
+                    Stepper("Use the compact list above \(store.state.settings.previewCompactThreshold) windows",
+                            value: $store.state.settings.previewCompactThreshold, in: 1...20)
+                }
+                if store.state.settings.previewLayout != .list {
+                    LabeledSlider(title: "Thumbnail width", value: $store.state.settings.previewSize, range: 120...360, unit: "pt", step: 10)
+                }
+                Picker("Order", selection: $store.state.settings.previewSort) {
+                    ForEach(PreviewSort.allCases) { Text($0.title).tag($0) }
+                }
                 Toggle("Only windows on the current Space", isOn: $store.state.settings.previewCurrentSpaceOnly)
+                Toggle("Include minimized windows", isOn: $store.state.settings.previewShowMinimized)
+                Toggle("Show previews for hidden apps", isOn: $store.state.settings.previewShowHiddenApps)
+                PreviewExclusionsEditor()
             }
 
             Section("Harbor profiles") {
@@ -174,6 +189,62 @@ struct GeneralSettingsView: View {
         if let i = store.state.profiles.firstIndex(where: { $0.id == id }) {
             store.state.profiles[i].enabledDockIDs = store.state.docks.filter { $0.enabled }.map { $0.id }
             store.state.activeProfileID = id
+        }
+    }
+}
+
+/// Apps that never show window previews.
+struct PreviewExclusionsEditor: View {
+    @ObservedObject private var store = HarborStore.shared
+    @ObservedObject private var running = RunningAppsMonitor.shared
+
+    var body: some View {
+        LabeledContent("Never preview") {
+            Menu("Add App") {
+                ForEach(running.apps.filter { app in
+                    guard let bid = app.bundleIdentifier else { return false }
+                    return !store.state.settings.previewExcludedBundleIDs.contains(bid)
+                }, id: \.processIdentifier) { app in
+                    Button(app.localizedName ?? "App") {
+                        if let bid = app.bundleIdentifier {
+                            store.state.settings.previewExcludedBundleIDs.append(bid)
+                        }
+                    }
+                }
+                Divider()
+                Button("Choose an App…") { chooseApp() }
+            }
+            .fixedSize()
+        }
+        ForEach(store.state.settings.previewExcludedBundleIDs, id: \.self) { bid in
+            HStack(spacing: 8) {
+                if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid) {
+                    Image(nsImage: IconCache.icon(forPath: url.path)).resizable().frame(width: 18, height: 18)
+                    Text(FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
+                } else {
+                    Image(systemName: "app.dashed").frame(width: 18, height: 18)
+                    Text(bid)
+                }
+                Spacer()
+                Button {
+                    store.state.settings.previewExcludedBundleIDs.removeAll { $0 == bid }
+                } label: {
+                    Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func chooseApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = "Exclude"
+        NSApp.activate()
+        if panel.runModal() == .OK, let url = panel.url, let bid = Bundle(url: url)?.bundleIdentifier,
+           !store.state.settings.previewExcludedBundleIDs.contains(bid) {
+            store.state.settings.previewExcludedBundleIDs.append(bid)
         }
     }
 }
