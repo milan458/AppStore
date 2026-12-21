@@ -1,7 +1,7 @@
 # Dogear: FAILED
 branch: app/Dogear
-commit: 8146b746c626a526438c89277727cdeb5869ec6f
-date: 2026-12-21T04:54:21Z
+commit: a43435cb04117fe2d2f838742c75dbe58f733381
+date: 2026-12-21T04:55:37Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -13,12 +13,12 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: f2a3d3d19a71e08b75ee1c6121ea7ea4
+Build description signature: bae2f081b4b5465cee5469a07ffdb9f6
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/f2a3d3d19a71e08b75ee1c6121ea7ea4.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/bae2f081b4b5465cee5469a07ffdb9f6.xcbuilddata
 
-0%: Create build directory $(OBJROOT)
 0%: Create build directory $(TARGET_BUILD_DIR)
+0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
