@@ -53,6 +53,8 @@ final class QuickSaveModel: ObservableObject {
     @Published var previewImage: String?
     @Published var previewIcon: String?
     @Published var summary = ""
+    /// v1.1: bumped on every show so the view re-focuses its first field (onAppear runs only once per panel).
+    @Published var focusToken = 0
 
     var lookupTask: Task<Void, Never>?
 }
@@ -111,6 +113,7 @@ final class QuickSaveController {
         panel?.setContentSize(NSSize(width: 520, height: 420))
         panel?.positionOnActiveScreen(topFraction: 0.18)
         panel?.makeKeyAndOrderFront(nil)
+        model.focusToken &+= 1
     }
 
     /// Fetches title/preview while the panel is open so the user sees what they are saving.
@@ -140,7 +143,7 @@ final class QuickSaveController {
                                collectionID: model.collectionID, pinned: model.pinned, readLater: model.readLater)
         let m = model
         if !result.isNew {
-            store.update(result.bookmark.id) { b in
+            store.update(result.bookmark.id, undo: "Edit") { b in
                 if !m.title.isEmpty { b.title = m.title }
                 b.note = m.note
                 b.tags = store.cleanTags(m.tags)
@@ -174,6 +177,7 @@ final class LauncherModel: ObservableObject {
     }
     @Published private(set) var results: [Bookmark] = []
     @Published var selectedIndex = 0
+    @Published var focusToken = 0
 
     func refresh() {
         let store = AppState.shared.store
@@ -227,6 +231,7 @@ final class LauncherController {
         panel?.setContentSize(NSSize(width: 640, height: 440))
         panel?.positionOnActiveScreen(topFraction: 0.2)
         panel?.makeKeyAndOrderFront(nil)
+        model.focusToken &+= 1
         installMonitor()
     }
 
@@ -237,8 +242,8 @@ final class LauncherController {
 
     func open(_ b: Bookmark, inBackground: Bool = false) {
         close()
-        if let u = b.urlValue { BrowserBridge.open([u], inBackground: inBackground) }
-        AppState.shared.store.markOpened([b.id])
+        // v1.1: goes through AppState so per-collection/tag browser rules apply.
+        AppState.shared.open([b], inBackground: inBackground)
     }
 
     private func installMonitor() {
@@ -271,6 +276,9 @@ final class LauncherController {
             if cmd {
                 close()
                 AppState.shared.reveal(b.id)
+            } else if flags.contains(.shift) {
+                close()
+                AppState.shared.openReader(b.id)
             } else {
                 open(b, inBackground: flags.contains(.option))
             }

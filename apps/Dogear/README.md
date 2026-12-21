@@ -1,12 +1,16 @@
 # Dogear
 
-A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Product decisions and sources are in [SPEC.md](SPEC.md).
+A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. Product decisions and sources are in [SPEC.md](SPEC.md) (§7 for v1.1).
+
+Version: **1.1.0 (build 2)**.
 
 - Bundle ID: `com.inertiaprojects.dogear`. Requires macOS 14 or later. Distributed as a direct download, not sandboxed.
 - Build: GitHub Actions (`app/Dogear` branch). The zip is attached to the `nightly-Dogear` prerelease.
 - Data:
   - Library: `~/Library/Application Support/com.inertiaprojects.dogear/library.json`
   - Image cache: `~/Library/Caches/com.inertiaprojects.dogear/images/`
+  - Saved pages (v1.1): `~/Library/Application Support/com.inertiaprojects.dogear/Archive/<bookmark id>/` (`page.webarchive`, `article.json`). Not synced.
+  - First v1.1 launch keeps the v1 library as `library-v1-backup.json`.
   - Sync files (when sync is on): `library-<device>.json` in the chosen folder. The default folder is `iCloud Drive/Dogear/`.
 
 ## First run
@@ -80,6 +84,59 @@ A native macOS bookmark manager by Inertia Projects. It saves the current browse
 - [ ] Hide the Dock icon. The app keeps running from the menu bar, and the shortcuts still work.
 - [ ] Settings › Capture: re-record both shortcuts and check that the new ones work. Picking a combination another app already uses should show a warning.
 
+## v1.1 test checklist
+
+**Upgrade from v1** (do this first, with a v1 library that has bookmarks, tags and collections)
+- [ ] Launch v1.1. Everything from v1 is still there, and `library-v1-backup.json` appears next to `library.json`.
+- [ ] If you sync two Macs, update only one at first. Edits on either Mac still reach the other (v1 and v1.1 can share a sync folder).
+
+**Robustness fixes**
+- [ ] The main window shows the toolbar (search field, Grid/List/Compact, sort, +, inspector). If the toolbar is missing, the same controls appear above the list; please report which one you see.
+- [ ] Press ⌃⌥D, Esc, then ⌃⌥D again: the cursor is in the Tags field (or the Link field when empty) both times. Same for ⌃⌥B: you can type immediately every time.
+- [ ] Reset Automation permission (`tccutil reset AppleEvents com.inertiaprojects.dogear`), then press ⌃⌥D in Chrome. The macOS dialog appears; take 10+ seconds before clicking OK. The Quick Save panel then shows the tab (v1 timed out here).
+- [ ] Open the menu-bar popover in Safari, close it, switch to a different tab or browser, open it again: the "Current tab" card shows the new tab and the search box is empty.
+
+**Reader view and saved pages**
+- [ ] Save an article (e.g. a blog post or news story). After a few seconds the inspector's **Saved Page** row shows the word count and **View**.
+- [ ] ⇧⌘R (or right-click › Open in Reader, or ⇧↩ in the launcher) opens the reader window: clean text, title, site and reading time.
+- [ ] Text size popover (Aa icon): size, Serif/Sans/Mono, Auto/Light/Sepia/Dark and width change live, without losing your place.
+- [ ] Switch to **Saved Page**: the full page appears. Turn off Wi-Fi: Saved Page still loads.
+- [ ] Links in the reader open in your browser.
+- [ ] A page with no article (e.g. a web app) shows "No article text found" with Try Again, Show Saved Page and Open in Browser.
+- [ ] Settings › Reading: turn off "Save a copy…"; new bookmarks are no longer archived (the reader still works on demand). "Archive All Bookmarks" fills in old ones; "Delete All Saved Pages…" empties the folder.
+- [ ] Bookmark a page, then edit its link to a 404 URL and run **Check Links**: the inspector's broken warning offers **Open Saved Copy**. (Editing the link re-archives, so save a working copy first, or test with a page you know will disappear.)
+
+**Full-text search**
+- [ ] Search a word that appears only in an archived article's body (not its title): the bookmark is found, below bookmarks with that word in the title.
+- [ ] `text:word` finds only page-text matches. Turning off "Search the text of saved pages" in Settings › Reading stops plain words from matching page text.
+
+**Highlights**
+- [ ] In the reader, select text and press ⇧⌘H: it turns yellow and appears in the right-hand pane. Use the Highlight menu for other colours.
+- [ ] Add a note, change the colour in the pane, delete one. Close and reopen the reader: highlights are where they were.
+- [ ] Click a highlight in the page: the pane scrolls to its card.
+- [ ] Sidebar › **Highlights** lists all highlights grouped by bookmark; search filters them; double-click opens the reader at that highlight.
+- [ ] Export: pane › share icon › Copy as Markdown / Export Markdown…, and Highlights › Export for all. Paste into a Markdown editor: one heading per bookmark, quotes and notes.
+- [ ] With sync on, a highlight made on Mac A appears on Mac B (B must have its own saved copy to show it in the page; the list shows it either way).
+
+**On-device AI** (macOS 26 with Apple Intelligence only; on macOS 14/15 there is no AI section in Settings and no AI menu items)
+- [ ] Settings › Reading › Apple Intelligence: turn on "Summarize and suggest tags". Save a new article: within ~10–40 s the inspector shows a one-line **Summary** and purple suggested tags under Tags; clicking one adds it.
+- [ ] Turn on "Add suggested tags automatically" and save another: tags are added directly.
+- [ ] Right-click › Summarize & Suggest Tags works on older bookmarks. Turn the feature off: nothing runs on save.
+
+**Browser routing**
+- [ ] Edit a collection › "Open links in" › pick a browser (or "Chrome – Work" if you have several Chrome profiles). Opening a link from that collection (double-click, Open All, launcher, menu bar) uses that browser/profile. Sub-collections inherit it.
+- [ ] Right-click a tag › Open Links In › pick a browser. Bookmarks with that tag (and no collection rule) open there.
+
+**Undo, selection, Spotlight**
+- [ ] ⌘Z / ⇧⌘Z (Edit menu shows the action name) after: editing a title, moving to a collection, adding a tag, pinning, moving to Trash, restoring, adding a bookmark, deleting a collection (its bookmarks return to it).
+- [ ] Grid: click a card, ⇧-click another: the range between them is selected. ⇧→ / ⇧↓ extend from the first card; plain arrows move a single selection.
+- [ ] Spotlight (⌘Space): type a bookmark's title: it appears under Dogear; Return opens the link. Turning off "Show bookmarks in Spotlight" removes them.
+
+**Sync (v1.1)**
+- [ ] On Mac A edit a bookmark's **title**, on Mac B edit the same bookmark's **note** before they sync: after syncing, both Macs have both changes (v1 kept only one).
+- [ ] Permanently delete a bookmark on Mac A while Mac B is offline, then edit it on B: it stays deleted on both after sync.
+- [ ] Settings › Sync lists other Macs; a Mac silent for 30+ days shows **Forget…**.
+
 ## Known gaps and risks
 
 - **The browser permission prompt is required** for the save shortcut. If the user clicks "Don't Allow", re-enable it in System Settings › Privacy & Security › Automation. The panel links there.
@@ -87,7 +144,7 @@ A native macOS bookmark manager by Inertia Projects. It saves the current browse
 - **Firefox** has no AppleScript tab access, so it uses the bookmarklet or the clipboard.
 - **Arc sidebar import is best effort.** Arc's `StorableSidebar.json` format is undocumented and may change.
 - **Sync conflicts:**
-  - Sync is last-writer-wins per bookmark, not per field.
+  - Since v1.1 sync is last-writer-wins per field (v1: per bookmark). A v1 Mac in the same folder still merges whole bookmarks.
   - It depends on reasonably correct clocks.
   - iCloud may take a while to upload or download files; Dogear only sees them once they are on disk.
 - **Ad-hoc signing:**
@@ -96,13 +153,15 @@ A native macOS bookmark manager by Inertia Projects. It saves the current browse
 - **Hotkeys:**
   - ⌃⌥D and ⌃⌥B are global and may clash with other apps. Dogear warns about a clash it can detect.
   - The Quick Save and launcher panels are non-activating floating panels. Report any focus quirks.
-- Grid view supports arrow keys and Return once it has keyboard focus (click a card first); ⇧-click and ⌘-click multi-select there, but ⇧-arrow range selection is not implemented.
-- There is no undo yet; Trash is the safety net.
-- Not in v1:
-  - Reader view, page archives and highlights.
-  - Browser extensions and the Share extension.
-  - iOS app.
-  - AI tagging.
-  - Spotlight and Shortcuts integration.
+- Grid view supports arrow keys and Return once it has keyboard focus (click a card first).
+- Undo (v1.1) doesn't cover permanent deletion, highlight edits or imports.
+- v1.1 risks (never run on a real Mac yet):
+  - Page capture uses a hidden web view without a window; some JavaScript-heavy sites may render little or nothing, and sites behind logins archive their login page.
+  - The reader's article detection is a heuristic; expect odd results on some layouts (report URLs).
+  - Opening a `.webarchive` in `WKWebView` (Saved Page) is the riskiest call; report blank pages.
+  - Chromium profile routing relies on `open -n -a … --args --profile-directory=…`.
+  - Apple Intelligence output is parsed from plain text; odd answers are possible.
+  - Spotlight indexing from an ad-hoc signed app has not been verified.
+- Not in v1.1: browser extensions, Share extension, iOS app, Shortcuts/App Intents.
 
 See SPEC.md §5 for the roadmap.

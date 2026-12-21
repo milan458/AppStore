@@ -16,6 +16,18 @@ enum Prefs {
     static let quickSaveShowsPanel = "quickSaveShowsPanel"
     static let lastImportFolderID = "lastQuickSaveCollection"
     static let showPreviews = "showPreviews"
+    // v1.1
+    static let archivePages = "archive.enabled"
+    static let searchPageText = "search.pageText"
+    static let aiEnabled = "ai.enabled"
+    static let aiAutoTags = "ai.autoApplyTags"
+    static let spotlightEnabled = "spotlight.enabled"
+    static let readerFontSize = "reader.fontSize"
+    static let readerTheme = "reader.theme"
+    static let readerFont = "reader.font"
+    static let readerWidth = "reader.width"
+    static let hardwareID = "deviceHardwareID"
+    static let lastPrune = "sync.lastPrune"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -27,6 +39,15 @@ enum Prefs {
             quickSaveShowsPanel: true,
             showPreviews: true,
             syncEnabled: false,
+            archivePages: true,
+            searchPageText: true,
+            aiEnabled: false,
+            aiAutoTags: false,
+            spotlightEnabled: true,
+            readerFontSize: 19.0,
+            readerTheme: "auto",
+            readerFont: "serif",
+            readerWidth: 680.0,
         ])
     }
 }

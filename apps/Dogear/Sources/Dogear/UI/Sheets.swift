@@ -81,6 +81,7 @@ struct CollectionEditorSheet: View {
     @State private var symbol = "folder"
     @State private var color: PaletteColor = .blue
     @State private var parentID: UUID?
+    @State private var openWith = ""
 
     private let symbolColumns = Array(repeating: GridItem(.fixed(30), spacing: 6), count: 10)
 
@@ -104,6 +105,8 @@ struct CollectionEditorSheet: View {
                         .tag(UUID?.some(entry.collection.id))
                 }
             }
+            BrowserTargetPicker(title: "Open links in", selection: $openWith)
+                .help("Links in this collection (and its sub-collections) open in this browser or browser profile")
             Text("Color").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ForEach(PaletteColor.allCases) { c in
@@ -143,6 +146,7 @@ struct CollectionEditorSheet: View {
                 symbol = c.symbol
                 color = c.color
                 parentID = c.parentID
+                openWith = c.openWith ?? ""
             }
         }
     }
@@ -156,16 +160,22 @@ struct CollectionEditorSheet: View {
     private func save() {
         let n = name.trimmingCharacters(in: .whitespaces)
         if let id = request.id {
+            let rule = openWith.isEmpty ? nil : openWith
             store.updateCollection(id) { c in
                 c.name = n
                 c.symbol = symbol
                 c.color = color
+                c.openWith = rule
             }
             if store.collection(id)?.parentID != parentID {
                 store.moveCollection(id, under: parentID)
             }
         } else {
             let c = store.addCollection(name: n, parentID: parentID, symbol: symbol, color: color)
+            if !openWith.isEmpty {
+                let rule = openWith
+                store.updateCollection(c.id, undo: nil) { $0.openWith = rule }
+            }
             ui.sidebar = .collection(c.id)
         }
         dismiss()
@@ -238,6 +248,7 @@ struct SearchHelpView: View {
         ("is:broken", "Flagged by the link checker"),
         ("is:untagged", "Bookmarks without tags"),
         ("has:note", "Bookmarks with a note"),
+        ("text:word", "The saved page text contains the word (pages archived on this Mac)"),
     ]
 
     var body: some View {
@@ -253,6 +264,9 @@ struct SearchHelpView: View {
             }
             Text("Combine them freely: `#recipes site:nytimes.com -#tried`. Save any search to the sidebar with Save Search….")
                 .font(.callout)
+            Text("Plain words also search the text of saved pages, ranked below title and tag matches. Turn this off in Settings › Reading.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)

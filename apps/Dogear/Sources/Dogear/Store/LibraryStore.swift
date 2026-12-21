@@ -47,11 +47,32 @@ final class LibraryStore: ObservableObject {
     private var bookmarkIndex: [UUID: Int] = [:]
     private var collectionByID: [UUID: BookmarkCollection] = [:]
     private var tagColorByKey: [String: PaletteColor] = [:]
+    private var tagOpenWithByKey: [String: String] = [:]
+    private var searchCache: (key: String, result: [Bookmark])?
 
     /// Called after the library is written locally (the sync engine hooks in here).
     var onSaved: ((Library) -> Void)?
     /// Called for bookmarks that need metadata.
     var onNeedsMetadata: (([UUID]) -> Void)?
+    /// Called with bookmarks saved on this Mac (v1.1: page archive, AI suggestions).
+    var onSavedNew: (([UUID]) -> Void)?
+    /// Called with live bookmarks that arrived from another Mac.
+    var onRemoteAdded: (([UUID]) -> Void)?
+    /// Called after every change (Spotlight indexing).
+    var onChanged: (() -> Void)?
+
+    /// v1.1 undo/redo for edits, moves, trash and collection changes. Returned by the main window's delegate.
+    let undoManager: UndoManager = {
+        let u = UndoManager()
+        u.levelsOfUndo = 60
+        return u
+    }()
+    private var lastCoalesce: (key: String, time: Date)?
+
+    /// Bumped on every change; used to cache search results.
+    private(set) var version = 0
+    private(set) var highlightsByBookmark: [UUID: [Highlight]] = [:]
+    private(set) var liveHighlights: [Highlight] = []
 
     private var saveWorkItem: DispatchWorkItem?
     private let fileURL: URL
@@ -77,6 +98,14 @@ final class LibraryStore: ObservableObject {
         }
         do {
             library = try JSONDecoder().decode(Library.self, from: data)
+            if library.formatVersion < Library.currentFormatVersion {
+                // v1 → v1.1: keep a copy of the old file once, then upgrade in place on the next save.
+                let backup = fileURL.deletingLastPathComponent().appendingPathComponent("library-v1-backup.json")
+                if !FileManager.default.fileExists(atPath: backup.path) {
+                    try? FileManager.default.copyItem(at: fileURL, to: backup)
+                }
+                library.formatVersion = Library.currentFormatVersion
+            }
         } catch {
             // Keep a copy of the unreadable file instead of overwriting it.
             let backup = fileURL.deletingLastPathComponent()
@@ -114,11 +143,14 @@ final class LibraryStore: ObservableObject {
     private func commit() {
         rebuild()
         scheduleSave()
+        onChanged?()
     }
 
     // MARK: Derived data
 
     private func rebuild() {
+        version &+= 1
+        searchCache = nil
         bookmarkIndex = [:]
         for (i, b) in library.bookmarks.enumerated() { bookmarkIndex[b.id] = i }
         live = library.bookmarks.filter { $0.isLive }
@@ -173,7 +205,22 @@ final class LibraryStore: ObservableObject {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 
         tagColorByKey = [:]
-        for s in library.tagStyles where !s.deleted { tagColorByKey[s.key] = s.color }
+        tagOpenWithByKey = [:]
+        for s in library.tagStyles where !s.deleted {
+            if s.hasColor { tagColorByKey[s.key] = s.color }
+            if let o = s.openWith, !o.isEmpty { tagOpenWithByKey[s.key] = o }
+        }
+
+        var byBookmark: [UUID: [Highlight]] = [:]
+        var liveHL: [Highlight] = []
+        for h in library.highlights where !h.deleted {
+            guard let i = bookmarkIndex[h.bookmarkID], !library.bookmarks[i].deleted else { continue }
+            byBookmark[h.bookmarkID, default: []].append(h)
+            if library.bookmarks[i].isLive { liveHL.append(h) }
+        }
+        for k in byBookmark.keys { byBookmark[k]?.sort { $0.createdAt < $1.createdAt } }
+        highlightsByBookmark = byBookmark
+        liveHighlights = liveHL.sorted { $0.createdAt > $1.createdAt }
 
         filters = library.filters.filter { !$0.deleted }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -197,6 +244,25 @@ final class LibraryStore: ObservableObject {
 
     func tagColor(_ tag: String) -> PaletteColor? {
         tagColorByKey[tag.lowercased()]
+    }
+
+    func tagOpenWith(_ tag: String) -> String? {
+        tagOpenWithByKey[tag.lowercased()]
+    }
+
+    /// The browser rule for a bookmark: its collection (or the nearest parent with a rule), then its tags.
+    func openWithRule(for b: Bookmark) -> String? {
+        var current = collection(b.collectionID)
+        var guardCount = 0
+        while let c = current, guardCount < 32 {
+            if let o = c.openWith, !o.isEmpty { return o }
+            current = collection(c.parentID)
+            guardCount += 1
+        }
+        for t in b.tags {
+            if let o = tagOpenWith(t) { return o }
+        }
+        return nil
     }
 
     /// The collection and all of its descendants.
@@ -268,6 +334,9 @@ final class LibraryStore: ObservableObject {
             return duplicateGroups().flatMap { $0 }
         case .trash:
             return trashed
+        case .highlights:
+            let ids = Set(liveHighlights.map { $0.bookmarkID })
+            return live.filter { ids.contains($0.id) }
         case .collection(let id):
             let ids = descendantIDs(of: id)
             return live.filter { b in
@@ -293,11 +362,17 @@ final class LibraryStore: ObservableObject {
 
     /// Filters and orders by relevance. An empty query returns the input untouched.
     func search(_ text: String, in items: [Bookmark]) -> [Bookmark] {
-        let q = SearchQuery(text)
+        var q = SearchQuery(text)
         if q.isEmpty { return items }
+        q.includePageText = UserDefaults.standard.bool(forKey: Prefs.searchPageText)
+        let index = PageTextIndex.shared
+        let key = "\(text)\u{1F}\(q.includePageText)\u{1F}\(version)\u{1F}\(index.version)\u{1F}\(items.count)\u{1F}\(items.first?.id.uuidString ?? "")\u{1F}\(items.last?.id.uuidString ?? "")"
+        if let c = searchCache, c.key == key { return c.result }
+        let usesText = q.includePageText || !q.textTerms.isEmpty
         var scored: [(Bookmark, Double)] = []
         for b in items {
-            if let s = q.score(b, collectionName: collection(b.collectionID)?.name) {
+            let pageText = usesText ? index.text(for: b.id) : nil
+            if let s = q.score(b, collectionName: collection(b.collectionID)?.name, pageText: pageText) {
                 scored.append((b, s))
             }
         }
@@ -305,7 +380,81 @@ final class LibraryStore: ObservableObject {
             if $0.1 == $1.1 { return $0.0.createdAt > $1.0.createdAt }
             return $0.1 > $1.1
         }
-        return scored.map { $0.0 }
+        let result = scored.map { $0.0 }
+        searchCache = (key, result)
+        return result
+    }
+
+    // MARK: Undo
+
+    /// Records the current state of the given records so the change about to happen can be undone.
+    /// `coalesceKey` merges rapid edits of one field (typing) into one undo step.
+    private func registerUndo(bookmarks ids: [UUID], collections cids: [UUID] = [], name: String, coalesceKey: String? = nil) {
+        let now = Date()
+        if let k = coalesceKey {
+            if let last = lastCoalesce, last.key == k, now.timeIntervalSince(last.time) < 2.0 {
+                lastCoalesce = (k, now)
+                return
+            }
+            lastCoalesce = (k, now)
+        } else {
+            lastCoalesce = nil
+        }
+        let oldB = ids.compactMap { bookmark($0) }
+        let oldC = cids.compactMap { cid in library.collections.first { $0.id == cid } }
+        if oldB.isEmpty && oldC.isEmpty { return }
+        registerRestore(oldB, oldC, name: name)
+    }
+
+    private func registerRestore(_ oldB: [Bookmark], _ oldC: [BookmarkCollection], name: String) {
+        undoManager.registerUndo(withTarget: self) { target in
+            MainActor.assumeIsolated { target.restore(snapshot: oldB, oldC, name: name) }
+        }
+        undoManager.setActionName(name)
+    }
+
+    /// Puts the given record values back (as a new, synced edit) and registers the reverse step.
+    private func restore(snapshot oldB: [Bookmark], _ oldC: [BookmarkCollection], name: String) {
+        lastCoalesce = nil
+        let curB = oldB.compactMap { bookmark($0.id) }
+        let curC = oldC.compactMap { o in library.collections.first { $0.id == o.id } }
+        registerRestore(curB, curC, name: name)
+        let now = Date()
+        for old in oldB {
+            guard let i = bookmarkIndex[old.id] else { continue }
+            var b = library.bookmarks[i]
+            if b.deleted { continue } // permanent deletions are final
+            let before = b
+            for f in BookmarkField.allCases where f != .deleted { b.copyField(f, from: old) }
+            if b.stampChanges(from: before, at: now) {
+                b.modifiedAt = now
+                library.bookmarks[i] = b
+            }
+        }
+        for old in oldC {
+            guard let i = library.collections.firstIndex(where: { $0.id == old.id }) else { continue }
+            var c = library.collections[i]
+            let before = c
+            for f in CollectionField.allCases { c.copyField(f, from: old) }
+            if c.stampChanges(from: before, at: now) {
+                c.modifiedAt = now
+                library.collections[i] = c
+            }
+        }
+        commit()
+    }
+
+    /// Registers "undo add" for freshly created bookmarks: undo moves them to the Trash.
+    private func registerUndoAdd(_ added: [Bookmark]) {
+        guard !added.isEmpty else { return }
+        lastCoalesce = nil
+        let now = Date()
+        let trashedVersions = added.map { b -> Bookmark in
+            var t = b
+            t.trashedAt = now
+            return t
+        }
+        registerRestore(trashedVersions, [], name: added.count == 1 ? "Add Bookmark" : "Add Bookmarks")
     }
 
     // MARK: Bookmark mutations
@@ -321,15 +470,17 @@ final class LibraryStore: ObservableObject {
         let b = Bookmark(url: url, title: title, summary: summary, note: note, tags: cleanTags(tags),
                          collectionID: collectionID, isPinned: pinned, isReadLater: readLater)
         library.bookmarks.append(b)
+        registerUndoAdd([b])
         commit()
         onNeedsMetadata?([b.id])
+        onSavedNew?([b.id])
         return (b, true)
     }
 
     /// Adds several URLs at once (paste/drop). Returns how many were new.
     @discardableResult
     func addURLs(_ urls: [String], collectionID: UUID? = nil, tags: [String] = [], readLater: Bool = false) -> Int {
-        var newIDs: [UUID] = []
+        var added: [Bookmark] = []
         var keys = Set(live.map { urlKey($0.url) })
         for u in urls {
             let k = URLNormalizer.key(u)
@@ -337,36 +488,50 @@ final class LibraryStore: ObservableObject {
             keys.insert(k)
             let b = Bookmark(url: u, tags: cleanTags(tags), collectionID: collectionID, isReadLater: readLater)
             library.bookmarks.append(b)
-            newIDs.append(b.id)
+            added.append(b)
         }
-        if !newIDs.isEmpty {
+        if !added.isEmpty {
+            registerUndoAdd(added)
             commit()
-            onNeedsMetadata?(newIDs)
+            onNeedsMetadata?(added.map { $0.id })
+            onSavedNew?(added.map { $0.id })
         }
-        return newIDs.count
+        return added.count
     }
 
-    func update(_ id: UUID, bumpModified: Bool = true, _ change: (inout Bookmark) -> Void) {
+    /// Changes one bookmark. Synced fields that change get a fresh per-field stamp and bump `modifiedAt`;
+    /// local bookkeeping (open count, link status) does not. `bumpModified` is kept for source compatibility:
+    /// the stamp is now decided by what actually changed.
+    func update(_ id: UUID, bumpModified: Bool = true, undo: String? = nil, coalesce: Bool = false, _ change: (inout Bookmark) -> Void) {
         guard let i = bookmarkIndex[id] else { return }
         var b = library.bookmarks[i]
         let before = b
         change(&b)
         if b == before { return }
-        if bumpModified { b.modifiedAt = Date() }
+        if let name = undo {
+            registerUndo(bookmarks: [id], name: name, coalesceKey: coalesce ? "edit-\(id.uuidString)" : nil)
+        }
+        let now = Date()
+        if b.stampChanges(from: before, at: now) { b.modifiedAt = now }
         library.bookmarks[i] = b
         commit()
     }
 
-    func updateMany(_ ids: [UUID], bumpModified: Bool = true, _ change: (inout Bookmark) -> Void) {
+    func updateMany(_ ids: [UUID], bumpModified: Bool = true, undo: String? = nil, _ change: (inout Bookmark) -> Void) {
         var changed = false
         let now = Date()
+        var undoRegistered = false
         for id in ids {
             guard let i = bookmarkIndex[id] else { continue }
             var b = library.bookmarks[i]
             let before = b
             change(&b)
             if b != before {
-                if bumpModified { b.modifiedAt = now }
+                if let name = undo, !undoRegistered {
+                    registerUndo(bookmarks: ids, name: name)
+                    undoRegistered = true
+                }
+                if b.stampChanges(from: before, at: now) { b.modifiedAt = now }
                 library.bookmarks[i] = b
                 changed = true
             }
@@ -387,17 +552,17 @@ final class LibraryStore: ObservableObject {
     }
 
     private func applyEdit(_ id: UUID, _ newValue: Bookmark) {
-                update(id) { b in
-                    b.url = newValue.url
-                    b.title = newValue.title
-                    b.summary = newValue.summary
-                    b.note = newValue.note
-                    b.tags = newValue.tags
-                    b.collectionID = newValue.collectionID
-                    b.isPinned = newValue.isPinned
-                    b.isReadLater = newValue.isReadLater
-                    b.imageURL = newValue.imageURL
-                }
+        update(id, undo: "Edit", coalesce: true) { b in
+            b.url = newValue.url
+            b.title = newValue.title
+            b.summary = newValue.summary
+            b.note = newValue.note
+            b.tags = newValue.tags
+            b.collectionID = newValue.collectionID
+            b.isPinned = newValue.isPinned
+            b.isReadLater = newValue.isReadLater
+            b.imageURL = newValue.imageURL
+        }
     }
 
     func markOpened(_ ids: [UUID]) {
@@ -409,11 +574,11 @@ final class LibraryStore: ObservableObject {
 
     func trash(_ ids: [UUID]) {
         let now = Date()
-        updateMany(ids) { $0.trashedAt = now }
+        updateMany(ids, undo: "Move to Trash") { $0.trashedAt = now }
     }
 
     func restore(_ ids: [UUID]) {
-        updateMany(ids) { $0.trashedAt = nil }
+        updateMany(ids, undo: "Restore") { $0.trashedAt = nil }
     }
 
     func deletePermanently(_ ids: [UUID]) {
@@ -425,7 +590,21 @@ final class LibraryStore: ObservableObject {
             b.tags = []
             b.imageURL = nil
             b.faviconURL = nil
+            b.aiSummary = ""
         }
+        // Highlights go with the bookmark.
+        let set = Set(ids)
+        let now = Date()
+        var touched = false
+        for i in library.highlights.indices where set.contains(library.highlights[i].bookmarkID) && !library.highlights[i].deleted {
+            library.highlights[i].deleted = true
+            library.highlights[i].text = ""
+            library.highlights[i].note = ""
+            library.highlights[i].modifiedAt = now
+            touched = true
+        }
+        if touched { commit() }
+        for id in ids { PageArchive.shared.remove(id) }
     }
 
     func emptyTrash() {
@@ -433,24 +612,28 @@ final class LibraryStore: ObservableObject {
     }
 
     func move(_ ids: [UUID], to collectionID: UUID?) {
-        updateMany(ids) { $0.collectionID = collectionID }
+        updateMany(ids, undo: "Move") { $0.collectionID = collectionID }
     }
 
     func addTag(_ tag: String, to ids: [UUID]) {
         let t = cleanTag(tag)
         if t.isEmpty { return }
-        updateMany(ids) { b in
+        updateMany(ids, undo: "Add Tag") { b in
             if !b.tags.contains(where: { $0.lowercased() == t.lowercased() }) { b.tags.append(t) }
         }
     }
 
     func removeTag(_ tag: String, from ids: [UUID]) {
         let k = tag.lowercased()
-        updateMany(ids) { b in b.tags.removeAll { $0.lowercased() == k } }
+        updateMany(ids, undo: "Remove Tag") { b in b.tags.removeAll { $0.lowercased() == k } }
     }
 
-    func setPinned(_ value: Bool, _ ids: [UUID]) { updateMany(ids) { $0.isPinned = value } }
-    func setReadLater(_ value: Bool, _ ids: [UUID]) { updateMany(ids) { $0.isReadLater = value } }
+    func setPinned(_ value: Bool, _ ids: [UUID]) { updateMany(ids, undo: value ? "Pin" : "Unpin") { $0.isPinned = value } }
+    func setReadLater(_ value: Bool, _ ids: [UUID]) { updateMany(ids, undo: value ? "Read Later" : "Mark as Read") { $0.isReadLater = value } }
+
+    func setAISummary(_ id: UUID, _ text: String) {
+        update(id) { $0.aiSummary = text }
+    }
 
     func applyMetadata(_ id: UUID, _ meta: PageMetadata) {
         update(id) { b in
@@ -479,7 +662,7 @@ final class LibraryStore: ObservableObject {
         let sorted = group.sorted { $0.createdAt < $1.createdAt }
         let keeper = sorted[0]
         let others = Array(sorted.dropFirst())
-        update(keeper.id) { k in
+        update(keeper.id, undo: "Merge Duplicates") { k in
             for o in others {
                 for t in o.tags where !k.tags.contains(where: { $0.lowercased() == t.lowercased() }) { k.tags.append(t) }
                 let note = o.note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -520,12 +703,15 @@ final class LibraryStore: ObservableObject {
         let k = old.lowercased()
         if n.isEmpty || n.lowercased() == k && n == old { return }
         let ids = live.filter { $0.tags.contains { $0.lowercased() == k } }.map { $0.id }
-        updateMany(ids) { b in
+        updateMany(ids, undo: "Rename Tag") { b in
             b.tags = b.tags.map { $0.lowercased() == k ? n : $0 }
             b.tags = self.cleanTags(b.tags)
         }
         if let color = tagColor(old) {
             setTagColor(n, color)
+        }
+        if let rule = tagOpenWith(old) {
+            setTagOpenWith(n, rule)
         }
     }
 
@@ -539,13 +725,40 @@ final class LibraryStore: ObservableObject {
         if let i = library.tagStyles.firstIndex(where: { $0.key == k }) {
             if let color = color {
                 library.tagStyles[i].color = color
+                library.tagStyles[i].hasColor = true
                 library.tagStyles[i].deleted = false
             } else {
-                library.tagStyles[i].deleted = true
+                library.tagStyles[i].hasColor = false
+                // Keep the record while it still carries a browser rule.
+                let rule = library.tagStyles[i].openWith ?? ""
+                library.tagStyles[i].deleted = rule.isEmpty
             }
             library.tagStyles[i].modifiedAt = Date()
         } else if let color = color {
             library.tagStyles.append(TagStyle(name: tag, color: color))
+        }
+        commit()
+    }
+
+    /// v1.1 browser routing per tag. nil removes the rule.
+    func setTagOpenWith(_ tag: String, _ rule: String?) {
+        let k = tag.lowercased()
+        let value = (rule?.isEmpty ?? true) ? nil : rule
+        if let i = library.tagStyles.firstIndex(where: { $0.key == k }) {
+            library.tagStyles[i].openWith = value
+            if value != nil {
+                library.tagStyles[i].deleted = false
+            } else if !library.tagStyles[i].hasColor {
+                library.tagStyles[i].deleted = true
+            }
+            library.tagStyles[i].modifiedAt = Date()
+        } else if let v = value {
+            var style = TagStyle(name: tag, color: .gray)
+            style.hasColor = false
+            style.openWith = v
+            library.tagStyles.append(style)
+        } else {
+            return
         }
         commit()
     }
@@ -558,15 +771,24 @@ final class LibraryStore: ObservableObject {
         let maxIndex = siblings.map { $0.sortIndex }.max() ?? 0
         let c = BookmarkCollection(name: name, parentID: parentID, symbol: symbol, color: color, sortIndex: maxIndex + 1)
         library.collections.append(c)
+        lastCoalesce = nil
+        var removed = c
+        removed.deleted = true
+        registerRestore([], [removed], name: "New Collection")
         commit()
         return c
     }
 
-    func updateCollection(_ id: UUID, _ change: (inout BookmarkCollection) -> Void) {
+    func updateCollection(_ id: UUID, undo: String? = "Edit Collection", _ change: (inout BookmarkCollection) -> Void) {
         guard let i = library.collections.firstIndex(where: { $0.id == id }) else { return }
         var c = library.collections[i]
+        let before = c
         change(&c)
-        c.modifiedAt = Date()
+        if c == before { return }
+        if let name = undo { registerUndo(bookmarks: [], collections: [id], name: name) }
+        let now = Date()
+        c.stampChanges(from: before, at: now)
+        c.modifiedAt = now
         library.collections[i] = c
         commit()
     }
@@ -574,20 +796,26 @@ final class LibraryStore: ObservableObject {
     /// Re-parents a collection. Refuses to create cycles.
     func moveCollection(_ id: UUID, under parentID: UUID?) {
         if let p = parentID, descendantIDs(of: id).contains(p) { return }
-        updateCollection(id) { $0.parentID = parentID }
+        updateCollection(id, undo: "Move Collection") { $0.parentID = parentID }
     }
 
     /// Deletes a collection and its sub-collections. Their bookmarks move to Unsorted (they are not deleted).
     func deleteCollection(_ id: UUID) {
         let ids = descendantIDs(of: id)
+        let affected = library.bookmarks.filter { b in b.collectionID.map { ids.contains($0) } ?? false }.map { $0.id }
+        registerUndo(bookmarks: affected, collections: Array(ids), name: "Delete Collection")
         let now = Date()
         for i in library.collections.indices where ids.contains(library.collections[i].id) {
+            let before = library.collections[i]
             library.collections[i].deleted = true
+            library.collections[i].stampChanges(from: before, at: now)
             library.collections[i].modifiedAt = now
         }
         for i in library.bookmarks.indices {
             if let c = library.bookmarks[i].collectionID, ids.contains(c) {
+                let before = library.bookmarks[i]
                 library.bookmarks[i].collectionID = nil
+                library.bookmarks[i].stampChanges(from: before, at: now)
                 library.bookmarks[i].modifiedAt = now
             }
         }
@@ -679,22 +907,76 @@ final class LibraryStore: ObservableObject {
         return summary
     }
 
+    // MARK: Highlights (v1.1)
+
+    func highlights(for bookmarkID: UUID) -> [Highlight] {
+        highlightsByBookmark[bookmarkID] ?? []
+    }
+
+    @discardableResult
+    func addHighlight(_ h: Highlight) -> Highlight {
+        library.highlights.append(h)
+        commit()
+        return h
+    }
+
+    func updateHighlight(_ id: UUID, _ change: (inout Highlight) -> Void) {
+        guard let i = library.highlights.firstIndex(where: { $0.id == id }) else { return }
+        var h = library.highlights[i]
+        let before = h
+        change(&h)
+        if h == before { return }
+        h.modifiedAt = Date()
+        library.highlights[i] = h
+        commit()
+    }
+
+    func deleteHighlight(_ id: UUID) {
+        updateHighlight(id) { h in
+            h.deleted = true
+            h.text = ""
+            h.note = ""
+        }
+    }
+
     /// Merges a library from another device. Returns true if anything changed.
     @discardableResult
     func mergeRemote(_ other: Library) -> Bool {
         var copy = library
-        let changed = copy.merge(other)
-        if changed {
+        let result = copy.merge(other, ignoreTombstonesBefore: LibraryStore.tombstoneCutoff())
+        if result.changed {
+            library = copy
+            rebuild()
+            saveNow()
+            onChanged?()
+            if !result.addedBookmarkIDs.isEmpty { onRemoteAdded?(result.addedBookmarkIDs) }
+        }
+        return result.changed
+    }
+
+    /// Tombstones older than this may be pruned (v1.1: 30 days).
+    static func tombstoneCutoff() -> Date {
+        Date().addingTimeInterval(-30 * 24 * 3600)
+    }
+
+    /// Removes tombstones every known Mac has seen. Returns how many were removed.
+    @discardableResult
+    func pruneTombstones(peers: [PeerSnapshot]) -> Int {
+        var copy = library
+        let n = copy.pruneTombstones(before: LibraryStore.tombstoneCutoff(), peers: peers)
+        if n > 0 {
             library = copy
             rebuild()
             saveNow()
         }
-        return changed
+        return n
     }
 
     /// Replaces everything (used by "Restore from JSON backup").
     func replaceLibrary(_ new: Library) {
         library = new
+        library.formatVersion = Library.currentFormatVersion
+        undoManager.removeAllActions()
         commit()
     }
 

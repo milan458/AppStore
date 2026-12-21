@@ -16,6 +16,9 @@ struct SettingsView: View {
             SyncSettings()
                 .tabItem { Label("Sync", systemImage: "icloud") }
                 .tag(SettingsTab.sync)
+            ReadingSettings()
+                .tabItem { Label("Reading", systemImage: "book") }
+                .tag(SettingsTab.reading)
             ImportExportSettings()
                 .tabItem { Label("Import & Export", systemImage: "square.and.arrow.down.on.square") }
                 .tag(SettingsTab.importExport)
@@ -195,7 +198,14 @@ struct SyncSettings: View {
                 LabeledContent("This Mac") { Text(sync.deviceName) }
                 ForEach(sync.peers) { p in
                     LabeledContent(p.name) {
-                        Text("\(p.bookmarkCount) bookmarks · \(p.writtenAt.relativeDescription)")
+                        HStack {
+                            Text("\(p.bookmarkCount) bookmarks · \(p.writtenAt.relativeDescription)")
+                            // A Mac that hasn't synced for a month keeps deleted items from being cleaned up.
+                            if Date().timeIntervalSince(p.writtenAt) > 30 * 24 * 3600 {
+                                Button("Forget…") { forget(p) }
+                                    .controlSize(.small)
+                            }
+                        }
                     }
                 }
                 HStack {
@@ -212,6 +222,15 @@ struct SyncSettings: View {
         .onAppear { enabled = sync.enabled }
     }
 
+    private func forget(_ p: SyncPeer) {
+        let alert = NSAlert()
+        alert.messageText = "Forget “\(p.name)”?"
+        alert.informativeText = "Its file is removed from the sync folder. Its bookmarks stay on this Mac. If that Mac is still in use, it will simply sync again."
+        alert.addButton(withTitle: "Forget")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { sync.forget(p) }
+    }
+
     private func chooseFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -223,6 +242,93 @@ struct SyncSettings: View {
         if let f = sync.folderURL { panel.directoryURL = f.deletingLastPathComponent() }
         if panel.runModal() == .OK, let url = panel.url {
             sync.folderURL = url
+        }
+    }
+}
+
+// MARK: - Reading (v1.1)
+
+struct ReadingSettings: View {
+    @EnvironmentObject var store: LibraryStore
+    @ObservedObject private var archive = PageArchive.shared
+    @AppStorage(Prefs.archivePages) private var archivePages = true
+    @AppStorage(Prefs.searchPageText) private var searchPageText = true
+    @AppStorage(Prefs.aiEnabled) private var aiEnabled = false
+    @AppStorage(Prefs.aiAutoTags) private var aiAutoTags = false
+    @AppStorage(Prefs.spotlightEnabled) private var spotlight = true
+    @State private var usage: Int64 = 0
+    @State private var count = 0
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Save a copy of each page I bookmark", isOn: $archivePages)
+                Text("Dogear keeps the full page and its readable text on this Mac, so you can read it offline, search its text and open it after the link breaks. Copies are not synced.")
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Saved pages") {
+                    HStack {
+                        Text("\(count) · \(ByteCountFormatter.string(fromByteCount: usage, countStyle: .file))")
+                        if archive.queued > 0 || !archive.inProgress.isEmpty {
+                            ProgressView().controlSize(.small)
+                            Text("\(archive.queued + archive.inProgress.count) left").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                HStack {
+                    Button("Archive All Bookmarks") {
+                        archive.enqueue(store.live.map { $0.id })
+                    }
+                    .disabled(!archivePages)
+                    .help("Saves a copy of every bookmark that doesn't have one yet. This can take a while.")
+                    Button("Delete All Saved Pages…") { confirmDelete() }
+                }
+            } header: {
+                Text("Page archive")
+            }
+            Section("Search") {
+                Toggle("Search the text of saved pages", isOn: $searchPageText)
+                Text("Plain words also match inside saved pages, ranked below title and tag matches. Use text:word to search page text only.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Show bookmarks in Spotlight", isOn: $spotlight)
+                    .onChange(of: spotlight) { _, on in
+                        if on { SpotlightIndexer.shared.reindexAll() } else { SpotlightIndexer.shared.disable() }
+                    }
+            }
+            if AIAssistant.osSupportsFramework {
+                Section {
+                    Toggle("Summarize and suggest tags for new bookmarks", isOn: $aiEnabled)
+                        .disabled(!AIAssistant.isSupported && !aiEnabled)
+                    Toggle("Add suggested tags automatically", isOn: $aiAutoTags)
+                        .disabled(!aiEnabled)
+                    if let problem = AIAssistant.availabilityProblem {
+                        Text(problem).font(.caption).foregroundStyle(.orange)
+                    }
+                    Text("Uses Apple’s on-device model. Nothing leaves your Mac. Summaries sync to your other Macs; suggestions appear under Tags in the inspector.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } header: {
+                    Text("Apple Intelligence")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear(perform: refresh)
+        .onChange(of: archive.revision) { _, _ in refresh() }
+    }
+
+    private func refresh() {
+        usage = archive.diskUsage()
+        count = archive.archivedCount()
+    }
+
+    private func confirmDelete() {
+        let alert = NSAlert()
+        alert.messageText = "Delete all saved pages?"
+        alert.informativeText = "Bookmarks, notes and highlights are kept. Reader view will download pages again when you open them."
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn {
+            archive.removeAll()
+            refresh()
         }
     }
 }

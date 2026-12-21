@@ -94,10 +94,15 @@ struct SearchQuery {
     var wantsBroken = false
     var wantsUntagged = false
     var wantsNote = false
+    /// v1.1: `text:word` / `text:"two words"` must appear in the saved page text.
+    var textTerms: [String] = []
+    /// v1.1: plain words also match the saved page text (ranked below title/tag/URL matches). Set by the caller.
+    var includePageText = false
 
     var isEmpty: Bool {
         terms.isEmpty && phrases.isEmpty && excluded.isEmpty && tags.isEmpty && excludedTags.isEmpty && sites.isEmpty
             && collections.isEmpty && !wantsPinned && !wantsLater && !wantsBroken && !wantsUntagged && !wantsNote
+            && textTerms.isEmpty
     }
 
     init(_ text: String) {
@@ -115,6 +120,9 @@ struct SearchQuery {
                 tags.append(SearchQuery.unquote(String(t.dropFirst())))
             } else if t.hasPrefix("site:"), t.count > 5 {
                 sites.append(String(t.dropFirst(5)))
+            } else if t.hasPrefix("text:"), t.count > 5 {
+                let v = SearchQuery.unquote(String(t.dropFirst(5)))
+                if !v.isEmpty { textTerms.append(v) }
             } else if t.hasPrefix("in:"), t.count > 3 {
                 collections.append(SearchQuery.unquote(String(t.dropFirst(3))))
             } else if t.hasPrefix("is:") || t.hasPrefix("has:") {
@@ -162,7 +170,8 @@ struct SearchQuery {
     }
 
     /// Returns a relevance score, or nil when the bookmark does not match.
-    func score(_ b: Bookmark, collectionName: String?) -> Double? {
+    /// `pageText` is the lowercased saved text of the page, when there is one.
+    func score(_ b: Bookmark, collectionName: String?, pageText: String? = nil) -> Double? {
         if wantsPinned && !b.isPinned { return nil }
         if wantsLater && !b.isReadLater { return nil }
         if wantsBroken && b.linkStatus != .broken { return nil }
@@ -186,13 +195,20 @@ struct SearchQuery {
 
         let title = b.title.lowercased()
         let url = b.url.lowercased()
-        let summary = b.summary.lowercased()
+        let summary = (b.aiSummary.isEmpty ? b.summary : b.summary + " " + b.aiSummary).lowercased()
         let note = b.note.lowercased()
         let tagText = lowerTags.joined(separator: " ")
+        let body = includePageText ? pageText : nil
 
+        var total = 1.0 + Double(phrases.count) * 3
+        for t in textTerms {
+            guard let text = pageText, text.contains(t) else { return nil }
+            total += 1.0
+        }
         for p in phrases {
             if !(title.contains(p) || url.contains(p) || summary.contains(p) || note.contains(p) || tagText.contains(p)) {
-                return nil
+                guard let text = body, text.contains(p) else { return nil }
+                total -= 2 // a phrase only in the page body ranks below one in the title or description
             }
         }
         for e in excluded {
@@ -201,7 +217,6 @@ struct SearchQuery {
             }
         }
 
-        var total = 1.0 + Double(phrases.count) * 3
         for term in terms {
             var best = 0.0
             if let s = SearchQuery.fieldScore(term, in: title) { best = max(best, 4 * s) }
@@ -212,6 +227,7 @@ struct SearchQuery {
             if let s = SearchQuery.fieldScore(term, in: note) { best = max(best, 1.5 * s) }
             if best == 0, term.count >= 2, let f = SearchQuery.fuzzy(term, in: title) { best = 1.5 * f }
             if best == 0, term.count >= 3, let f = SearchQuery.fuzzy(term, in: host) { best = 1.0 * f }
+            if best == 0, let text = body, text.contains(term) { best = 0.8 }
             if best == 0 { return nil }
             total += best
         }

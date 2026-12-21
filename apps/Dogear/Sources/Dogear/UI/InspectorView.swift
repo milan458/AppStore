@@ -36,6 +36,8 @@ struct BookmarkInspector: View {
     @EnvironmentObject var store: LibraryStore
     @Binding var bookmark: Bookmark
     @State private var urlDraft = ""
+    @ObservedObject private var archive = PageArchive.shared
+    @ObservedObject private var ai = AIAssistant.shared
 
     var body: some View {
         ScrollView {
@@ -59,6 +61,12 @@ struct BookmarkInspector: View {
                         Label("Open", systemImage: "safari")
                     }
                     .buttonStyle(.borderedProminent)
+                    Button {
+                        app.openReader(bookmark.id)
+                    } label: {
+                        Image(systemName: "doc.text.magnifyingglass")
+                    }
+                    .help("Open in Reader (⇧⌘R)")
                     Button {
                         BrowserBridge.copyLinks([bookmark], markdown: false)
                         Toast.show("Link copied")
@@ -101,6 +109,10 @@ struct BookmarkInspector: View {
                               systemImage: "bolt.horizontal.circle.fill")
                             .font(.caption)
                             .foregroundStyle(.pink)
+                        if archive.hasWebArchive(bookmark.id) {
+                            Button("Open Saved Copy") { app.openReader(bookmark.id, mode: .archive) }
+                                .controlSize(.small)
+                        }
                     }
                 }
                 field("Description") {
@@ -108,12 +120,27 @@ struct BookmarkInspector: View {
                         .lineLimit(1...6)
                         .textFieldStyle(.roundedBorder)
                 }
+                aiSection
                 field("Collection") {
                     CollectionPicker(title: "", selection: $bookmark.collectionID)
                         .labelsHidden()
                 }
                 field("Tags") {
                     TagEditor(tags: $bookmark.tags)
+                    if let suggested = ai.suggestions[bookmark.id], !suggested.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles").foregroundStyle(.purple)
+                            ForEach(suggested, id: \.self) { t in
+                                Button("#" + t) {
+                                    store.addTag(t, to: [bookmark.id])
+                                    ai.suggestions[bookmark.id]?.removeAll { $0 == t }
+                                }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                            }
+                        }
+                        .help("Suggested by the on-device model. Click to add.")
+                    }
                 }
                 field("Note") {
                     TextEditor(text: $bookmark.note)
@@ -124,6 +151,9 @@ struct BookmarkInspector: View {
                         .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.12)))
                 }
+
+                savedPageSection
+                highlightsSection
 
                 VStack(alignment: .leading, spacing: 4) {
                     info("Added", bookmark.createdAt.formatted(date: .abbreviated, time: .shortened))
@@ -150,6 +180,98 @@ struct BookmarkInspector: View {
         }
     }
 
+    // MARK: v1.1 sections
+
+    @ViewBuilder
+    private var aiSection: some View {
+        if !bookmark.aiSummary.isEmpty || (AIAssistant.isSupported && UserDefaults.standard.bool(forKey: Prefs.aiEnabled)) {
+            field("Summary") {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "sparkles").foregroundStyle(.purple).font(.caption)
+                    if ai.running.contains(bookmark.id) {
+                        ProgressView().controlSize(.small)
+                        Text("Summarizing on this Mac…").font(.callout).foregroundStyle(.secondary)
+                    } else if bookmark.aiSummary.isEmpty {
+                        Text("No summary yet.").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Text(bookmark.aiSummary)
+                            .font(.callout)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if AIAssistant.isSupported && !ai.running.contains(bookmark.id) {
+                        Button {
+                            ai.run(bookmark.id, force: true)
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Summarize and suggest tags with the on-device model")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var savedPageSection: some View {
+        let id = bookmark.id
+        let _ = archive.revision
+        field("Saved Page") {
+            HStack(spacing: 8) {
+                if archive.isBusy(id) {
+                    ProgressView().controlSize(.small)
+                    Text("Saving a copy…").font(.callout).foregroundStyle(.secondary)
+                } else if archive.hasWebArchive(id) {
+                    Image(systemName: "archivebox.fill").foregroundStyle(.secondary)
+                    if let a = archive.article(id) {
+                        Text("\(a.wordCount) words · \(a.readingMinutes) min").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Text("Saved").font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Button("View") { app.openReader(id, mode: .archive) }
+                        .controlSize(.small)
+                } else {
+                    Text("Not archived on this Mac").font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Button("Archive Now") { archive.enqueue([id], force: true) }
+                        .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var highlightsSection: some View {
+        let list = store.highlights(for: bookmark.id)
+        if !list.isEmpty {
+            field("Highlights (\(list.count))") {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(list.prefix(4)) { h in
+                        HStack(alignment: .top, spacing: 6) {
+                            RoundedRectangle(cornerRadius: 1.5)
+                                .fill(HighlightRowColor.color(h.color))
+                                .frame(width: 3)
+                            Text(h.text).font(.callout).lineLimit(3)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { app.openReader(bookmark.id, highlight: h.id) }
+                    }
+                    HStack {
+                        Button(list.count > 4 ? "Show All in Reader" : "Open in Reader") { app.openReader(bookmark.id) }
+                        Button("Copy as Markdown") {
+                            BrowserBridge.copyToPasteboard(HighlightExport.markdown(for: [(bookmark, list)]))
+                            Toast.show("Highlights copied")
+                        }
+                    }
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
     private func commitURL() {
         if let u = URLNormalizer.normalizedInput(urlDraft), u != bookmark.url {
             bookmark.url = u
@@ -157,6 +279,8 @@ struct BookmarkInspector: View {
                 b.linkStatus = .unknown
                 b.faviconURL = nil
             }
+            archive.remove(bookmark.id)
+            archive.enqueue([bookmark.id])
             app.metadata.enqueue([bookmark.id], front: true)
         } else {
             urlDraft = bookmark.url
