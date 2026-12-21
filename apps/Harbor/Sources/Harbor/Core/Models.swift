@@ -27,6 +27,10 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
     var customIcon: String = ""
     /// v1.1: background colour for SF Symbol icons.
     var iconTint: String = "#0A84FF"
+    /// v1.2: widget size variant. nil means "derive from `wide`" (files written by v1.1).
+    var size: WidgetSize? = nil
+    /// v1.2: per-widget look, e.g. "analog" for the clock. Empty means the widget's default.
+    var widgetStyle: String = ""
 
     init(kind: DockItemKind) {
         self.kind = kind
@@ -34,6 +38,7 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, kind, path, bundleID, link, title, widget, wide, children, customIcon, iconTint
+        case size, widgetStyle
     }
 
     init(from decoder: Decoder) throws {
@@ -50,6 +55,26 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
         children = c.value(.children, d.children)
         customIcon = c.value(.customIcon, d.customIcon)
         iconTint = c.value(.iconTint, d.iconTint)
+        size = c.value(.size, d.size)
+        widgetStyle = c.value(.widgetStyle, d.widgetStyle)
+    }
+
+    /// v1.2: the size variant actually shown. Stays in step with the older `wide` flag,
+    /// so code (or a v1.1 build) that only toggles `wide` still gets a sensible size.
+    var widgetSize: WidgetSize {
+        get {
+            if let s = size, (s != .small) == wide { return s }
+            return wide ? .medium : .small
+        }
+        set {
+            size = newValue
+            wide = newValue != .small
+        }
+    }
+
+    /// v1.2: how many tiles a widget spans along the dock (1 for everything else).
+    var widgetSpan: Int {
+        kind == .widget ? widget.span(for: widgetSize) : 1
     }
 
     static func app(url: URL) -> DockItem {
@@ -413,6 +438,9 @@ struct WidgetSettings: Codable, Equatable {
     var currencyFavorites: [String] = ["USD", "EUR", "GBP", "JPY", "INR", "CNY"]
     // v1.1: Screenshots
     var screenshotsCount = 24
+    // v1.2: widget tiles
+    var tileSurface: TileSurfaceStyle = .dark
+    var showAddWidgetTile = true
 
     static var localCurrency: String {
         Locale.current.currency?.identifier ?? "USD"
@@ -428,6 +456,7 @@ struct WidgetSettings: Codable, Equatable {
         case clipboardMaxItems, clipboardIgnoreConcealed, clipboardPasteOnClick
         case downloadsCount, calendarDaysAhead
         case currencyFrom, currencyTo, currencyFavorites, screenshotsCount
+        case tileSurface, showAddWidgetTile
     }
 
     init(from decoder: Decoder) throws {
@@ -459,6 +488,8 @@ struct WidgetSettings: Codable, Equatable {
         currencyTo = c.value(.currencyTo, d.currencyTo)
         currencyFavorites = c.value(.currencyFavorites, d.currencyFavorites)
         screenshotsCount = c.value(.screenshotsCount, d.screenshotsCount)
+        tileSurface = c.value(.tileSurface, d.tileSurface)
+        showAddWidgetTile = c.value(.showAddWidgetTile, d.showAddWidgetTile)
     }
 }
 

@@ -19,6 +19,16 @@ final class SystemStats: ObservableObject {
     @Published private(set) var netIn: Double = 0
     @Published private(set) var netOut: Double = 0
     @Published private(set) var uptime: TimeInterval = 0
+    /// v1.2 sparkline ring buffers (one sample every two seconds).
+    @Published private(set) var memoryHistory: [Double] = []
+    @Published private(set) var netInHistory: [Double] = []
+    @Published private(set) var netOutHistory: [Double] = []
+    static let historyLength = 40
+
+    static func push(_ value: Double, into buffer: inout [Double]) {
+        buffer.append(value)
+        if buffer.count > historyLength { buffer.removeFirst(buffer.count - historyLength) }
+    }
 
     private var timer: Timer?
     private var lastTicks: (user: UInt32, system: UInt32, idle: UInt32, nice: UInt32)?
@@ -90,6 +100,7 @@ final class SystemStats: ObservableObject {
         let external = Double(stats.external_page_count)
         let appMemory = max(0, active + speculative - purgeable - external)
         memoryUsed = (appMemory + wired + compressed) * page
+        SystemStats.push(memoryFraction, into: &memoryHistory)
     }
 
     private func sampleDisk() {
@@ -144,50 +155,11 @@ final class SystemStats: ObservableObject {
             if dt > 0 && inBytes >= last.inBytes && outBytes >= last.outBytes {
                 netIn = Double(inBytes - last.inBytes) / dt
                 netOut = Double(outBytes - last.outBytes) / dt
+                SystemStats.push(netIn, into: &netInHistory)
+                SystemStats.push(netOut, into: &netOutHistory)
             }
         }
         lastNet = (inBytes, outBytes, now)
-    }
-}
-
-struct SystemStatsTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var stats = SystemStats.shared
-
-    var body: some View {
-        if wide {
-            VStack(alignment: .leading, spacing: 2) {
-                row("CPU", stats.cpu)
-                row("RAM", stats.memoryFraction)
-                row("SSD", stats.diskUsedFraction)
-            }
-            .padding(.horizontal, 3)
-        } else {
-            ZStack {
-                RingView(progress: stats.cpu, lineWidth: tile * 0.07)
-                    .padding(tile * 0.04)
-                VStack(spacing: -2) {
-                    Text("\(Int(stats.cpu * 100))%")
-                        .font(.system(size: tile * 0.2, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    Text("CPU").font(.system(size: tile * 0.11, weight: .semibold)).opacity(0.75)
-                }
-            }
-        }
-    }
-
-    private func row(_ label: String, _ value: Double) -> some View {
-        HStack(spacing: 4) {
-            Text(label)
-                .font(.system(size: tile * 0.13, weight: .bold))
-                .frame(width: tile * 0.36, alignment: .leading)
-            MeterBar(value: value, tint: value > 0.85 ? .orange : .white, height: tile * 0.08)
-            Text("\(Int(value * 100))")
-                .font(.system(size: tile * 0.13, weight: .semibold))
-                .monospacedDigit()
-                .frame(width: tile * 0.3, alignment: .trailing)
-        }
     }
 }
 
@@ -244,21 +216,4 @@ struct SystemStatsDetail: View {
     }
 }
 
-struct Sparkline: View {
-    let values: [Double]
 
-    var body: some View {
-        GeometryReader { geo in
-            let count = max(2, values.count)
-            Path { path in
-                for (i, v) in values.enumerated() {
-                    let x = geo.size.width * CGFloat(i) / CGFloat(count - 1)
-                    let y = geo.size.height * (1 - CGFloat(max(0, min(1, v))))
-                    if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
-                }
-            }
-            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-        }
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.05)))
-    }
-}

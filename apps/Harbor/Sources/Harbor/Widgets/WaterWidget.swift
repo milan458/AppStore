@@ -48,6 +48,20 @@ final class WaterStore: ObservableObject {
         }
     }
 
+    /// v1.2: restart the reminder countdown from now.
+    func resetReminder() {
+        log.lastReminder = Date()
+        Persistence.save(log, to: WaterStore.fileName)
+    }
+
+    /// v1.2: when the next reminder is due, if reminders are on.
+    var nextReminder: Date? {
+        let w = HarborStore.shared.widgets
+        guard w.waterRemindersOn, today < goal else { return nil }
+        let interval = TimeInterval(max(15, w.waterReminderMinutes) * 60)
+        return (log.lastReminder ?? Date()).addingTimeInterval(interval)
+    }
+
     func start() {
         guard timer == nil else { return }
         let t = Timer(timeInterval: 60, repeats: true) { _ in
@@ -67,37 +81,6 @@ final class WaterStore: ObservableObject {
         log.lastReminder = Date()
         Persistence.save(log, to: WaterStore.fileName)
         Notifier.post(title: "Time for some water 💧", body: "\(today) of \(goal) glasses so far today.")
-    }
-}
-
-struct WaterTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var water = WaterStore.shared
-    @ObservedObject private var store = HarborStore.shared
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ZStack {
-                RingView(progress: water.progress, lineWidth: tile * 0.07)
-                    .padding(tile * 0.04)
-                VStack(spacing: -2) {
-                    Image(systemName: "drop.fill").font(.system(size: tile * 0.16))
-                    Text("\(water.today)/\(water.goal)")
-                        .font(.system(size: tile * 0.15, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                }
-            }
-            .frame(width: tile * 0.86)
-            if wide {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("WATER").font(.system(size: tile * 0.13, weight: .bold)).opacity(0.8)
-                    Text("\(water.today * store.state.widgets.waterGlassML) ml")
-                        .font(.system(size: tile * 0.2, weight: .bold, design: .rounded))
-                }
-                Spacer(minLength: 0)
-            }
-        }
     }
 }
 

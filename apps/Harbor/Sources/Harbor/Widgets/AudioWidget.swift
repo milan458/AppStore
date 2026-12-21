@@ -174,31 +174,6 @@ final class AudioService: ObservableObject {
     }
 }
 
-struct AudioTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var audio = AudioService.shared
-
-    var body: some View {
-        if wide {
-            HStack(spacing: 6) {
-                Image(systemName: audio.symbol).font(.system(size: tile * 0.26, weight: .semibold)).frame(width: tile * 0.5)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(audio.currentName).font(.system(size: tile * 0.14, weight: .semibold)).lineLimit(1)
-                    MeterBar(value: Double(audio.muted ? 0 : audio.volume), tint: .white, height: tile * 0.08)
-                }
-            }
-        } else {
-            VStack(spacing: 1) {
-                Image(systemName: audio.symbol).font(.system(size: tile * 0.28, weight: .semibold))
-                Text("\(Int((audio.muted ? 0 : audio.volume) * 100))")
-                    .font(.system(size: tile * 0.15, weight: .bold))
-                    .monospacedDigit()
-            }
-        }
-    }
-}
-
 struct AudioDetail: View {
     @ObservedObject private var audio = AudioService.shared
 

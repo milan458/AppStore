@@ -164,40 +164,6 @@ final class BluetoothBatteryService: ObservableObject {
     }
 }
 
-struct BluetoothTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = BluetoothBatteryService.shared
-
-    var body: some View {
-        let lowest = service.devices.min { $0.lowest < $1.lowest }
-        HStack(spacing: 6) {
-            VStack(spacing: 1) {
-                Image(systemName: lowest?.symbol ?? "battery.75")
-                    .font(.system(size: tile * 0.28, weight: .semibold))
-                if let d = lowest {
-                    Text("\(d.lowest)%").font(.system(size: tile * 0.15, weight: .bold, design: .rounded)).monospacedDigit()
-                }
-            }
-            .frame(width: tile * 0.8)
-            if wide {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(service.devices.prefix(2)) { d in
-                        HStack(spacing: 3) {
-                            Image(systemName: d.symbol).font(.system(size: tile * 0.12))
-                            Text("\(d.lowest)%").font(.system(size: tile * 0.13, weight: .semibold)).monospacedDigit()
-                        }
-                    }
-                    if service.devices.isEmpty {
-                        Text("No devices").font(.system(size: tile * 0.13)).opacity(0.85)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-}
-
 struct BluetoothDetail: View {
     @ObservedObject private var service = BluetoothBatteryService.shared
 

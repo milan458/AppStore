@@ -197,55 +197,6 @@ final class WeatherService: ObservableObject {
     }
 }
 
-struct WeatherTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = WeatherService.shared
-    @ObservedObject private var store = HarborStore.shared
-
-    var body: some View {
-        if let current = service.forecast?.current {
-            let day = (current.is_day ?? 1) == 1
-            if wide {
-                HStack(spacing: 6) {
-                    Image(systemName: WeatherCode.symbol(current.weather_code, day: day))
-                        .symbolRenderingMode(.multicolor)
-                        .font(.system(size: tile * 0.36))
-                        .frame(width: tile * 0.7)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(Int(current.temperature_2m.rounded()))°")
-                            .font(.system(size: tile * 0.32, weight: .bold, design: .rounded))
-                        Text(shortCity)
-                            .font(.system(size: tile * 0.13, weight: .medium))
-                            .lineLimit(1)
-                            .opacity(0.85)
-                    }
-                    Spacer(minLength: 0)
-                }
-            } else {
-                VStack(spacing: -1) {
-                    Image(systemName: WeatherCode.symbol(current.weather_code, day: day))
-                        .symbolRenderingMode(.multicolor)
-                        .font(.system(size: tile * 0.26))
-                    Text("\(Int(current.temperature_2m.rounded()))°")
-                        .font(.system(size: tile * 0.22, weight: .bold, design: .rounded))
-                }
-            }
-        } else {
-            VStack(spacing: 1) {
-                Image(systemName: "cloud.sun").font(.system(size: tile * 0.3, weight: .semibold))
-                if wide || !service.hasLocation {
-                    Text(service.hasLocation ? "Loading" : "Set city").font(.system(size: tile * 0.13, weight: .semibold))
-                }
-            }
-        }
-    }
-
-    private var shortCity: String {
-        store.state.widgets.weatherCity.components(separatedBy: ",").first ?? ""
-    }
-}
-
 struct WeatherDetail: View {
     @ObservedObject private var service = WeatherService.shared
     @ObservedObject private var store = HarborStore.shared

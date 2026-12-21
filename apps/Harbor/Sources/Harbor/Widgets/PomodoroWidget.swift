@@ -90,6 +90,11 @@ final class PomodoroTimer: ObservableObject {
         endDate = nil
     }
 
+    /// v1.2: pick up new durations from inline settings unless a session is running.
+    func resetIfIdle() {
+        if !isRunning { remaining = duration(for: phase) }
+    }
+
     func reset() {
         pause()
         remaining = duration(for: phase)
@@ -139,42 +144,6 @@ final class PomodoroTimer: ObservableObject {
         }
         if completed && settings.pomodoroAutoStartNext {
             start()
-        }
-    }
-}
-
-struct PomodoroTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var timer = PomodoroTimer.shared
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ZStack {
-                RingView(progress: timer.progress, lineWidth: tile * 0.07, tint: .white)
-                if wide {
-                    Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: tile * 0.2, weight: .bold))
-                } else {
-                    Text(Format.duration(timer.remaining))
-                        .font(.system(size: tile * 0.19, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.5)
-                }
-            }
-            .padding(tile * 0.04)
-            .frame(width: tile * 0.82)
-            if wide {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(timer.phase.title.uppercased())
-                        .font(.system(size: tile * 0.13, weight: .bold))
-                        .opacity(0.8)
-                    Text(Format.duration(timer.remaining))
-                        .font(.system(size: tile * 0.3, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                }
-                Spacer(minLength: 0)
-            }
         }
     }
 }

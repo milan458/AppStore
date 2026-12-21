@@ -86,6 +86,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(undo)
 
         menu.addItem(.separator())
+        menu.addItem(item("Widget Gallery…", #selector(openWidgetGallery)))
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(item("Permissions & Welcome…", #selector(openOnboarding)))
         menu.addItem(.separator())
@@ -141,6 +142,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         if let name = Prompt.text(title: "Save macOS Dock Preset", message: "Saves the apps and folders in your Dock right now.", placeholder: "e.g. Coding, Design, Meetings") {
             _ = PresetManager.shared.saveCurrentDock(named: name)
         }
+    }
+
+    @objc private func openWidgetGallery() {
+        WidgetGallery.shared.show(dockID: nil, controller: nil)
     }
 
     @objc private func openSettings() {

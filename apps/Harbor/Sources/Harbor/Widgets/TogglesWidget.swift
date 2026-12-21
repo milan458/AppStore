@@ -126,28 +126,6 @@ final class TogglesService: ObservableObject {
     }
 }
 
-struct TogglesTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = TogglesService.shared
-
-    var body: some View {
-        if wide {
-            HStack(spacing: tile * 0.08) {
-                ForEach([QuickToggle.darkMode, .keepAwake, .hiddenFiles], id: \.self) { t in
-                    Image(systemName: t.symbol)
-                        .font(.system(size: tile * 0.2, weight: .semibold))
-                        .frame(width: tile * 0.5, height: tile * 0.5)
-                        .background(Circle().fill(service.isOn(t) ? Color.white.opacity(0.35) : Color.black.opacity(0.2)))
-                }
-            }
-            .onAppear { service.refresh() }
-        } else {
-            Image(systemName: "switch.2").font(.system(size: tile * 0.36, weight: .semibold))
-        }
-    }
-}
-
 struct TogglesDetail: View {
     @ObservedObject private var service = TogglesService.shared
 

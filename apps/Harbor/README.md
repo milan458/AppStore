@@ -68,7 +68,7 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 - [ ] Click a card to focus that window. Use the **–** and **×** buttons (needs Accessibility).
 - [ ] Without Screen Recording, cards show titles only. General › Window previews has the delay, size and "current Space only" settings.
 
-### 5. Widgets (click a tile for its panel; right-click › Make Wide/Compact)
+### 5. Widgets (click a tile for its panel; right-click › Size)
 - [ ] **Clipboard**: copy a few things, then search, pin, and click to copy. Paste-on-click is in the ⋯ menu.
 - [ ] **Shelf**: drop files on the tile, then drag them out of the panel. AirDrop all, Clear.
 - [ ] **Pomodoro**: start, then pause/skip/reset. Set durations in Settings › Widgets (set Focus to 1 min to test the notification).
@@ -147,6 +147,34 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - [ ] While panned, hover an app (magnification and label line up with the icon under the pointer), click it, open a widget popover (anchored to the right tile) and a window preview (above the right icon).
 - [ ] Same on a left- or right-edge dock with many items (pans vertically).
 
+### 6c. New in v1.2: widget redesign
+Tip: Docks › Appearance › Tile size 56–64 makes the dense tiles easiest to read.
+
+**Look**
+- [ ] Every widget tile is a near-black rounded tile with a thin light border, small grey labels, one accent colour, and no bright coloured squares.
+- [ ] Settings › Widgets › Tiles › Tile surface: **Glass** (macOS 26 shows Liquid Glass; older macOS keeps Dark), **Colourful** (the v1.1 look), then back to **Dark**.
+- [ ] Clocks tick once a second without the digits jiggling (tabular digits).
+
+**Sizes** (right-click a widget › Size ▸ Small / Medium / Wide)
+- [ ] Each size has its own layout, not a stretched copy. Check at least: **System Stats** (CPU ring → CPU+RAM sparklines → full rings + network row), **Calendar** (date → next event with Join button → agenda), **Weather** (temp → hourly strip → five-day), **Clock** (digital → time + world city → four world clocks), **Progress** (dot grid → bigger grid → day/month/year grids).
+- [ ] Right-click › Style ▸: Clock **Analog** and **Flip**, Weather **Sunrise & Sunset** (arc with the sun's position), Calendar **Week Strip**, Progress **Month** / **Year**.
+- [ ] Settings › Docks › Items: the Size pop-up on a widget row changes the tile in the dock too.
+- [ ] Quit and relaunch: sizes and styles are kept. A v1.1 state file still loads (wide widgets become Medium).
+- [ ] Put a widget dock on the left or right edge: wide widgets use the small layout in a tall slot (nothing overflows).
+
+**Gallery**
+- [ ] The **+** tile at the end of the widget dock opens the gallery above the dock. Also try right-click a widget › Widget Gallery…, and menu bar › Widget Gallery….
+- [ ] Type "time" or "batt" in the search field (focused when it opens); the count updates. Click the category chips.
+- [ ] Each row shows live Small, Medium and Wide previews (the clock ticks). Click one: it's added to the "Add to" dock and the footer says so. Drag one onto a dock: it lands before the tile you drop on.
+- [ ] Esc, the × button and clicking outside all close it.
+- [ ] Settings › Widgets › Tiles: turn off the "+" tile; it disappears from the dock.
+
+**Context menus and inline settings**
+- [ ] Drink Water › **Set Interval…** opens a small popover above the tile with 15/20/30/45/60 min chips; pick one and **Reset Reminder** restarts the countdown (the medium tile shows "Next in … min").
+- [ ] Pomodoro › **Start Focus**, then **Customize…**: Focus ± changes the minutes (when the timer isn't running).
+- [ ] Now Playing › Next Track; Quick Toggles › tick Keep Awake; Sound › Output ▸ another device; Calendar › Join (when the next event has a meeting link).
+- [ ] Interactive tiles: the toggle buttons, the Pomodoro/Water/Now Playing round buttons, Reminders check circles, Clipboard cards (copy again), Emoji grid (copy), Colour swatches (copy), Currency swap, the Sound slider. Clicking anywhere else on a tile still opens its panel.
+
 ### 7. General
 - [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `harbor://` URLs.
 - [ ] Quit and relaunch: docks, items, presets and widget data all come back.
@@ -165,4 +193,6 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, GitHub, Linear, Plausible…), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
 - **v1.1 risks:** Voice Memo needs the audio-input entitlement once Harbor is signed with the hardened runtime. Desktop widget mode relies on window levels, which Stage Manager may treat differently. Bluetooth levels depend on what `ioreg` and `system_profiler` report on each macOS version. Screenshots on the Desktop need Desktop folder access (macOS asks once).
 - **v1.2 risks:** the full-screen check without Accessibility relies on seeing the menu bar's or status items' windows in the window list; with "Automatically hide and show the menu bar" set to Always, an app filling the display counts as full screen. Swap mode's Dock region without Accessibility is estimated from the Dock's icon size across the whole display width. The notch-hang band is drawn in Harbor's window above the menu bar, so menu-bar items under a wide hanging dock are covered (use *Below the menu bar*, or a narrower dock, if that matters).
+
+- **v1.2 risks:** buttons and the volume slider inside tiles share the tile with drag-to-reorder; if a drag starts instead of a click, reorder from Settings. The gallery panel takes keyboard focus without activating Harbor (non-activating panel); if typing in its search field doesn't work, click the field once.
 - Built and CI-compiled on Linux without running it on a Mac, so the first real run is Milan's morning test. UI spacing may need polish.

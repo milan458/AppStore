@@ -225,3 +225,59 @@ Driven by Milan's first test of v1.1 on a notched MacBook (and the CoolDock scre
 ### 8.5 Scrolling wide dock
 - A dock whose row is longer than its edge allows keeps to the screen length minus margins. The row pans with the pointer's position along the band (linear map with a dead zone of one tile at each end, eased at 30 Hz), with no scroll bar. The ends fade when there are more items beyond them.
 - `DockMetrics.itemRects` always hold panned positions, so hit-testing, magnification, window previews and popover anchors follow the pan. Panning pauses while the dock's popover is open.
+
+## 9. v1.2 widget redesign
+
+Milan tested v1.1 and asked for widgets that look like the competitor's: small, dark, data-dense tiles instead of brightly coloured squares. He chose all four parts: a new tile design system, size variants per widget, a widget gallery panel, and per-widget context menus with inline settings. Clean-room: we took the *visual language and density* from CoolDock's public widget catalogue and demo video (near-black tiles, thin lighter border, sparklines, ring gauges, dot grids, round icon buttons, a gallery with search and live previews). We did not copy their layouts, icons, copy or names. All glyphs are SF Symbols, numbers use SF Pro Rounded with tabular digits, and every layout was designed for Harbor's own data sources.
+
+### 8.1 Tile design system (`Widgets/TileKit.swift`, `Widgets/WidgetCatalog.swift`)
+- **Surface:** near-black vertical gradient (white 13.5% → 7.5%), 0.8 pt border that fades from 16% to 5% white, corner radius = 30% of tile height (9–20 pt). Settings › Widgets › Tiles › Tile surface: **Dark** (default), **Glass** (macOS 26 `glassEffect`, falls back to Dark on 14–15), **Colourful** (the v1.1 gradients, kept for people who liked them).
+- **Type scale** (fractions of the tile height, min 7.5 pt): hero number 0.30–0.42 (SF Pro Rounded, `.monospacedDigit()`), title 0.19, body 0.17, caption 0.145. Ink: 94% / 56% / 32% white.
+- **Accent per widget**, used sparingly (one ring, one number, one highlight): clock/progress amber, calendar red, water and weather blue, system blue, now playing pink, voice memo red, files teal, notes/bookmarks yellow, utilities violet/amber, currency green.
+- **Shared components:** `Sparkline` (Canvas, optional gradient fill, autoscale), `RingGauge` (with centre view), `DotGridProgress` (Canvas; done / now / to come), `MiniBarRow`, `IconToggleButton` (round, filled with the tint when on), `ArtworkThumb`, plus `ThinBar`, `GlyphWell`, `TileDivider`, `AnalogClockFace`, `FlipCard`, `SunArc`, `WaveformBars`, `FaviconLetter`, `CountGlyph`.
+- **Performance:** clocks redraw on the existing 1 s `Ticker`; everything else redraws only when its service publishes. Sparklines read short ring buffers (CPU 60 samples, RAM / network in / network out 40 samples at 2 s; voice levels 48 at 0.1 s while recording).
+
+### 8.2 Size variants
+`DockItem` gained `size: WidgetSize?` and `widgetStyle: String` (additive; v1.1 files decode with `size = nil`, which maps to the old `wide` flag: wide → Medium, else Small). Setting a size also sets `wide`, so v1.1 code paths stay consistent. Small = 1 tile, Medium = 2 tiles, Wide = 3 or 4 tiles (per widget). Change it from the tile's right-click › **Size**, from **Customize…**, or in Settings › Docks › Items (Size pop-up). Vertical docks always use the Small layout in the taller slot.
+
+| Widget | Small (1) | Medium (2) | Wide (3–4) | Styles |
+|---|---|---|---|---|
+| Clock & World Time | digital time + date / analog face / 2 flip cards | time + date + 1st world city / analog + date / 4 flip cards | (4) local + 3 world clocks with day/night glyph and offset | Digital, Analog, Flip |
+| Weather | icon, temp, city | 5-hour strip / sunrise–sunset arc | (4) now + condition + city, next 4 days hi/lo | Hourly, Sunrise & Sunset |
+| System Stats | CPU ring | CPU and RAM sparklines with % | (4) CPU, RAM, SSD (+ battery) rings, ↓/↑ network with dual sparkline | – |
+| Now Playing | artwork + play/pause | artwork, title, artist, ◀◀ ▶ ▶▶ | (3) artwork, titles, player, round play button | – |
+| Calendar | weekday, date, "n today" | next event with time range, "in 8 min", **Join** button for meetings / 7-day week strip with busy dots | (4) date badge + agenda of next 3 events | Next Event, Week Strip |
+| Reminders | count + overdue | 2 reminders with tappable check circles and due labels | (4) 3 reminders + "n more" | – |
+| Pomodoro | progress ring with time | phase "Focus 2/4", time, bar, round play button | (3) ring, phase, time, round dots, reset / play / skip | – |
+| Clipboard | count | latest clip, 2 lines, age | (4) 3 clip cards, click to copy again | – |
+| File Shelf | stacked icons + count badge | icons + count | (3) 5 icons with names, drag files out | – |
+| Notes | count | latest note title + snippet + age | (3) latest note + other titles | – |
+| Quick Toggles | 2×2 round buttons | 3 round buttons | (4) all 6 round buttons | – |
+| Sound | volume ring with speaker glyph | device, %, mute, slider | (3) + other outputs as tappable chips | – |
+| Day & Year Progress | dot grid + % | bigger grid, %, "n left" | (3) day, month and year grids side by side | Day, Month, Year |
+| Drink Water | ring with glasses | ml today, next reminder, bar, + button | (3) ring, ml, reminder, 7-day bars, + button | – |
+| Color Picker | swatch + hex | eyedropper button, hex, 3 recent swatches | (3) eyedropper + 6 swatches, click to copy | – |
+| Unit Converter | glyph | 2 quick references | (3) 3 quick references | – |
+| Emoji | 2×2 grid | 4×2 grid | (4) 8×2 grid; click copies | – |
+| Downloads | count today | latest file icon, name, size · age | (3) 4 latest files, click opens, drag out | – |
+| Search | glyph | search pill | (3) longer search pill | – |
+| Screenshots | latest thumbnail | 2 thumbnails + count + age | (4) capture button + 4 thumbnails (Quick Look) | – |
+| Voice Memo | mic / stop with elapsed | elapsed, live waveform, record button | (3) record button, status, wide waveform, last memo | – |
+| Bookmarks | pinned count | 2 bookmarks with letter favicons | (3) 4 bookmarks in two columns | – |
+| Currency | 1 FROM → rate TO | rate + swap button | (3) + 3 favourite rates | – |
+| Calculator | last result | last expression + result | (3) history + result | – |
+| Bluetooth Battery | ring for the lowest device | 2 rings | (3) up to 4 rings (names when ≤ 2) | – |
+
+### 8.3 Widget gallery (`Widgets/WidgetGallery.swift`)
+A dark floating panel (820 × 520) that opens above the dock it was called from (below a top dock, beside side docks, centred when opened from the menu bar). Open it from a widget's right-click › **Widget Gallery…**, the **+** tile at the end of any dock that holds widgets, the menu bar › **Widget Gallery…**, or Settings › Widgets › Tiles. It has a search field (focused on open), category chips (All, Time, Productivity, System, Media, Files, Utilities, Weather & Info) with counts, the widget count, an **Add to** dock picker, and one row per widget with **live previews of Small, Medium and Wide side by side**. Click a preview to add that size to the target dock, or drag it onto any dock (it lands before the tile you drop on). Esc, the × button or a click outside closes it. Borrowed in spirit: CoolDock's searchable gallery with live previews; ours shows every size variant per widget in one row.
+
+### 8.4 Context menus and inline settings (`Widgets/WidgetMenus.swift`)
+Every widget's right-click menu: **Open…**, its own actions, **Size ▸**, **Style ▸** (where a widget has looks), **Customize…**, **Widget Gallery…**, then the dock's Remove / Dock Settings. Examples: Clock (24-hour, show seconds), Weather (refresh, °F, change city), Now Playing (play/pause, next, previous, open player), Calendar (Join next meeting, open Calendar), Pomodoro (Start Focus / Pause, skip, reset), Drink Water (add / remove a glass, remind me, **Set Interval…**, **Reset Reminder**), Quick Toggles (each toggle as a checkmark), Sound (mute, Output ▸ devices), Downloads, Screenshots, Voice Memo, Currency (swap, refresh), Calculator, Bluetooth. **Customize…** (and Set Interval…) opens a small popover above the tile with size and style chips plus the settings that matter: water interval chips 15/20/30/45/60 min, reminders on/off, goal ±; Pomodoro focus ± 5 min, short break ± 1 min, auto-start, sound; clock 24-hour and seconds; weather °C/°F; calendar look-ahead days.
+
+### 8.5 Dock hooks (kept minimal for the parallel `app/Harbor--dock` branch)
+`DockLayout` sizes a widget as `span × tile + (span − 1) × spacing`; `DockController.buildItems` appends the "+" tile (a fixed-ID spacer item, so it doesn't relayout every tick); `DockRootView` renders `WidgetTile(item:)`, the "+" tile and the widget menu; `DockActions` opens the gallery from "+" and accepts `widget:<kind>:<size>` drag payloads. Tiles have no fixed width, so they render correctly at any x offset in a scrolling dock.
+
+### 8.6 Not done / later
+- Widgets that need new data sources seen in the competitor's catalogue (stocks, email unread, social follower counts, revenue) — out of scope (local only).
+- The vertical-dock variants reuse the small layout; dedicated tall layouts could follow.
+- Tile size itself is still per dock (Docks › Appearance). Data-dense tiles read best at 56–64 pt.

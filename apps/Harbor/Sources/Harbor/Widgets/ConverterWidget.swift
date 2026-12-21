@@ -74,20 +74,6 @@ enum UnitNames {
     }
 }
 
-struct ConverterTile: View {
-    let wide: Bool
-    let tile: CGFloat
-
-    var body: some View {
-        VStack(spacing: 1) {
-            Image(systemName: "arrow.left.arrow.right").font(.system(size: tile * 0.3, weight: .semibold))
-            if wide {
-                Text("Convert").font(.system(size: tile * 0.15, weight: .semibold))
-            }
-        }
-    }
-}
-
 struct ConverterDetail: View {
     @State private var category: ConverterCategory = .length
     @State private var input = "1"

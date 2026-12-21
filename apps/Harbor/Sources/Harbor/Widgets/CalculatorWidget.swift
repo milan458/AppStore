@@ -179,27 +179,6 @@ final class CalculatorModel: ObservableObject {
     }
 }
 
-struct CalculatorTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var model = CalculatorModel.shared
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "plus.forwardslash.minus")
-                .font(.system(size: tile * (wide ? 0.26 : 0.34), weight: .semibold))
-                .frame(width: tile * 0.7)
-            if wide {
-                Text(model.lastResult)
-                    .font(.system(size: tile * 0.2, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Spacer(minLength: 0)
-            }
-        }
-    }
-}
-
 struct CalculatorDetail: View {
     @ObservedObject private var model = CalculatorModel.shared
     @FocusState private var focused: Bool

@@ -1,46 +1,75 @@
 import SwiftUI
 
-/// The glanceable tile shown inside a dock.
+/// The glanceable tile shown inside a dock (v1.2: dark, data-dense, with size variants).
 struct WidgetTile: View {
     let kind: WidgetKind
-    let wide: Bool
+    let size: WidgetSize
+    let style: String
     let tile: CGFloat
     let vertical: Bool
+    var itemID: UUID? = nil
+    var isPreview = false
+    @ObservedObject private var store = HarborStore.shared
+
+    init(kind: WidgetKind, size: WidgetSize, style: String = "", tile: CGFloat, vertical: Bool = false,
+         itemID: UUID? = nil, isPreview: Bool = false) {
+        self.kind = kind
+        self.size = size
+        self.style = style
+        self.tile = tile
+        self.vertical = vertical
+        self.itemID = itemID
+        self.isPreview = isPreview
+    }
+
+    /// The usual call from a dock: everything comes from the item.
+    init(item: DockItem, tile: CGFloat, vertical: Bool) {
+        self.init(kind: item.widget, size: item.widgetSize, style: item.widgetStyle, tile: tile,
+                  vertical: vertical, itemID: item.id)
+    }
+
+    /// v1.1 call shape, kept so older call sites still compile.
+    init(kind: WidgetKind, wide: Bool, tile: CGFloat, vertical: Bool) {
+        self.init(kind: kind, size: wide ? .medium : .small, tile: tile, vertical: vertical)
+    }
 
     var body: some View {
-        WidgetChrome(kind: kind) {
-            content
+        // Vertical docks give a widget a tall slot, so they always use the small layout.
+        let ctx = TileContext(kind: kind, size: vertical ? .small : size, tile: tile, style: style,
+                              surface: store.state.widgets.tileSurface, itemID: itemID, isPreview: isPreview)
+        TileChrome(ctx: ctx) {
+            content(ctx)
         }
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(_ ctx: TileContext) -> some View {
         switch kind {
-        case .clock: ClockTile(wide: wide, tile: tile)
-        case .progress: ProgressTile(wide: wide, tile: tile)
-        case .shelf: ShelfTile(wide: wide, tile: tile)
-        case .notes: NotesTile(wide: wide, tile: tile)
-        case .pomodoro: PomodoroTile(wide: wide, tile: tile)
-        case .systemStats: SystemStatsTile(wide: wide, tile: tile)
-        case .clipboard: ClipboardTile(wide: wide, tile: tile)
-        case .nowPlaying: NowPlayingTile(wide: wide, tile: tile)
-        case .calendar: CalendarTile(wide: wide, tile: tile)
-        case .reminders: RemindersTile(wide: wide, tile: tile)
-        case .toggles: TogglesTile(wide: wide, tile: tile)
-        case .audio: AudioTile(wide: wide, tile: tile)
-        case .water: WaterTile(wide: wide, tile: tile)
-        case .colorPicker: ColorPickerTile(wide: wide, tile: tile)
-        case .converter: ConverterTile(wide: wide, tile: tile)
-        case .emoji: EmojiTile(wide: wide, tile: tile)
-        case .downloads: DownloadsTile(wide: wide, tile: tile)
-        case .search: SearchTile(wide: wide, tile: tile)
-        case .weather: WeatherTile(wide: wide, tile: tile)
-        case .screenshots: ScreenshotsTile(wide: wide, tile: tile)
-        case .voiceMemo: VoiceMemoTile(wide: wide, tile: tile)
-        case .bookmarks: BookmarksTile(wide: wide, tile: tile)
-        case .currency: CurrencyTile(wide: wide, tile: tile)
-        case .calculator: CalculatorTile(wide: wide, tile: tile)
-        case .bluetooth: BluetoothTile(wide: wide, tile: tile)
+        case .clock: ClockTile(ctx: ctx)
+        case .progress: ProgressTile(ctx: ctx)
+        case .shelf: ShelfTile(ctx: ctx)
+        case .notes: NotesTile(ctx: ctx)
+        case .pomodoro: PomodoroTile(ctx: ctx)
+        case .systemStats: SystemStatsTile(ctx: ctx)
+        case .clipboard: ClipboardTile(ctx: ctx)
+        case .nowPlaying: NowPlayingTile(ctx: ctx)
+        case .calendar: CalendarTile(ctx: ctx)
+        case .reminders: RemindersTile(ctx: ctx)
+        case .toggles: TogglesTile(ctx: ctx)
+        case .audio: AudioTile(ctx: ctx)
+        case .water: WaterTile(ctx: ctx)
+        case .colorPicker: ColorPickerTile(ctx: ctx)
+        case .converter: ConverterTile(ctx: ctx)
+        case .emoji: EmojiTile(ctx: ctx)
+        case .downloads: DownloadsTile(ctx: ctx)
+        case .search: SearchTile(ctx: ctx)
+        case .weather: WeatherTile(ctx: ctx)
+        case .screenshots: ScreenshotsTile(ctx: ctx)
+        case .voiceMemo: VoiceMemoTile(ctx: ctx)
+        case .bookmarks: BookmarksTile(ctx: ctx)
+        case .currency: CurrencyTile(ctx: ctx)
+        case .calculator: CalculatorTile(ctx: ctx)
+        case .bluetooth: BluetoothTile(ctx: ctx)
         }
     }
 }

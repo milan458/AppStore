@@ -68,35 +68,6 @@ final class DownloadsService: ObservableObject {
     }
 }
 
-struct DownloadsTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = DownloadsService.shared
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ZStack(alignment: .topTrailing) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: tile * 0.36, weight: .semibold))
-                    .frame(width: tile * 0.8, height: tile * 0.8)
-                if service.recentCount > 0 {
-                    Text("\(service.recentCount)")
-                        .font(.system(size: tile * 0.14, weight: .bold))
-                        .padding(.horizontal, 3)
-                        .background(Capsule().fill(Color.red))
-                }
-            }
-            if wide {
-                Text(service.entries.first?.url.lastPathComponent ?? "Downloads")
-                    .font(.system(size: tile * 0.14, weight: .semibold))
-                    .lineLimit(2)
-                Spacer(minLength: 0)
-            }
-        }
-        .onAppear { service.reload() }
-    }
-}
-
 struct DownloadsDetail: View {
     @ObservedObject private var service = DownloadsService.shared
 

@@ -383,7 +383,14 @@ struct DockItemRow: View {
             }
             Spacer()
             if item.kind == .widget {
-                Toggle("Wide", isOn: $item.wide).toggleStyle(.checkbox)
+                Picker("Size", selection: $item.widgetSize) {
+                    ForEach(WidgetSize.allCases) { size in
+                        Text(size.title).tag(size)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .help("Widget size: small (1 tile), medium (2) or wide (\(item.widget.wideSpan))")
             }
             if CustomIcons.canCustomize(item.kind) {
                 Menu {

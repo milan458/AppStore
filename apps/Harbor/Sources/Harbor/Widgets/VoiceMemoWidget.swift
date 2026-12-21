@@ -20,6 +20,8 @@ final class VoiceMemoStore: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published private(set) var isRecording = false
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var level: Double = 0
+    /// v1.2: recent input levels for the waveform tile (newest last).
+    @Published private(set) var levelHistory: [Double] = []
     @Published private(set) var playingID: String?
     @Published private(set) var playProgress: Double = 0
     @Published var errorText: String?
@@ -124,6 +126,7 @@ final class VoiceMemoStore: NSObject, ObservableObject, AVAudioPlayerDelegate {
             }
             recorder = r
             isRecording = true
+            levelHistory = []
             elapsed = 0
             startTimer()
         } catch {
@@ -225,40 +228,12 @@ final class VoiceMemoStore: NSObject, ObservableObject, AVAudioPlayerDelegate {
             let power = Double(r.averagePower(forChannel: 0))
             // -50 dB (quiet) ... 0 dB (loud) → 0 ... 1
             level = max(0, min(1, (power + 50) / 50))
+            levelHistory.append(level)
+            if levelHistory.count > 48 { levelHistory.removeFirst(levelHistory.count - 48) }
         }
         if let p = player, p.duration > 0 {
             playProgress = p.currentTime / p.duration
         }
-    }
-}
-
-struct VoiceMemoTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var store = VoiceMemoStore.shared
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ZStack {
-                if store.isRecording {
-                    Circle().fill(Color.red).frame(width: tile * 0.5, height: tile * 0.5)
-                        .scaleEffect(1 + store.level * 0.35)
-                    Image(systemName: "mic.fill").font(.system(size: tile * 0.22, weight: .bold))
-                } else {
-                    Image(systemName: "mic.fill").font(.system(size: tile * 0.34, weight: .semibold))
-                }
-            }
-            .frame(width: tile * 0.8, height: tile * 0.8)
-            if wide {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.isRecording ? "Recording" : "Voice Memo").font(.system(size: tile * 0.15, weight: .semibold))
-                    Text(store.isRecording ? Format.duration(Int(store.elapsed)) : "\(store.memos.count) memos")
-                        .font(.system(size: tile * 0.13)).monospacedDigit().opacity(0.85)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .onAppear { store.reload() }
     }
 }
 

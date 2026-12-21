@@ -6,6 +6,11 @@ import UniformTypeIdentifiers
 @MainActor
 enum DockActions {
     static func primaryClick(_ display: DisplayItem, controller: DockController?) {
+        // v1.2 widgets hook: the "+" tile opens the gallery.
+        if display.isAddWidget {
+            WidgetGallery.shared.toggle(dockID: controller?.dockID, controller: controller)
+            return
+        }
         let item = display.item
         controller?.suppressPreview(for: display.id)
         switch item.kind {
@@ -120,7 +125,17 @@ enum DockDrag {
     static func handle(_ providers: [NSItemProvider], toDock dockID: UUID, near targetID: UUID?) -> Bool {
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(typeID) }) else { return false }
         _ = provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
-            guard let data = data, let text = String(data: data, encoding: .utf8), let id = UUID(uuidString: text) else { return }
+            guard let data = data, let text = String(data: data, encoding: .utf8) else { return }
+            // v1.2 widgets hook: a widget dragged out of the gallery.
+            if text.hasPrefix(WidgetDrag.prefix) {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        _ = WidgetDrag.drop(text, toDock: dockID, near: targetID)
+                    }
+                }
+                return
+            }
+            guard let id = UUID(uuidString: text) else { return }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     DockActions.moveItem(id, toDock: dockID, near: targetID)

@@ -41,55 +41,6 @@ enum ClockFormat {
     }
 }
 
-struct ClockTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var ticker = Ticker.shared
-    @ObservedObject private var store = HarborStore.shared
-
-    var body: some View {
-        let w = store.state.widgets
-        let now = ticker.now
-        if wide {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(ClockFormat.shortDate(now))
-                        .font(.system(size: tile * 0.16, weight: .semibold))
-                        .opacity(0.8)
-                    Text(ClockFormat.time(now, h24: w.clock24Hour, seconds: false))
-                        .font(.system(size: tile * 0.34, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.6)
-                }
-                Spacer(minLength: 0)
-                if let first = w.worldClocks.first, let zone = TimeZone(identifier: first) {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(ClockFormat.city(for: first))
-                            .font(.system(size: tile * 0.15, weight: .medium))
-                            .lineLimit(1)
-                            .opacity(0.8)
-                        Text(ClockFormat.time(now, zone: zone, h24: w.clock24Hour, seconds: false))
-                            .font(.system(size: tile * 0.22, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                    }
-                }
-            }
-            .padding(.horizontal, 3)
-        } else {
-            VStack(spacing: 0) {
-                Text(ClockFormat.shortDate(now))
-                    .font(.system(size: tile * 0.15, weight: .semibold))
-                    .opacity(0.8)
-                Text(ClockFormat.time(now, h24: w.clock24Hour, seconds: false))
-                    .font(.system(size: tile * 0.27, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-            }
-        }
-    }
-}
-
 struct ClockDetail: View {
     @ObservedObject private var ticker = Ticker.shared
     @ObservedObject private var store = HarborStore.shared
@@ -181,45 +132,6 @@ enum ProgressMath {
         let cal = Calendar.current
         guard let interval = cal.dateInterval(of: .year, for: date) else { return 0 }
         return cal.dateComponents([.day], from: date, to: interval.end).day ?? 0
-    }
-}
-
-struct ProgressTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var ticker = Ticker.shared
-
-    var body: some View {
-        let day = ProgressMath.fraction(of: .day, at: ticker.now)
-        let year = ProgressMath.fraction(of: .year, at: ticker.now)
-        if wide {
-            VStack(alignment: .leading, spacing: 3) {
-                row("Day", day)
-                row("Year", year)
-            }
-            .padding(.horizontal, 3)
-        } else {
-            ZStack {
-                RingView(progress: year, lineWidth: tile * 0.07)
-                    .padding(tile * 0.04)
-                VStack(spacing: -2) {
-                    Text("\(Int(year * 100))%")
-                        .font(.system(size: tile * 0.22, weight: .bold, design: .rounded))
-                    Text("YEAR").font(.system(size: tile * 0.11, weight: .semibold)).opacity(0.75)
-                }
-            }
-        }
-    }
-
-    private func row(_ label: String, _ value: Double) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack {
-                Text(label).font(.system(size: tile * 0.15, weight: .semibold))
-                Spacer()
-                Text("\(Int(value * 100))%").font(.system(size: tile * 0.15, weight: .bold)).monospacedDigit()
-            }
-            MeterBar(value: value, tint: .white, height: tile * 0.08)
-        }
     }
 }
 

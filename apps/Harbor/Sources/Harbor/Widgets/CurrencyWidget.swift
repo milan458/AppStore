@@ -153,43 +153,6 @@ final class CurrencyService: ObservableObject {
     }
 }
 
-struct CurrencyTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = CurrencyService.shared
-    @ObservedObject private var store = HarborStore.shared
-
-    var body: some View {
-        let from = store.state.widgets.currencyFrom
-        let to = store.state.widgets.currencyTo
-        HStack(spacing: 4) {
-            if wide {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("1 \(from) =").font(.system(size: tile * 0.13)).opacity(0.85)
-                    if let value = service.rates.convert(1, from: from, to: to) {
-                        Text("\(CurrencyService.format(value, code: to)) \(to)")
-                            .font(.system(size: tile * 0.18, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    } else {
-                        Text(to).font(.system(size: tile * 0.18, weight: .bold, design: .rounded))
-                    }
-                }
-                Spacer(minLength: 0)
-            } else {
-                VStack(spacing: 1) {
-                    Text(CurrencyService.symbol(to))
-                        .font(.system(size: tile * 0.3, weight: .bold, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                    Text(to).font(.system(size: tile * 0.13, weight: .semibold))
-                }
-            }
-        }
-        .onAppear { service.refreshIfStale() }
-    }
-}
-
 struct CurrencyDetail: View {
     @ObservedObject private var service = CurrencyService.shared
     @ObservedObject private var store = HarborStore.shared

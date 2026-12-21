@@ -212,29 +212,6 @@ final class BookmarksService: ObservableObject {
     }
 }
 
-struct BookmarksTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = BookmarksService.shared
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "bookmark.fill")
-                .font(.system(size: tile * 0.34, weight: .semibold))
-                .frame(width: tile * 0.8, height: tile * 0.8)
-            if wide {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Bookmarks").font(.system(size: tile * 0.15, weight: .semibold))
-                    Text(service.found ? "\(service.pinned.count) pinned" : "Dogear")
-                        .font(.system(size: tile * 0.13)).opacity(0.85).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .onAppear { service.reload() }
-    }
-}
-
 struct BookmarksDetail: View {
     @ObservedObject private var service = BookmarksService.shared
     @State private var query = ""

@@ -1,0 +1,501 @@
+import AppKit
+import SwiftUI
+
+// MARK: - Tile context and type scale
+
+/// Everything a tile needs to lay itself out: which widget, which size, how big a dock tile is.
+struct TileContext {
+    var kind: WidgetKind
+    var size: WidgetSize
+    /// Height of one dock tile (the dock's tile size).
+    var tile: CGFloat
+    var style: String = ""
+    var surface: TileSurfaceStyle = .dark
+    var itemID: UUID? = nil
+    var isPreview = false
+
+    /// Accent for rings and highlights. On the colourful surface everything stays white.
+    var accent: Color { surface == .colorful ? .white : kind.accent }
+    var pad: CGFloat { max(4, tile * 0.12) }
+    var radius: CGFloat { min(20, max(9, tile * 0.3)) }
+    var inner: CGFloat { tile - pad * 2 }
+
+    /// The style id to use, falling back to the widget's first option.
+    var resolvedStyle: String {
+        if !style.isEmpty, kind.styleOptions.contains(where: { $0.id == style }) { return style }
+        return kind.styleOptions.first?.id ?? ""
+    }
+
+    /// Plain text. `scale` is a fraction of the tile height.
+    func text(_ scale: CGFloat, _ weight: Font.Weight = .medium) -> Font {
+        .system(size: max(7.5, tile * scale), weight: weight)
+    }
+
+    /// Numbers: rounded, tabular digits so clocks and counters don't jitter.
+    func number(_ scale: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        .system(size: max(7.5, tile * scale), weight: weight, design: .rounded).monospacedDigit()
+    }
+
+    /// Small uppercase-ish label above a value.
+    var caption: Font { text(0.145, .semibold) }
+    var body: Font { text(0.17, .medium) }
+    var title: Font { text(0.19, .semibold) }
+}
+
+/// Ink colours for the dark surface.
+enum Ink {
+    static let primary = Color.white.opacity(0.94)
+    static let secondary = Color.white.opacity(0.56)
+    static let tertiary = Color.white.opacity(0.32)
+    static let track = Color.white.opacity(0.12)
+    static let well = Color.white.opacity(0.07)
+}
+
+// MARK: - Surface
+
+/// The rounded near-black plate every widget sits on (or glass / the v1.1 gradient).
+struct TileChrome<Content: View>: View {
+    let ctx: TileContext
+    let content: Content
+
+    init(ctx: TileContext, @ViewBuilder content: () -> Content) {
+        self.ctx = ctx
+        self.content = content()
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: ctx.radius, style: .continuous)
+        surface(shape)
+            .overlay(
+                content
+                    .foregroundStyle(Ink.primary)
+                    .padding(ctx.pad)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            )
+            .clipShape(shape)
+            .padding(1)
+    }
+
+    @ViewBuilder
+    private func surface(_ shape: RoundedRectangle) -> some View {
+        switch ctx.surface {
+        case .dark:
+            darkPlate(shape)
+        case .colorful:
+            ZStack {
+                shape.fill(WidgetStyle.gradient(for: ctx.kind))
+                shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+            }
+        case .glass:
+            if #available(macOS 26, *) {
+                Color.clear
+                    .glassEffect(.regular, in: shape)
+                    .overlay(shape.fill(Color.black.opacity(0.28)))
+                    .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+            } else {
+                darkPlate(shape)
+            }
+        }
+    }
+
+    private func darkPlate(_ shape: RoundedRectangle) -> some View {
+        ZStack {
+            shape.fill(LinearGradient(colors: [Color(white: 0.135), Color(white: 0.075)],
+                                      startPoint: .top, endPoint: .bottom))
+            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.05)],
+                                              startPoint: .top, endPoint: .bottom),
+                               lineWidth: 0.8)
+        }
+    }
+}
+
+// MARK: - Charts
+
+/// Line chart for a short ring buffer. Values are 0...1 unless `autoscale` is on.
+struct Sparkline: View {
+    let values: [Double]
+    var tint: Color = .accentColor
+    var lineWidth: CGFloat = 1.5
+    var fill: Bool = false
+    var autoscale: Bool = false
+    var showsBackground: Bool = true
+
+    var body: some View {
+        Canvas { context, size in
+            let pts = Sparkline.points(values, in: size, lineWidth: lineWidth, autoscale: autoscale)
+            guard pts.count > 1 else { return }
+            var line = Path()
+            line.move(to: pts[0])
+            for p in pts.dropFirst() { line.addLine(to: p) }
+            if fill {
+                var area = line
+                area.addLine(to: CGPoint(x: pts[pts.count - 1].x, y: size.height))
+                area.addLine(to: CGPoint(x: pts[0].x, y: size.height))
+                area.closeSubpath()
+                context.fill(area, with: .linearGradient(Gradient(colors: [tint.opacity(0.38), tint.opacity(0)]),
+                                                         startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            }
+            context.stroke(line, with: .color(tint),
+                           style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+        }
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(showsBackground ? 0.05 : 0)))
+    }
+
+    static func points(_ values: [Double], in size: CGSize, lineWidth: CGFloat, autoscale: Bool) -> [CGPoint] {
+        let n = values.count
+        guard n > 1, size.width > 0, size.height > 0 else { return [] }
+        var top = 1.0
+        if autoscale {
+            top = max(values.max() ?? 1, 0.000001)
+        }
+        let usable = max(1, size.height - lineWidth)
+        var result: [CGPoint] = []
+        result.reserveCapacity(n)
+        for (i, v) in values.enumerated() {
+            let x = size.width * CGFloat(i) / CGFloat(n - 1)
+            let f = CGFloat(max(0, min(1, v / top)))
+            result.append(CGPoint(x: x, y: lineWidth / 2 + usable * (1 - f)))
+        }
+        return result
+    }
+}
+
+/// Progress ring with an optional centre view.
+struct RingGauge<Center: View>: View {
+    let value: Double
+    var tint: Color
+    var lineWidth: CGFloat
+    let center: Center
+
+    init(value: Double, tint: Color, lineWidth: CGFloat, @ViewBuilder center: () -> Center) {
+        self.value = value
+        self.tint = tint
+        self.lineWidth = lineWidth
+        self.center = center()
+    }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Ink.track, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: CGFloat(max(0.001, min(1, value))))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            center
+        }
+        .padding(lineWidth / 2)
+        .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+extension RingGauge where Center == EmptyView {
+    init(value: Double, tint: Color, lineWidth: CGFloat) {
+        self.init(value: value, tint: tint, lineWidth: lineWidth) { EmptyView() }
+    }
+}
+
+/// A grid of dots: filled ones are done, the next one is "now", the rest are to come.
+struct DotGridProgress: View {
+    let total: Int
+    let filled: Int
+    let columns: Int
+    var tint: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let cols = max(1, columns)
+            let count = max(1, total)
+            let rows = Int(ceil(Double(count) / Double(cols)))
+            let cell = min(size.width / CGFloat(cols), size.height / CGFloat(max(1, rows)))
+            let dot = cell * 0.7
+            let gridW = cell * CGFloat(cols)
+            let gridH = cell * CGFloat(rows)
+            let ox = (size.width - gridW) / 2
+            let oy = (size.height - gridH) / 2
+            for i in 0..<count {
+                let r = i / cols
+                let c = i % cols
+                let rect = CGRect(x: ox + CGFloat(c) * cell + (cell - dot) / 2,
+                                  y: oy + CGFloat(r) * cell + (cell - dot) / 2,
+                                  width: dot, height: dot)
+                let color: Color
+                if i < filled {
+                    color = tint
+                } else if i == filled {
+                    color = tint.opacity(0.45)
+                } else {
+                    color = Ink.track
+                }
+                context.fill(Path(ellipseIn: rect), with: .color(color))
+            }
+        }
+    }
+}
+
+/// Tiny bar chart (last value highlighted).
+struct MiniBarRow: View {
+    let values: [Double]
+    var tint: Color
+    var highlightLast = true
+
+    var body: some View {
+        Canvas { context, size in
+            let n = values.count
+            guard n > 0 else { return }
+            let top = max(values.max() ?? 1, 0.000001)
+            let slot = size.width / CGFloat(n)
+            let w = max(1.5, slot * 0.58)
+            for (i, v) in values.enumerated() {
+                let h = max(w, size.height * CGFloat(max(0, v) / top))
+                let rect = CGRect(x: CGFloat(i) * slot + (slot - w) / 2, y: size.height - h, width: w, height: h)
+                let last = i == n - 1
+                let color = v <= 0 ? Ink.track : (highlightLast && !last ? tint.opacity(0.45) : tint)
+                context.fill(Path(roundedRect: rect, cornerRadius: w / 2), with: .color(color))
+            }
+        }
+    }
+}
+
+// MARK: - Controls
+
+/// Round icon button used for quick toggles and media controls inside tiles.
+struct IconToggleButton: View {
+    let symbol: String
+    var isOn: Bool = false
+    var tint: Color
+    let diameter: CGFloat
+    var help: String = ""
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: diameter * 0.42, weight: .semibold))
+                .foregroundStyle(isOn ? Color.white : Ink.primary.opacity(0.8))
+                .frame(width: diameter, height: diameter)
+                .background(Circle().fill(isOn ? tint : Ink.well))
+                .overlay(Circle().strokeBorder(isOn ? Color.white.opacity(0.18) : Color.white.opacity(0.1), lineWidth: 0.75))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+/// Square artwork / thumbnail with a placeholder symbol.
+struct ArtworkThumb: View {
+    let image: NSImage?
+    var symbol: String = "music.note"
+    let side: CGFloat
+    var radius: CGFloat = 6
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        ZStack {
+            if let image = image {
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.medium)
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                shape.fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
+                Image(systemName: symbol)
+                    .font(.system(size: side * 0.4, weight: .semibold))
+                    .foregroundStyle(Ink.secondary)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+    }
+}
+
+/// Thin progress bar.
+struct ThinBar: View {
+    let value: Double
+    var tint: Color
+    var height: CGFloat = 3
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Ink.track)
+                Capsule().fill(tint).frame(width: max(height, CGFloat(max(0, min(1, value))) * geo.size.width))
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+/// Icon in a small rounded well, used as a leading glyph on list-like tiles.
+struct GlyphWell: View {
+    let symbol: String
+    var tint: Color
+    let side: CGFloat
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: side * 0.46, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: side, height: side)
+            .background(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).fill(tint.opacity(0.16)))
+    }
+}
+
+/// Hairline divider for splitting a wide tile into columns.
+struct TileDivider: View {
+    var body: some View {
+        Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1).padding(.vertical, 2)
+    }
+}
+
+// MARK: - Clock faces
+
+struct AnalogClockFace: View {
+    let date: Date
+    var zone: TimeZone = .current
+    var tint: Color
+    var showSeconds = true
+
+    var body: some View {
+        Canvas { context, size in
+            let side = min(size.width, size.height)
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = side / 2
+            context.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: side, height: side)),
+                         with: .color(Color(white: 0.92)))
+            for i in 0..<12 {
+                let a = Double(i) / 12 * 2 * .pi
+                let long = i % 3 == 0
+                let outer = r * 0.88
+                let inner = r * (long ? 0.7 : 0.78)
+                var tick = Path()
+                tick.move(to: CGPoint(x: c.x + CGFloat(sin(a)) * inner, y: c.y - CGFloat(cos(a)) * inner))
+                tick.addLine(to: CGPoint(x: c.x + CGFloat(sin(a)) * outer, y: c.y - CGFloat(cos(a)) * outer))
+                context.stroke(tick, with: .color(Color.black.opacity(long ? 0.75 : 0.35)),
+                               style: StrokeStyle(lineWidth: max(0.8, side * (long ? 0.035 : 0.02)), lineCap: .round))
+            }
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = zone
+            let comps = cal.dateComponents([.hour, .minute, .second], from: date)
+            let s = Double(comps.second ?? 0)
+            let m = Double(comps.minute ?? 0) + s / 60
+            let h = Double((comps.hour ?? 0) % 12) + m / 60
+            AnalogClockFace.hand(&context, c, angle: h / 12, length: r * 0.5, width: side * 0.06, color: .black)
+            AnalogClockFace.hand(&context, c, angle: m / 60, length: r * 0.75, width: side * 0.045, color: .black)
+            if showSeconds {
+                AnalogClockFace.hand(&context, c, angle: s / 60, length: r * 0.8, width: max(0.8, side * 0.02), color: tint)
+            }
+            let dot = side * 0.07
+            context.fill(Path(ellipseIn: CGRect(x: c.x - dot / 2, y: c.y - dot / 2, width: dot, height: dot)),
+                         with: .color(showSeconds ? tint : .black))
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    static func hand(_ context: inout GraphicsContext, _ c: CGPoint, angle: Double, length: CGFloat, width: CGFloat, color: Color) {
+        let a = angle * 2 * .pi
+        var p = Path()
+        p.move(to: c)
+        p.addLine(to: CGPoint(x: c.x + CGFloat(sin(a)) * length, y: c.y - CGFloat(cos(a)) * length))
+        context.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+    }
+}
+
+/// One split-flap style card.
+struct FlipCard: View {
+    let text: String
+    let height: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: height * 0.16, style: .continuous)
+        Text(text)
+            .font(.system(size: height * 0.72, weight: .bold, design: .rounded).monospacedDigit())
+            .foregroundStyle(Ink.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background(shape.fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.16)], startPoint: .top, endPoint: .bottom)))
+            .overlay(Rectangle().fill(Color.black.opacity(0.55)).frame(height: max(0.8, height * 0.03)))
+            .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 0.6))
+    }
+}
+
+/// Half-ellipse sun path between sunrise and sunset, with the sun at the current position.
+struct SunArc: View {
+    let progress: Double
+    var tint: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let rect = CGRect(x: 2, y: 2, width: size.width - 4, height: (size.height - 4) * 2)
+            var arc = Path()
+            let steps = 40
+            for i in 0...steps {
+                let t = Double(i) / Double(steps)
+                let p = SunArc.point(t, rect)
+                if i == 0 { arc.move(to: p) } else { arc.addLine(to: p) }
+            }
+            context.stroke(arc, with: .color(Ink.tertiary), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            let clamped = max(0, min(1, progress))
+            if clamped > 0 {
+                var done = Path()
+                let doneSteps = max(1, Int(Double(steps) * clamped))
+                for i in 0...doneSteps {
+                    let p = SunArc.point(clamped * Double(i) / Double(doneSteps), rect)
+                    if i == 0 { done.move(to: p) } else { done.addLine(to: p) }
+                }
+                context.stroke(done, with: .color(tint), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            }
+            var base = Path()
+            base.move(to: CGPoint(x: 0, y: size.height - 1))
+            base.addLine(to: CGPoint(x: size.width, y: size.height - 1))
+            context.stroke(base, with: .color(Ink.track), lineWidth: 0.8)
+            if progress > 0 && progress < 1 {
+                let sun = SunArc.point(clamped, rect)
+                let d: CGFloat = max(5, size.height * 0.16)
+                context.fill(Path(ellipseIn: CGRect(x: sun.x - d / 2, y: sun.y - d / 2, width: d, height: d)), with: .color(tint))
+            }
+        }
+    }
+
+    static func point(_ t: Double, _ rect: CGRect) -> CGPoint {
+        let a = Double.pi * (1 - t)
+        return CGPoint(x: rect.midX + CGFloat(cos(a)) * rect.width / 2,
+                       y: rect.midY - CGFloat(sin(a)) * rect.height / 2)
+    }
+}
+
+// MARK: - Small helpers
+
+extension View {
+    /// Fills the tile and aligns content.
+    func tileFill(_ alignment: Alignment = .center) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+    }
+}
+
+/// "Label over value" block used all over the tiles.
+struct StatBlock: View {
+    let label: String
+    let value: String
+    let ctx: TileContext
+    var valueScale: CGFloat = 0.26
+    var tint: Color? = nil
+    var alignment: HorizontalAlignment = .leading
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 0) {
+            Text(label)
+                .font(ctx.caption)
+                .foregroundStyle(Ink.secondary)
+                .lineLimit(1)
+            Text(value)
+                .font(ctx.number(valueScale))
+                .foregroundStyle(tint ?? Ink.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+    }
+}

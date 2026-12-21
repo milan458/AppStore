@@ -89,21 +89,6 @@ final class SpotlightSearch: ObservableObject {
     }
 }
 
-struct SearchTile: View {
-    let wide: Bool
-    let tile: CGFloat
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "magnifyingglass").font(.system(size: tile * 0.32, weight: .semibold))
-            if wide {
-                Text("Search").font(.system(size: tile * 0.17, weight: .semibold))
-                Spacer(minLength: 0)
-            }
-        }
-    }
-}
-
 struct SearchDetail: View {
     @ObservedObject private var search = SpotlightSearch.shared
     @State private var text = ""

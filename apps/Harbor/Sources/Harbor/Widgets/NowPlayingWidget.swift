@@ -178,54 +178,6 @@ final class NowPlayingService: ObservableObject {
     }
 }
 
-struct NowPlayingTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = NowPlayingService.shared
-
-    var body: some View {
-        if wide {
-            HStack(spacing: 6) {
-                artworkView
-                    .frame(width: tile * 0.8, height: tile * 0.8)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(service.hasPlayer ? service.title : "Nothing playing")
-                        .font(.system(size: tile * 0.16, weight: .bold))
-                        .lineLimit(1)
-                    Text(service.hasPlayer ? service.artist : "Music or Spotify")
-                        .font(.system(size: tile * 0.14))
-                        .lineLimit(1)
-                        .opacity(0.8)
-                }
-                Spacer(minLength: 0)
-            }
-        } else {
-            ZStack {
-                artworkView
-                if service.hasPlayer {
-                    Image(systemName: service.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: tile * 0.2, weight: .bold))
-                        .shadow(radius: 2)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var artworkView: some View {
-        if let art = service.artwork {
-            Image(nsImage: art)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        } else {
-            Image(systemName: "music.note")
-                .font(.system(size: tile * 0.32, weight: .semibold))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-}
-
 struct NowPlayingDetail: View {
     @ObservedObject private var service = NowPlayingService.shared
 

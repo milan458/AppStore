@@ -168,47 +168,6 @@ enum EventFormat {
     }
 }
 
-struct CalendarTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = CalendarService.shared
-    @ObservedObject private var ticker = Ticker.shared
-
-    var body: some View {
-        let now = ticker.now
-        if wide {
-            HStack(spacing: 6) {
-                dateBadge(now)
-                VStack(alignment: .leading, spacing: 0) {
-                    if let next = service.nextEvent {
-                        Text(next.title).font(.system(size: tile * 0.15, weight: .bold)).lineLimit(1)
-                        Text(next.allDay ? "All day" : EventFormat.relative(next.start))
-                            .font(.system(size: tile * 0.13)).opacity(0.85)
-                    } else {
-                        Text(service.eventsAllowed ? "No more events" : "Allow Calendar")
-                            .font(.system(size: tile * 0.14, weight: .semibold))
-                            .lineLimit(2)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        } else {
-            dateBadge(now)
-        }
-    }
-
-    private func dateBadge(_ now: Date) -> some View {
-        VStack(spacing: -2) {
-            Text(now.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                .font(.system(size: tile * 0.14, weight: .bold))
-                .opacity(0.85)
-            Text("\(Calendar.current.component(.day, from: now))")
-                .font(.system(size: tile * 0.36, weight: .bold, design: .rounded))
-        }
-        .frame(width: tile * 0.8)
-    }
-}
-
 struct CalendarDetail: View {
     @ObservedObject private var service = CalendarService.shared
     @ObservedObject private var store = HarborStore.shared
@@ -312,37 +271,6 @@ struct PermissionPrompt: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
-    }
-}
-
-struct RemindersTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var service = CalendarService.shared
-
-    var body: some View {
-        if wide {
-            HStack(spacing: 6) {
-                count
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(service.reminders.first?.title ?? (service.remindersAllowed ? "All done" : "Allow Reminders"))
-                        .font(.system(size: tile * 0.15, weight: .semibold))
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
-            }
-        } else {
-            count
-        }
-    }
-
-    private var count: some View {
-        VStack(spacing: -2) {
-            Image(systemName: "checklist").font(.system(size: tile * 0.2, weight: .bold))
-            Text("\(service.reminders.count)")
-                .font(.system(size: tile * 0.28, weight: .bold, design: .rounded))
-        }
-        .frame(width: tile * 0.8)
     }
 }
 

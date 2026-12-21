@@ -47,24 +47,6 @@ final class EmojiStore: ObservableObject {
     }
 }
 
-struct EmojiTile: View {
-    let wide: Bool
-    let tile: CGFloat
-    @ObservedObject private var store = EmojiStore.shared
-
-    var body: some View {
-        if wide {
-            HStack(spacing: 0) {
-                ForEach(Array(store.recent.prefix(3)), id: \.self) { e in
-                    Text(e).font(.system(size: tile * 0.34))
-                }
-            }
-        } else {
-            Text(store.recent.first ?? "😀").font(.system(size: tile * 0.46))
-        }
-    }
-}
-
 struct EmojiDetail: View {
     @ObservedObject private var store = EmojiStore.shared
     @State private var query = ""
