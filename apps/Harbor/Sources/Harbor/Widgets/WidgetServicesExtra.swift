@@ -1,7 +1,14 @@
 import Foundation
 
 extension WidgetServices {
-    /// Services added by later widget batches.
+    /// Services that poll in the background. Each is cheap and skips work when it has nothing to do.
     static func startExtra() {
+        NowPlayingService.shared.start()
+        CalendarService.shared.start()
+        AudioService.shared.start()
+        WaterStore.shared.start()
+        DownloadsService.shared.start()
+        WeatherService.shared.start()
+        TogglesService.shared.refresh()
     }
 }

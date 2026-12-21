@@ -79,7 +79,44 @@ struct WidgetGalleryCell: View {
 
 /// Settings for widgets added in later batches.
 struct WidgetsExtraSettings: View {
+    @ObservedObject private var store = HarborStore.shared
+    @ObservedObject private var weather = WeatherService.shared
+    @State private var cityQuery = ""
+
     var body: some View {
-        EmptyView()
+        Section("Weather") {
+            LabeledContent("City") {
+                Text(store.state.widgets.weatherCity.isEmpty ? "Not set" : store.state.widgets.weatherCity)
+                    .foregroundStyle(.secondary)
+            }
+            TextField("Search a city", text: $cityQuery)
+                .onChange(of: cityQuery) { _, value in weather.searchCities(value) }
+            ForEach(weather.searchResults) { place in
+                Button(place.label) {
+                    weather.choose(place)
+                    cityQuery = ""
+                }
+            }
+            Toggle("Use Fahrenheit", isOn: Binding(
+                get: { store.state.widgets.weatherFahrenheit },
+                set: { value in
+                    store.state.widgets.weatherFahrenheit = value
+                    weather.refresh()
+                }
+            ))
+            Text("Weather data by Open-Meteo.com. No account or API key needed.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        Section("Drink water") {
+            Stepper("Daily goal: \(store.state.widgets.waterGoalGlasses) glasses", value: $store.state.widgets.waterGoalGlasses, in: 1...20)
+            Stepper("Glass size: \(store.state.widgets.waterGlassML) ml", value: $store.state.widgets.waterGlassML, in: 100...1000, step: 50)
+            Toggle("Remind me to drink", isOn: $store.state.widgets.waterRemindersOn)
+            Stepper("Every \(store.state.widgets.waterReminderMinutes) minutes", value: $store.state.widgets.waterReminderMinutes, in: 15...240, step: 15)
+                .disabled(!store.state.widgets.waterRemindersOn)
+        }
+        Section("Calendar & downloads") {
+            Stepper("Show events for \(store.state.widgets.calendarDaysAhead) days", value: $store.state.widgets.calendarDaysAhead, in: 1...14)
+            Stepper("List \(store.state.widgets.downloadsCount) recent downloads", value: $store.state.widgets.downloadsCount, in: 5...50, step: 1)
+        }
     }
 }

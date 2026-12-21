@@ -23,7 +23,18 @@ struct WidgetTile: View {
         case .pomodoro: PomodoroTile(wide: wide, tile: tile)
         case .systemStats: SystemStatsTile(wide: wide, tile: tile)
         case .clipboard: ClipboardTile(wide: wide, tile: tile)
-        default: GenericTile(kind: kind, wide: wide, tile: tile)
+        case .nowPlaying: NowPlayingTile(wide: wide, tile: tile)
+        case .calendar: CalendarTile(wide: wide, tile: tile)
+        case .reminders: RemindersTile(wide: wide, tile: tile)
+        case .toggles: TogglesTile(wide: wide, tile: tile)
+        case .audio: AudioTile(wide: wide, tile: tile)
+        case .water: WaterTile(wide: wide, tile: tile)
+        case .colorPicker: ColorPickerTile(wide: wide, tile: tile)
+        case .converter: ConverterTile(wide: wide, tile: tile)
+        case .emoji: EmojiTile(wide: wide, tile: tile)
+        case .downloads: DownloadsTile(wide: wide, tile: tile)
+        case .search: SearchTile(wide: wide, tile: tile)
+        case .weather: WeatherTile(wide: wide, tile: tile)
         }
     }
 }
@@ -42,7 +53,18 @@ struct WidgetDetailView: View {
             case .pomodoro: PomodoroDetail()
             case .systemStats: SystemStatsDetail()
             case .clipboard: ClipboardDetail()
-            default: GenericDetail(kind: kind)
+            case .nowPlaying: NowPlayingDetail()
+            case .calendar: CalendarDetail()
+            case .reminders: RemindersDetail()
+            case .toggles: TogglesDetail()
+            case .audio: AudioDetail()
+            case .water: WaterDetail()
+            case .colorPicker: ColorPickerDetail()
+            case .converter: ConverterDetail()
+            case .emoji: EmojiDetail()
+            case .downloads: DownloadsDetail()
+            case .search: SearchDetail()
+            case .weather: WeatherDetail()
             }
         }
     }
