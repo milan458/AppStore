@@ -10,6 +10,22 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
     case smoke
     case blackHole
     case tvOff
+    // v1.1
+    case melt
+    case iceShatter
+    case confetti
+    case bubble
+    case paperPlane
+    case beamUp
+    case petals
+
+    /// Effects added in v1.1 (joined to existing users' Random mix once).
+    static let addedIn11: [EffectKind] = [.melt, .iceShatter, .confetti, .bubble, .paperPlane, .beamUp, .petals]
+
+    /// Effects that fly to the app's Dock icon.
+    var needsDockTarget: Bool {
+        return self == .genie || self == .paperPlane
+    }
 
     var id: String { rawValue }
 
@@ -23,6 +39,13 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
         case .smoke: return "Puff of Smoke"
         case .blackHole: return "Black Hole"
         case .tvOff: return "Power Off"
+        case .melt: return "Melt"
+        case .iceShatter: return "Ice Shatter"
+        case .confetti: return "Confetti"
+        case .bubble: return "Bubble Pop"
+        case .paperPlane: return "Paper Plane"
+        case .beamUp: return "Beam Up"
+        case .petals: return "Petal Scatter"
         }
     }
 
@@ -36,6 +59,13 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
         case .smoke: return "cloud"
         case .blackHole: return "hurricane"
         case .tvOff: return "tv"
+        case .melt: return "drop"
+        case .iceShatter: return "snowflake"
+        case .confetti: return "party.popper"
+        case .bubble: return "bubbles.and.sparkles"
+        case .paperPlane: return "paperplane"
+        case .beamUp: return "rays"
+        case .petals: return "leaf"
         }
     }
 
@@ -49,6 +79,13 @@ enum EffectKind: String, CaseIterable, Codable, Identifiable {
         case .smoke: return "Vanishes in a cartoon puff."
         case .blackHole: return "Spirals into a tiny singularity."
         case .tvOff: return "Collapses like an old CRT switching off."
+        case .melt: return "Drips down the screen, pixel by pixel."
+        case .iceShatter: return "Frosts over, then breaks into ice shards."
+        case .confetti: return "Pops into confetti in the window’s own colours."
+        case .bubble: return "Squashes into a soap bubble that pops."
+        case .paperPlane: return "Folds into a paper plane and flies to the Dock."
+        case .beamUp: return "Shimmers and beams up off the screen."
+        case .petals: return "Breaks into petals that blow away."
         }
     }
 }
@@ -64,6 +101,13 @@ enum EffectChoice: String, CaseIterable, Codable, Identifiable {
     case smoke
     case blackHole
     case tvOff
+    case melt
+    case iceShatter
+    case confetti
+    case bubble
+    case paperPlane
+    case beamUp
+    case petals
 
     var id: String { rawValue }
 
@@ -112,6 +156,87 @@ enum Trigger: String, CaseIterable, Codable, Identifiable {
         case .close: return "Red button, ⌘W or File ▸ Close"
         case .minimize: return "Yellow button or ⌘M. Plays after macOS’s own minimize animation."
         case .quit: return "⌘Q, Dock ▸ Quit or any app exit"
+        }
+    }
+}
+
+/// v1.1: effects for windows appearing (open animations).
+enum OpenEffect: String, CaseIterable, Codable, Identifiable {
+    case fadeScale
+    case unfold
+    case materialise
+    case random
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .fadeScale: return "Fade & Scale"
+        case .unfold: return "Unfold"
+        case .materialise: return "Materialise"
+        case .random: return "Random"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .fadeScale: return "arrow.up.left.and.arrow.down.right"
+        case .unfold: return "rectangle.expand.vertical"
+        case .materialise: return "sparkles"
+        case .random: return "shuffle"
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .fadeScale: return "Grows in gently from 90 %."
+        case .unfold: return "Opens out from a bright line, like a CRT warming up."
+        case .materialise: return "Assembles itself from flying pixels."
+        case .random: return "A different one each time."
+        }
+    }
+
+    func resolve() -> OpenEffect {
+        if self != .random { return self }
+        return [OpenEffect.fadeScale, .unfold, .materialise].randomElement() ?? .fadeScale
+    }
+}
+
+/// v1.1: effects for one app that replace the global choice (nil = use the global effect).
+struct AppEffectOverride: Codable, Equatable, Identifiable {
+    var bundleID: String
+    var close: EffectChoice?
+    var minimize: EffectChoice?
+    var quit: EffectChoice?
+
+    var id: String { bundleID }
+
+    init(bundleID: String) {
+        self.bundleID = bundleID
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bundleID = try c.decode(String.self, forKey: .bundleID)
+        // An effect this version doesn't know falls back to "Default".
+        close = try? c.decodeIfPresent(EffectChoice.self, forKey: .close)
+        minimize = try? c.decodeIfPresent(EffectChoice.self, forKey: .minimize)
+        quit = try? c.decodeIfPresent(EffectChoice.self, forKey: .quit)
+    }
+
+    func choice(for trigger: Trigger) -> EffectChoice? {
+        switch trigger {
+        case .close: return close
+        case .minimize: return minimize
+        case .quit: return quit
+        }
+    }
+
+    mutating func setChoice(_ choice: EffectChoice?, for trigger: Trigger) {
+        switch trigger {
+        case .close: close = choice
+        case .minimize: minimize = choice
+        case .quit: quit = choice
         }
     }
 }
@@ -175,6 +300,18 @@ struct VanishSettings: Codable, Equatable {
     var snapshotRefresh: SnapshotRefresh = .frequent
     var showMenuBarIcon: Bool = true
     var hasCompletedOnboarding: Bool = false
+    // v1.1
+    /// Draw Disintegrate / Melt / Materialise per pixel on the GPU (falls back to Core Animation).
+    var useMetal: Bool = true
+    /// Bumped when new effects ship so they join an existing Random mix once.
+    var effectsVersion: Int = 2
+    /// Play an effect when a window appears (off by default).
+    var openEnabled: Bool = false
+    var openEffect: OpenEffect = .fadeScale
+    /// Per-app effect overrides.
+    var appOverrides: [AppEffectOverride] = []
+    /// Hold ⌘W for up to ~80 ms while a fresh snapshot is taken (off by default).
+    var preciseCloseCapture: Bool = false
 
     init() {}
 
@@ -194,7 +331,22 @@ struct VanishSettings: Codable, Equatable {
         closeEffect = value(.closeEffect, d.closeEffect)
         minimizeEffect = value(.minimizeEffect, d.minimizeEffect)
         quitEffect = value(.quitEffect, d.quitEffect)
-        randomPool = value(.randomPool, d.randomPool)
+        // Decoded as strings so an effect unknown to this version (settings written by a newer
+        // build) is skipped instead of throwing away the whole pool.
+        let rawPool: [String] = value(.randomPool, d.randomPool.map { $0.rawValue })
+        let pool = rawPool.compactMap { EffectKind(rawValue: $0) }
+        randomPool = pool.isEmpty ? d.randomPool : pool
+        let storedEffectsVersion: Int = value(.effectsVersion, 1)
+        if storedEffectsVersion < 2 {
+            for kind in EffectKind.addedIn11 where !randomPool.contains(kind) {
+                randomPool.append(kind)
+            }
+        }
+        effectsVersion = 2
+        openEnabled = value(.openEnabled, d.openEnabled)
+        openEffect = value(.openEffect, d.openEffect)
+        appOverrides = value(.appOverrides, d.appOverrides)
+        preciseCloseCapture = value(.preciseCloseCapture, d.preciseCloseCapture)
         duration = value(.duration, d.duration)
         soundEnabled = value(.soundEnabled, d.soundEnabled)
         volume = value(.volume, d.volume)
@@ -204,7 +356,17 @@ struct VanishSettings: Codable, Equatable {
         snapshotRefresh = value(.snapshotRefresh, d.snapshotRefresh)
         showMenuBarIcon = value(.showMenuBarIcon, d.showMenuBarIcon)
         hasCompletedOnboarding = value(.hasCompletedOnboarding, d.hasCompletedOnboarding)
+        useMetal = value(.useMetal, d.useMetal)
         duration = min(max(duration, 0.3), 3.0)
+    }
+
+    /// The effect for `trigger` in the app `bundleID`: its override, else the global choice.
+    func choice(for trigger: Trigger, bundleID: String?) -> EffectChoice {
+        if let id = bundleID, let entry = appOverrides.first(where: { $0.bundleID == id }),
+           let choice = entry.choice(for: trigger) {
+            return choice
+        }
+        return choice(for: trigger)
     }
 
     func choice(for trigger: Trigger) -> EffectChoice {

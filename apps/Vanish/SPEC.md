@@ -1,4 +1,4 @@
-# Vanish — product & technical spec (v1)
+# Vanish — product & technical spec (v1, v1.1)
 
 Vanish is a direct-download macOS utility by Inertia Projects that plays an animation when a
 window closes, minimises, or its app quits. It is a clean-room competitor to Kapoof / Kapoof Pro
@@ -165,3 +165,99 @@ CRT blip). No audio files, nothing copyrighted.
   offers no public "none" option — recommend Dock ▸ Minimize using: Scale).
 - Sparkle auto-updates, Developer ID signing + notarisation (keeps TCC grants across updates),
   licensing / Pro tier, App icon.
+
+
+---
+
+## 6. v1.1 (version 1.1.0, build 2)
+
+v1.1 was written without running v1 on a real Mac, so every change is additive where possible
+and guarded by a fallback. Everything new is off by default except the new effects themselves
+and the Metal renderer (which falls back to Core Animation on any error).
+
+### 6.1 Robustness pass on v1 (what changed and why)
+| Area | v1 behaviour | v1.1 change |
+|---|---|---|
+| Event tap | Active (`.defaultTap`) tap on the **main** run loop. An active tap blocks delivery until its callback returns, so any main-thread stall (building ~2,000 effect layers, a slow AX call) delayed every key press and click system-wide. | Tap moved to its own thread (`EventTapThread`, `Tracking/InputMonitor.swift`). The callback only reads a few fields and returns; work is dispatched to main. Also handles key-up/flags for the ⌘W hold. |
+| Accessibility revoked while running | Services stayed up (dead observers, live tap). | `startServicesIfPossible` now stops the tap and tracker when AX goes away. |
+| AX timeouts | Only the app element had a 0.4 s timeout; window elements used the 6 s system default, and `AX.element(at:)` changed the *global* timeout as a side effect. | Global timeout set once to 0.5 s at start; every window element gets 0.4 s. A hung app can no longer freeze Vanish for 6 s. |
+| AXObserver lifecycle | If `AXObserverAddNotification` failed right after launch (app not ready) the app was never observed. | Checks the result; retries with backoff (1, 2, 4, 8, 16 s). Observer bookkeeping cleaned on terminate/stop. |
+| Leaked records | A missed destroyed notification left a record (and its snapshot) forever. | Every 15 s, records whose element is invalid or whose app has no observer are pruned (stops probing an app after its first timeout). |
+| `windowID == 0` | `_AXUIElementGetWindow` can fail while a window is being set up; v1 then never captured it. | Retried at capture time. |
+| Snapshot cache memory | ≤ 10 snapshots up to 2200 px (worst case ~120 MB). | ≤ 8 snapshots **and** ≤ 96 MB total, LRU by focus; the snapshot just taken is never evicted; snapshots of newly excluded apps are dropped at once. |
+| CPU of the 2 s refresh | Captured the focused window every 2 s regardless. | Skips while there has been no keyboard/mouse/trackpad input since the last capture (up to 20 s), doubles the interval in Low Power Mode, triples it under serious thermal pressure and stops at critical; skips hidden apps. Captures already in flight for a window are shared (no duplicate ⌘W captures). |
+| Multi-display Genie | Target on another display → strips flew off-screen and were clipped. | Pours into the bottom centre of the window's own display instead. |
+| Retina | Burn's shape mask had no `contentsScale` (soft edge on Retina). | Set. |
+| Overlay structure | Canvas sublayer added directly to the content view's layer. | Container view with a canvas host subview, so the MTKView sibling stacks predictably. |
+| Settings decoding | `randomPool` decoded as `[EffectKind]`: one unknown effect (settings from a newer build) threw away the whole pool. | Decoded as strings and filtered. New effects join an existing Random mix once (`effectsVersion`). |
+
+Reviewed and left as is: the flipped canvas geometry (`isGeometryFlipped` on the canvas, CGImage crops in top-left pixel space, AX→Cocoa conversion through the primary screen's height) is consistent; overlay level `.statusBar` with `.canJoinAllSpaces + .fullScreenAuxiliary + .stationary` is right for full-screen Spaces; a window spanning two displays still animates only on the display that holds its centre.
+
+### 6.2 Metal renderer (`Effects/MetalRenderer.swift`)
+- Shaders are compiled at runtime from a source string with `device.makeLibrary(source:options:)`
+  (asynchronously, 0.5 s after launch). Until they are ready, or if compilation or a GPU frame
+  fails, effects use the Core Animation versions. Status (and any compiler error) is shown in
+  Settings ▸ General ▸ Rendering; the GPU can be switched off there.
+- The snapshot is uploaded as a premultiplied RGBA8 sRGB texture. An `MTKView` (sized to the
+  effect's region only, transparent `CAMetalLayer`) sits above the CA canvas in the overlay; the
+  still "cover" is removed after the first GPU frame completes, so there is no gap.
+- **Particle pipeline**: instanced quads, one per N×N pixel block (N chosen so there are at
+  most **100,000 particles**), positions computed analytically in the vertex shader from time and
+  an integer hash (no compute pass, no per-frame buffers). Used by **Disintegrate** (left→right
+  sweep, up-right drift with turbulence, spin, shrink, fade) and by **Materialise** (the same
+  played backwards, for open animations).
+- **Melt pipeline**: one quad from the window's top to the bottom of the screen; the fragment
+  shader shifts each column down by a noise-driven, accelerating drip, stretches it, adds a
+  small wobble and fades out.
+- Core Animation fallbacks kept: v1 tile Disintegrate; a strip-based Melt.
+
+### 6.3 New effects (all have previews in the Settings gallery and synthesised sounds)
+| Effect | Technique | Idea source |
+|---|---|---|
+| Melt | Metal per-pixel drip (CA strips fallback) | Kapoof Pro's "melt" (public feature list); classic "screen melt" demo effect |
+| Ice Shatter | Frost texture + icy tint fade in on each shard, crack flash, shards fall with gravity, ice glitter burst | Kapoof Pro's "ice shatter"; v1 Shatter geometry |
+| Confetti | Window pops while a `CAEmitterLayer` bursts confetti in the window's own dominant colours (16×16 downsample, bucketed, vivid-boosted, topped up with a party palette) | Kapoof's "burst into confetti" |
+| Bubble Pop | Window squashes into a circle (bounds + corner radius), wobbles under an iridescent sheen, pops with a ring and droplets | Kapoof's "pop like a bubble" |
+| Paper Plane | Halves fold in 3D, the sheet becomes a dart-shaped plane (snapshot masked), which flies a curved path with a trail into the app's Dock icon | Kapoof's paper-airplane minimize; Compiz "Airplane" |
+| Beam Up | Window energises (glow, sparkles), squeezes into a column of light and rises off screen inside a light beam | Compiz "Beam Up" |
+| Petal Scatter | ~380 tiles become leaf/petal shapes (two rounded corners), tint to petal colours and blow away with sway and flutter; real petals gust through | Compiz "Leaf Spread"; sakura-wind effects |
+
+### 6.4 Open animations (`Effects/AppearController.swift`, off by default)
+- Trigger: `kAXWindowCreatedNotification` (or the first focus of a window registered < 1 s
+  earlier), only for the frontmost app or one launched in the last 10 s, at most 2 per app per
+  second, skipped under Reduce Motion unless "Play effects anyway".
+- The real window is never hidden or moved. After 0.12 s Vanish captures the new window **and
+  what is behind it** (`SCContentFilter(display:excludingWindows:)` with that window and Vanish's
+  own overlays excluded, a 40 pt margin so the shadow is covered too). It then covers the area
+  with that background and plays the appear effect of the snapshot on top; the cover fades out
+  over the last 30 % so the real window (and its shadow) takes over. Skipped if the capture is
+  not ready within ~1.2 s or the window moved/resized meanwhile; if the background capture fails,
+  a glow-only variant plays.
+- Effects: Fade & Scale, Unfold (reverse CRT from a bright line), Materialise (GPU reverse dust,
+  CA flying tiles fallback), Random. Previews in Settings ▸ Effects use a sample window.
+
+### 6.5 Per-app effect overrides
+`appOverrides: [AppEffectOverride]` (bundle id + optional close / minimize / quit choice).
+`choice(for:bundleID:)` uses the app's override, else the global choice. Settings ▸ Per-App
+Effects shows a table (app, three pickers with "Default (…)", remove), apps added from running
+apps or /Applications. Choosing an effect previews it. Trigger on/off stays global.
+
+### 6.6 Precise ⌘W capture (experimental, off by default)
+The tap (on its own thread) swallows a ⌘W key-down, queues any key events that follow, asks the
+main thread for a fresh snapshot, and re-posts the queued events in order (marked with
+`eventSourceUserData` so the tap lets them through) as soon as the snapshot lands.
+Safety: a watchdog timer on the tap thread releases the events after **80 ms** regardless, and
+after 60 ms if the main thread hasn't picked the hold up; a third check releases on the next
+event after 240 ms. Hold mode switches itself off for the session after a system
+`tapDisabledByTimeout` or three late snapshots in a row (Settings shows why, with "Turn Back
+On"). Never holds for excluded apps, for Vanish itself, or without Screen Recording. The risk is
+documented next to the toggle.
+
+### 6.7 Still later
+- Replacing the system minimize animation (no public API; Vanish still plays after it).
+- Open animations that hide the real window until the effect is ready (rejected: the spec
+  forbids touching the real window; the current approach can show the window for ~0.15–0.3 s
+  before the effect).
+- More GPU effects (Burn and Black Hole per pixel), themed effect packs, per-app open effects,
+  sound packs / custom sounds.
+- Sparkle updates, Developer ID signing + notarisation, licensing / Pro tier (coordinator).

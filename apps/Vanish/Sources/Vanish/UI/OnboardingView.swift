@@ -165,7 +165,9 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 10)], spacing: 10) {
+            // v1.1: 16 choices no longer fit, so the grid scrolls.
+            ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
                 ForEach(EffectChoice.allCases) { choice in
                     let selected = store.settings.closeEffect == choice
                     Button {
@@ -186,6 +188,9 @@ struct OnboardingView: View {
                     .buttonStyle(.plain)
                 }
             }
+            .padding(2)
+            }
+            .frame(maxHeight: 250)
         }
     }
 }

@@ -36,6 +36,13 @@ enum EffectRenderer {
             case .smoke: return smoke(c)
             case .blackHole: return blackHole(c)
             case .tvOff: return tvOff(c)
+            case .melt: return meltCA(c)
+            case .iceShatter: return iceShatter(c)
+            case .confetti: return confetti(c)
+            case .bubble: return bubble(c)
+            case .paperPlane: return paperPlane(c)
+            case .beamUp: return beamUp(c)
+            case .petals: return petals(c)
             }
         }
     }
@@ -326,6 +333,7 @@ enum EffectRenderer {
         mask.fillColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
         mask.bounds = CGRect(x: 0, y: 0, width: w, height: maskHeight)
         mask.anchorPoint = CGPoint(x: 0, y: 0)
+        mask.contentsScale = c.scale
         let startY = h + 2 * amp - maskHeight
         let endY = -maskHeight
         mask.position = CGPoint(x: 0, y: startY)

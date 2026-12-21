@@ -76,6 +76,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             menu.addItem(parent)
         }
 
+        let open = NSMenuItem(title: "Window Open Effects", action: #selector(toggleOpen), keyEquivalent: "")
+        open.target = self
+        open.state = settings.openEnabled ? .on : .off
+        open.image = NSImage(systemSymbolName: "macwindow.badge.plus", accessibilityDescription: nil)
+        menu.addItem(open)
+
         let preview = NSMenuItem(title: "Preview Close Effect", action: #selector(previewEffect), keyEquivalent: "")
         preview.target = self
         preview.image = NSImage(systemSymbolName: "play.circle", accessibilityDescription: nil)
@@ -100,6 +106,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func toggleEnabled() {
         controller?.store.settings.enabled.toggle()
         refreshIcon()
+    }
+
+    @objc private func toggleOpen() {
+        controller?.store.settings.openEnabled.toggle()
     }
 
     @objc private func toggleSound() {

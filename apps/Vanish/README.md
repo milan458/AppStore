@@ -1,6 +1,6 @@
 # Vanish
 
-Window-close animations for macOS 14+ (Liquid Glass on macOS 26). Clean-room competitor to
+Window-close (and, from v1.1, window-open) animations for macOS 14+ (Liquid Glass on macOS 26). Clean-room competitor to
 Kapoof Pro by Inertia Projects. See [SPEC.md](SPEC.md) for research, architecture and roadmap.
 
 ## Get the build
@@ -35,7 +35,41 @@ signed, not notarised).
     window; the effect should play on the right screen.
 17. **Dark mode / macOS 26** – settings cards use Liquid Glass on 26, material on 14–15.
 
+## v1.1 test checklist
+18. **Version** – Settings ▸ About shows 1.1.0.
+19. **Metal status** – Settings ▸ General ▸ Rendering says "Ready on <your GPU>". If it shows
+    an error instead, copy it into the bug report (effects still work, via Core Animation).
+20. **GPU Disintegrate** – close a large window: it should break into fine dust (much finer than
+    v1). Toggle "Use the GPU" off and compare with the Core Animation version.
+21. **Melt** – choose Melt for Close and close a window: columns drip down to the bottom of the
+    screen and fade. Repeat with the GPU toggle off (strip version).
+22. **New effects** – in Settings ▸ Effects press ▶ on Ice Shatter, Confetti (colours should
+    match the window), Bubble Pop, Paper Plane, Beam Up and Petal Scatter; then assign each to
+    Close and close a real window. Paper Plane on Minimize should fly into the Dock.
+23. **Random mix** – the new effects appear in the Random mix (ticked by default).
+24. **Open effects** – Settings ▸ Effects ▸ "When a window opens": press ▶ on each of the 4
+    tiles; switch it on, then open new Finder / TextEdit windows (⌘N). Expect the window to
+    appear, then the effect to play over it; the end should hand over to the real window without
+    a jump. Try a window on a second display and in a full-screen Space.
+25. **Per-app effects** – Settings ▸ Per-App Effects ▸ Add App ▸ Safari; set Close to Burn.
+    Safari windows burn, other apps keep the global effect. "Default" restores the global one.
+26. **Precise ⌘W** – General ▸ Precise ⌘W snapshots: switch on. Type in TextEdit and press ⌘W
+    immediately: the effect should show the last characters typed. ⌘W should still feel instant;
+    type quickly after ⌘W in another app to check no keys are lost or reordered. If it switches
+    itself off, the reason appears under the toggle.
+27. **Robustness** – with Vanish running, revoke Accessibility in System Settings: typing and
+    clicking must stay normal (the tap is torn down). Re-grant and confirm effects resume.
+28. **Energy** – leave a window focused and idle for a minute: the screen-recording indicator
+    should not flicker while you're not touching the Mac.
+29. **Menu bar** – new "Window Open Effects" toggle.
+
 ## Known gaps / risks
+- **Metal shaders compile at runtime** and could not be compiled on CI. If they fail, the status
+  line in General ▸ Rendering shows the compiler message and everything falls back to Core
+  Animation.
+- **Open effects** show the real window for a split second before the effect (the window is never
+  hidden). Windows whose content changes while the effect plays may jump slightly at the end.
+- **Precise ⌘W** is an active key interceptor: if anything feels off, turn it off (default).
 - **Re-grant permissions after each new build.** CI builds are ad-hoc signed, so every build has
   a new code signature and macOS may silently ignore the old grants. If nothing animates, remove
   Vanish from Accessibility and Screen Recording lists (–), re-add, relaunch.
