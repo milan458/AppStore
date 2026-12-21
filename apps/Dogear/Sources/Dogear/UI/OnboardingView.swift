@@ -14,18 +14,22 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Group {
-                switch step {
-                case 0: welcome
-                case 1: capture
-                case 2: syncStep
-                case 3: importStep
-                default: finish
+            ScrollView {
+                Group {
+                    switch step {
+                    case 0: welcome
+                    case 1: capture
+                    case 2: syncStep
+                    case 3: importStep
+                    default: finish
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 36)
+                .padding(.top, 28)
+                .padding(.bottom, 12)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.horizontal, 36)
-            .padding(.top, 28)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             HStack {
                 HStack(spacing: 6) {
@@ -87,6 +91,7 @@ struct OnboardingView: View {
             }
             .padding(.top, 8)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var capture: some View {

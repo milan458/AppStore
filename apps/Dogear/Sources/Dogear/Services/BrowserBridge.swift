@@ -54,19 +54,23 @@ enum BrowserBridge {
         let source: String
         if safariFamily.contains(id) {
             source = """
-            tell application id "\(id)"
-                if (count of windows) is 0 then return {"", ""}
-                set t to current tab of front window
-                return {URL of t, name of t}
-            end tell
+            with timeout of 4 seconds
+                tell application id "\(id)"
+                    if (count of windows) is 0 then return {"", ""}
+                    set t to current tab of front window
+                    return {URL of t, name of t}
+                end tell
+            end timeout
             """
         } else {
             source = """
-            tell application id "\(id)"
-                if (count of windows) is 0 then return {"", ""}
-                set t to active tab of front window
-                return {URL of t, title of t}
-            end tell
+            with timeout of 4 seconds
+                tell application id "\(id)"
+                    if (count of windows) is 0 then return {"", ""}
+                    set t to active tab of front window
+                    return {URL of t, title of t}
+                end tell
+            end timeout
             """
         }
         guard let script = NSAppleScript(source: source) else {
@@ -77,6 +81,7 @@ enum BrowserBridge {
         if let err = errorInfo {
             let code = (err[NSAppleScript.errorNumber] as? Int) ?? 0
             if code == -1743 || code == -1744 { return .failure(.notAuthorized(name)) }
+            if code == -1712 { return .failure(.scriptFailed(name, "the browser didn’t answer in time")) }
             let msg = (err[NSAppleScript.errorMessage] as? String) ?? "error \(code)"
             return .failure(.scriptFailed(name, msg))
         }
