@@ -63,5 +63,5 @@ Config file: `~/Library/Application Support/com.inertiaprojects.switchboard/conf
 - The default search hotkey is ⌃⌥Space; if another app already owns it, it is listed under *Permissions → Shortcuts that couldn't be registered*. Change it in Settings.
 - Live scripts are run with a 30 s timeout and the user's login shell profile by default; streamable SwiftBar plugins (`~~~`) and `<swiftbar.*>` metadata are not supported.
 - Notifications use UserNotifications; the very first notification may be dropped while macOS asks for permission.
-- No app icon yet (generic icon). No presets/profiles, floating bar, notch mode or keyboard navigation of the bar (see SPEC “Later”).
+- The app icon is a first draft generated for this build. No presets/profiles, floating bar, notch mode or keyboard navigation of the bar (see SPEC “Later”).
 - Untested on real hardware: everything compiles in CI, but behavior has only been reasoned about, not clicked through.
