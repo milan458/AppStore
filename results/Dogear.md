@@ -1,7 +1,7 @@
 # Dogear: PASSED
 branch: app/Dogear
-commit: d5b51856ae18b284adb04f409aafa3d38127b1c4
-date: 2026-12-21T05:06:55Z
+commit: 0871b00fa1455ac39d7af5459beec82993a02259
+date: 2026-12-21T05:09:35Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 3721d436d76fe361443669fe3aeb3974
+Build description signature: c4975f079f8540f3f35846b6ee601023
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/3721d436d76fe361443669fe3aeb3974.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/c4975f079f8540f3f35846b6ee601023.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -27,15 +27,15 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/
 0%: Write Dogear_const_extract_protocols.json (x86_64)
 0%: Write Dogear.SwiftFileList (x86_64)
 0%: Write Dogear.LinkFileList (x86_64)
-29%: Write Dogear-OutputFileMap.json (x86_64)
-29%: Write Dogear_const_extract_protocols.json (arm64)
-29%: Write Dogear.SwiftFileList (arm64)
-29%: Write Dogear.LinkFileList (arm64)
-29%: Write Dogear-OutputFileMap.json (arm64)
-29%: Write Dogear.DependencyStaticMetadataFileList
-29%: Write Dogear.DependencyMetadataFileList
-51%: Planning Swift module Dogear (x86_64)
+0%: Write Dogear-OutputFileMap.json (x86_64)
+0%: Write Dogear_const_extract_protocols.json (arm64)
+0%: Write Dogear.SwiftFileList (arm64)
+0%: Write Dogear.LinkFileList (arm64)
+0%: Write Dogear-OutputFileMap.json (arm64)
+0%: Write Dogear.DependencyStaticMetadataFileList
+0%: Write Dogear.DependencyMetadataFileList
 51%: Planning Swift module Dogear (arm64)
+51%: Planning Swift module Dogear (x86_64)
 91%: Link Dogear (x86_64)
 94%: Link Dogear (arm64)
 98%: Create universal binary Dogear
