@@ -226,7 +226,7 @@ struct ShortcutRecorder: View {
                     .monospacedDigit()
             }
             .buttonStyle(.bordered)
-            .tint(recording ? .accentColor : nil)
+            .tint(recording ? Color.accentColor : nil)
             if shortcut != nil && !recording {
                 Button {
                     HotKeyCenter.shared.setShortcut(nil, for: action)
