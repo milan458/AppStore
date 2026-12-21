@@ -42,6 +42,7 @@ struct DocksSettingsView: View {
                         Button("Dock on every display (apps)") { addDock(template: .everyDisplay) }
                         Button("Vertical side dock") { addDock(template: .side) }
                         Button("Desktop widget board") { addDock(template: .desktop) }
+                        Button("Replace my Dock with widgets") { addDock(template: .replaceDock) }
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -100,7 +101,7 @@ struct DocksSettingsView: View {
         return "\(place) · \(dock.items.count) items · \(screens)"
     }
 
-    enum Template { case floating, widgets, everyDisplay, side, desktop }
+    enum Template { case floating, widgets, everyDisplay, side, desktop, replaceDock }
 
     private func addDock(template: Template) {
         var dock = DockConfig()
@@ -140,6 +141,20 @@ struct DocksSettingsView: View {
             var weather = DockItem.widget(.weather)
             weather.wide = true
             dock.items = [clock, weather, .widget(.calendar), .widget(.systemStats)]
+        case .replaceDock:
+            // v1.2: takes the macOS Dock's place; the real Dock rises when the pointer hits the bottom edge.
+            dock.name = "Widget Dock"
+            dock.edge = .bottom
+            dock.alignment = .center
+            dock.edgeGap = 6
+            dock.swapWithSystemDock = true
+            dock.magnification = false
+            dock.tileSize = 56
+            var clock = DockItem.widget(.clock)
+            clock.wide = true
+            var weather = DockItem.widget(.weather)
+            weather.wide = true
+            dock.items = [clock, weather, .widget(.calendar), .widget(.systemStats), .widget(.nowPlaying), .widget(.pomodoro)]
         }
         store.state.docks.append(dock)
         model.selectedDockID = dock.id
@@ -476,7 +491,22 @@ struct DockPositionEditor: View {
                     LabeledSlider(title: "Distance from edge", value: $dock.edgeGap, range: 0...120, unit: "pt")
                     LabeledSlider(title: "Offset along edge", value: $dock.alongOffset, range: -600...600, unit: "pt")
                     Toggle("Stay clear of the macOS Dock and menu bar", isOn: $dock.avoidSystemDock)
-                    if dock.edge == .bottom && !dock.avoidSystemDock {
+                    if dock.edge == .top && !dock.avoidSystemDock {
+                        // v1.2 notch hang
+                        Picker("Around the notch", selection: $dock.notchMode) {
+                            ForEach(NotchMode.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        Text(dock.notchMode == .hang
+                             ? "On a MacBook with a camera notch, the dock hangs from the notch like a wider camera housing. Elsewhere it sits flush with the top, over the menu bar."
+                             : "Where the dock would meet the notch it sits just below the menu bar. Elsewhere it sits flush with the top, over the menu bar.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if dock.edge == .bottom && dock.swapWithSystemDock {
+                        Text("Centred in the macOS Dock's place while “Swap with the macOS Dock” is on (Behavior).")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if dock.edge == .bottom && !dock.avoidSystemDock && !dock.swapWithSystemDock {
                         Toggle("Sit right beside the macOS Dock", isOn: $dock.besideSystemDock)
                         if dock.besideSystemDock && !AXIsProcessTrusted() {
                             Text("Needs Accessibility to find the macOS Dock; until then the alignment above is used.")
@@ -625,10 +655,27 @@ struct DockBehaviorEditor: View {
     var body: some View {
         Form {
             Section("Visibility") {
+                if dock.placement == .edge && dock.edge == .bottom {
+                    // v1.2 swap mode
+                    Toggle("Swap with the macOS Dock", isOn: $dock.swapWithSystemDock)
+                    if dock.swapWithSystemDock {
+                        Text("This dock takes the macOS Dock's place. Push the pointer to the bottom edge and it slides away while the macOS Dock rises; it slides back when the Dock hides. Harbor turns on Dock auto-hide for this and puts your setting back when you turn this off or quit Harbor.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if SystemDock.orientation != "bottom" {
+                            Text("Your macOS Dock is on the \(SystemDock.orientation) edge. Move it to the bottom (System Settings › Desktop & Dock) for the swap to work.")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                }
+                let swapping = dock.swapsWithSystemDock
                 Toggle("Collapse to a small handle until the pointer reaches it", isOn: $dock.collapse)
+                    .disabled(swapping)
                 Toggle("Automatically hide and show", isOn: $dock.autoHide)
-                    .disabled(dock.collapse)
-                if dock.collapse && dock.autoHide {
+                    .disabled(dock.collapse || swapping)
+                if swapping && (dock.collapse || dock.autoHide) {
+                    Text("Swapping with the macOS Dock replaces collapse and auto-hide while it's on.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if dock.collapse && dock.autoHide {
                     Text("Collapse replaces auto-hide while it's on.")
                         .font(.caption).foregroundStyle(.secondary)
                 }

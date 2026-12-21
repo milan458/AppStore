@@ -106,6 +106,8 @@ final class DockManager {
                 controllers[key] = DockController(config: pair.0, screen: pair.1)
             }
         }
+        // v1.2: the macOS Dock auto-hides while any shown dock swaps with it.
+        SystemDockSwap.shared.update(wanted: docks.contains { $0.enabled && $0.swapsWithSystemDock })
     }
 
     func controller(dockID: UUID, screenID: String) -> DockController? {
@@ -128,7 +130,7 @@ final class DockManager {
 
     private func slowTick() {
         guard !controllers.isEmpty else { return }
-        if controllers.values.contains(where: { $0.model.config.besideSystemDock }) {
+        if controllers.values.contains(where: { $0.model.config.besideSystemDock || $0.model.config.swapsWithSystemDock }) {
             SystemDockGeometry.invalidate()
             let frame = SystemDockGeometry.frame
             if frame != lastSystemDockFrame {
@@ -138,36 +140,14 @@ final class DockManager {
                 }
             }
         }
-        let fullscreen = DockManager.fullscreenScreenIDs()
+        let fullscreen = FullScreenDetector.screenIDs()
         for controller in controllers.values {
             controller.setFullscreenHidden(fullscreen.contains(controller.screenID))
         }
     }
 
-    /// Screens whose frontmost app has a window covering the whole screen.
+    /// v1.2: real full-screen detection lives in `FullScreenDetector` (DockBehavior.swift).
     static func fullscreenScreenIDs() -> Set<String> {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            return []
-        }
-        guard let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return [] }
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        var result = Set<String>()
-        for info in list {
-            let layer = (info[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1
-            guard layer == 0 else { continue }
-            let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? 0
-            guard pid == frontPID else { continue }
-            guard let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
-                  let rect = CGRect(dictionaryRepresentation: boundsDict as CFDictionary) else { continue }
-            for screen in NSScreen.screens {
-                let f = screen.frame
-                let cg = CGRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height)
-                if abs(rect.minX - cg.minX) < 1 && abs(rect.minY - cg.minY) < 1
-                    && abs(rect.width - cg.width) < 1 && abs(rect.height - cg.height) < 1 {
-                    result.insert(screen.harborID)
-                }
-            }
-        }
-        return result
+        FullScreenDetector.screenIDs()
     }
 }

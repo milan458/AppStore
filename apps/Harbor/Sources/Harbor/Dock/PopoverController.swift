@@ -38,6 +38,14 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// v1.2: keeps the open popover above a dock that sits above the menu bar.
+    func raise(above level: NSWindow.Level) {
+        guard let window = popover?.contentViewController?.view.window else { return }
+        if window.level.rawValue <= level.rawValue {
+            window.level = NSWindow.Level(rawValue: level.rawValue + 1)
+        }
+    }
+
     func close() {
         if let monitor = monitor {
             NSEvent.removeMonitor(monitor)

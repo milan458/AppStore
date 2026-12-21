@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Combine
+import QuartzCore
 
 final class DockPanel: NSPanel {
     init() {
@@ -20,6 +21,17 @@ final class DockPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// v1.2: AppKit pushes windows out from under the menu bar. Docks place themselves exactly,
+    /// including flush with the top edge and partly off-screen while sliding away.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+}
+
+/// v1.2: where a top-edge dock sits relative to the menu bar and notch.
+enum TopPlacement {
+    case notTop, avoid, flush, belowMenuBar, hang
 }
 
 @MainActor
@@ -52,6 +64,20 @@ final class DockController {
     private var hosting: FirstMouseHostingView<DockRootView>!
     private var screenFrame: NSRect
     private var visibleFrame: NSRect
+    // v1.2 dock behaviour
+    private var notchRect: NSRect?
+    private var menuBarHeight: CGFloat = 24
+    private(set) var topPlacement: TopPlacement = .notTop
+    /// Frame while showing, and the frame it slides to while hidden.
+    private var shownFrame = NSRect.zero
+    private var slidFrame = NSRect.zero
+    private var animGeneration = 0
+    /// Metrics with the row unpanned; `model.metrics` is this panned by `scrollOffset`.
+    private var baseMetrics = DockMetrics()
+    private var scrollOffset: CGFloat = 0
+    /// Swap mode: true while Harbor's dock is away so the macOS Dock can show.
+    private var swapHidden = false
+    private var lastInSystemDock = Date.distantPast
 
     private var revealed = true
     private var lastInside = Date()
@@ -69,6 +95,8 @@ final class DockController {
         screenID = screen.harborID
         screenFrame = screen.frame
         visibleFrame = screen.visibleFrame
+        notchRect = screen.notchRect
+        menuBarHeight = screen.menuBarHeight
         model = DockViewModel(config: config, screenID: screen.harborID)
         model.controller = self
 
@@ -96,6 +124,8 @@ final class DockController {
     func update(config: DockConfig, screen: NSScreen) {
         screenFrame = screen.frame
         visibleFrame = screen.visibleFrame
+        notchRect = screen.notchRect
+        menuBarHeight = screen.menuBarHeight
         if config != model.config {
             apply(config: config)
         } else {
@@ -105,17 +135,15 @@ final class DockController {
 
     private func apply(config: DockConfig) {
         let wasCollapsible = model.config.collapse
+        let wasSwapping = model.config.swapsWithSystemDock
         model.config = config
-        if config.desktopLevel {
-            // Just above the Finder's desktop icons: behind every app window.
-            panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        } else {
-            panel.level = config.alwaysOnTop ? .floating : .normal
-        }
-        if !config.collapse {
+        if !config.collapse || config.swapsWithSystemDock {
             model.collapsed = false
         } else if !wasCollapsible || isFirstApply {
             model.collapsed = true
+        }
+        if !config.swapsWithSystemDock || !wasSwapping {
+            swapHidden = false
         }
         isFirstApply = false
         if config.spaceMode == .allSpaces {
@@ -123,7 +151,7 @@ final class DockController {
         } else {
             panel.collectionBehavior = [.stationary, .fullScreenAuxiliary, .ignoresCycle]
         }
-        if !config.autoHide || config.collapse {
+        if !config.autoHide || config.collapse || config.swapsWithSystemDock {
             revealed = true
         }
         relayout()
@@ -176,20 +204,94 @@ final class DockController {
 
     func relayout() {
         let items = buildItems()
-        let metrics = DockMetrics.compute(config: model.config, items: items)
-        if items != model.items { model.items = items }
-        if metrics != model.metrics { model.metrics = metrics }
-        let size = metrics.panelSize
-        let origin = panelOrigin(for: metrics)
-        let frame = NSRect(x: origin.x, y: origin.y, width: size.width, height: size.height)
-        if dragStartMouse == nil && panel.frame != frame {
-            panel.setFrame(frame, display: true)
+        let c = model.config
+        let maxLength = maxRowLength()
+        var metrics = DockMetrics.compute(config: c, items: items, maxLength: maxLength)
+
+        // Top docks: flush with the top edge, below the menu bar, or hanging from the notch.
+        var top = TopPlacement.notTop
+        if c.placement == .edge && metrics.anchor == .top {
+            if c.avoidSystemDock {
+                top = .avoid
+            } else if let notch = notchRect, crossesNotch(origin: panelOrigin(for: metrics, top: .flush), metrics: metrics, notch: notch) {
+                if c.notchMode == .hang {
+                    top = .hang
+                    metrics = DockMetrics.compute(config: c, items: items, hangInset: notch.height, maxLength: maxLength)
+                } else {
+                    top = .belowMenuBar
+                }
+            } else {
+                top = .flush
+            }
         }
-        hosting.frame = container.bounds
+        topPlacement = top
+
+        baseMetrics = metrics
+        let shown = metrics.withScroll(scrollOffset)
+        scrollOffset = shown.scrollOffset
+        if items != model.items { model.items = items }
+        if shown != model.metrics { model.metrics = shown }
+        let origin = panelOrigin(for: metrics, top: top)
+        shownFrame = NSRect(origin: origin, size: metrics.panelSize)
+        slidFrame = computeSlidFrame(shownFrame, metrics)
+        applyLevel()
         updateVisibility(animated: false)
+        hosting.frame = container.bounds
     }
 
-    private func panelOrigin(for m: DockMetrics) -> NSPoint {
+    /// Window level: desktop widgets sit on the wallpaper; a top dock over the menu bar must sit above it.
+    private func applyLevel() {
+        let c = model.config
+        let level: NSWindow.Level
+        if c.desktopLevel {
+            // Just above the Finder's desktop icons: behind every app window.
+            level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        } else if topPlacement == .flush || topPlacement == .hang {
+            // Above the menu bar and its status items; menus, popovers and previews still go above.
+            level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
+        } else {
+            level = c.alwaysOnTop ? .floating : .normal
+        }
+        if panel.level != level { panel.level = level }
+    }
+
+    /// The longest row that fits along the dock's edge; longer rows pan with the pointer.
+    private func maxRowLength() -> CGFloat {
+        let c = model.config
+        let area = (c.placement == .edge && c.avoidSystemDock) ? visibleFrame : screenFrame
+        let along = c.isVertical ? area.height : area.width
+        return max(120, along - 24 - 2 * 14)
+    }
+
+    private func crossesNotch(origin: NSPoint, metrics m: DockMetrics, notch: NSRect) -> Bool {
+        let minX = origin.x + m.bandRect.minX
+        let maxX = origin.x + m.bandRect.maxX
+        return maxX > notch.minX && minX < notch.maxX
+    }
+
+    /// The panel frame pushed off its edge far enough that the band (and its shadow) is out of view.
+    private func computeSlidFrame(_ f: NSRect, _ m: DockMetrics) -> NSRect {
+        guard model.config.placement == .edge else { return f }
+        let h = m.panelSize.height
+        let band = m.bandRect
+        let extra: CGFloat = 14
+        switch m.anchor {
+        case .bottom:
+            let bandTop = f.minY + (h - band.minY)
+            return f.offsetBy(dx: 0, dy: -(bandTop - screenFrame.minY + extra))
+        case .top:
+            let bandBottom = f.minY + (h - band.maxY)
+            return f.offsetBy(dx: 0, dy: screenFrame.maxY - bandBottom + extra)
+        case .left:
+            let bandRight = f.minX + band.maxX
+            return f.offsetBy(dx: -(bandRight - screenFrame.minX + extra), dy: 0)
+        case .right:
+            let bandLeft = f.minX + band.minX
+            return f.offsetBy(dx: screenFrame.maxX - bandLeft + extra, dy: 0)
+        }
+    }
+
+    private func panelOrigin(for m: DockMetrics, top: TopPlacement) -> NSPoint {
         let c = model.config
         let area = c.avoidSystemDock ? visibleFrame : screenFrame
         let gap = CGFloat(c.edgeGap)
@@ -204,6 +306,10 @@ final class DockController {
 
         switch m.anchor {
         case .bottom, .top:
+            if m.anchor == .bottom && c.swapsWithSystemDock {
+                // Swap mode: centred in the macOS Dock's slot (the Dock is always centred on its display).
+                return NSPoint(x: screenFrame.midX - size.width / 2, y: screenFrame.minY + gap - m.margin)
+            }
             var x: CGFloat
             switch c.alignment {
             case .leading: x = area.minX + along - m.margin
@@ -214,7 +320,17 @@ final class DockController {
             if m.anchor == .bottom {
                 y = area.minY + gap - m.margin
             } else {
-                y = area.maxY - gap - size.height + m.margin
+                switch top {
+                case .hang:
+                    // Flush with the very top: the band runs up through the notch.
+                    y = screenFrame.maxY - size.height + m.edgeMargin
+                case .belowMenuBar:
+                    y = min(visibleFrame.maxY, screenFrame.maxY - menuBarHeight) - gap - size.height + m.edgeMargin
+                case .avoid:
+                    y = visibleFrame.maxY - gap - size.height + m.edgeMargin
+                case .flush, .notTop:
+                    y = screenFrame.maxY - gap - size.height + m.edgeMargin
+                }
             }
             if m.anchor == .bottom && c.besideSystemDock && !c.avoidSystemDock {
                 var placed = false
@@ -275,7 +391,8 @@ final class DockController {
     func screenRect(forItem id: String) -> NSRect? {
         guard let r = model.metrics.itemRects[id] else { return nil }
         let local = containerRect(for: r)
-        return NSRect(x: panel.frame.minX + local.minX, y: panel.frame.minY + local.minY, width: local.width, height: local.height)
+        let frame = trackingFrame
+        return NSRect(x: frame.minX + local.minX, y: frame.minY + local.minY, width: local.width, height: local.height)
     }
 
     var popoverEdge: NSRectEdge {
@@ -298,24 +415,35 @@ final class DockController {
         WindowPreviewController.shared.hide(ifOwner: self)
         PopoverController.shared.show(view, size: size, relativeTo: containerRect(for: r), of: container,
                                       edge: popoverEdge, ownerDockID: dockID, activate: activate)
+        // v1.2: a dock above the menu bar must not cover its own popover.
+        PopoverController.shared.raise(above: panel.level)
+    }
+
+    /// The frame the dock occupies while shown (the live frame while it is being dragged).
+    var trackingFrame: NSRect {
+        if dragStartMouse != nil || shownFrame == .zero { return panel.frame }
+        return shownFrame
     }
 
     // MARK: Mouse tracking (called ~30 times a second)
 
+    private var collapseOn: Bool { model.config.collapse && !model.config.swapsWithSystemDock }
+    private var autoHideOn: Bool { model.config.autoHide && !model.config.collapse && !model.config.swapsWithSystemDock }
+
     func tick(mouse: NSPoint, now: Date) {
-        let frame = panel.frame
+        let frame = trackingFrame
         let local = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
-        let m = model.metrics
+        var m = model.metrics
 
         // Collapse mode: while shrunk, only the pill is live; reaching it expands the dock.
-        if model.config.collapse && model.collapsed {
+        if collapseOn && model.collapsed {
             if model.hoveredID != nil { model.hoveredID = nil }
             if model.mouseMain != nil { model.mouseMain = nil }
             WindowPreviewController.shared.hide(ifOwner: self)
             let overPill = m.collapsedPillRect.insetBy(dx: -10, dy: -10).contains(local)
             let visible = panel.alphaValue > 0.01 && panel.isVisible
             if overPill && visible && !DockManager.shared.menuOpen {
-                withAnimation(.easeOut(duration: 0.18)) { model.collapsed = false }
+                withAnimation(.easeOut(duration: 0.22)) { model.collapsed = false }
                 lastInside = now
                 if panel.ignoresMouseEvents { panel.ignoresMouseEvents = false }
             } else if !panel.ignoresMouseEvents {
@@ -331,10 +459,23 @@ final class DockController {
         }
         if dragStartMouse != nil { inside = true }
 
-        let visible = panel.alphaValue > 0.01 && panel.isVisible
+        let visible = panel.alphaValue > 0.01 && panel.isVisible && !isHidden
+        let popoverOpen = PopoverController.shared.isShown && PopoverController.shared.ownerDockID == dockID
         if inside && visible {
             lastInside = now
             let main = m.anchor.isVertical ? local.y : local.x
+            // v1.2 scrolling wide dock: pan the row toward the pointer, eased.
+            if baseMetrics.scrollRange > 0 && !popoverOpen && dragStartMouse == nil {
+                let target = baseMetrics.scrollTarget(forMouseMain: main)
+                var next = scrollOffset + (target - scrollOffset) * 0.28
+                if abs(target - next) < 0.5 { next = target }
+                if abs(next - scrollOffset) > 0.01 {
+                    scrollOffset = next
+                    let panned = baseMetrics.withScroll(next)
+                    model.metrics = panned
+                    m = panned
+                }
+            }
             if model.mouseMain != main { model.mouseMain = main }
             var hovered: String?
             for item in model.items {
@@ -365,7 +506,7 @@ final class DockController {
 
         // Window previews: never while a menu is open or a mouse button is down (dragging, clicking).
         let menuOpen = DockManager.shared.menuOpen
-        if model.config.windowPreviews, !menuOpen, NSEvent.pressedMouseButtons == 0,
+        if model.config.windowPreviews, visible, !menuOpen, NSEvent.pressedMouseButtons == 0,
            let hovered = model.hoveredID, hovered != previewSuppressedID,
            let display = model.items.first(where: { $0.id == hovered }), display.item.kind == .app,
            now.timeIntervalSince(hoverStart) >= HarborStore.shared.settings.previewHoverDelay,
@@ -376,11 +517,16 @@ final class DockController {
             WindowPreviewController.shared.request(app: app, itemID: hovered, anchor: rect, edge: m.anchor, owner: self)
         }
         WindowPreviewController.shared.trackMouse(mouse, owner: self, overItemID: model.hoveredID)
+        let previewOpen = WindowPreviewController.shared.isShowing(for: self)
+
+        // v1.2 swap mode: step aside when the macOS Dock rises, come back once it has gone.
+        if model.config.swapsWithSystemDock {
+            tickSwap(mouse: mouse, now: now, busy: popoverOpen || previewOpen || menuOpen)
+            return
+        }
 
         // Collapse mode: shrink back to the pill shortly after the pointer leaves.
-        if model.config.collapse {
-            let popoverOpen = PopoverController.shared.isShown && PopoverController.shared.ownerDockID == dockID
-            let previewOpen = WindowPreviewController.shared.isShowing(for: self)
+        if collapseOn {
             if !inside && !popoverOpen && !previewOpen && !menuOpen && dragStartMouse == nil
                 && NSEvent.pressedMouseButtons == 0 && now.timeIntervalSince(lastInside) > 0.6 {
                 withAnimation(.easeIn(duration: 0.2)) { model.collapsed = true }
@@ -389,11 +535,9 @@ final class DockController {
         }
 
         // Auto-hide
-        if model.config.autoHide {
-            let popoverOpen = PopoverController.shared.isShown && PopoverController.shared.ownerDockID == dockID
-            let previewOpen = WindowPreviewController.shared.isShowing(for: self)
+        if autoHideOn {
             if revealed {
-                if !inside && !popoverOpen && !previewOpen && !menuOpen && now.timeIntervalSince(lastInside) > 0.7 {
+                if !inside && !popoverOpen && !previewOpen && !menuOpen && now.timeIntervalSince(lastInside) > 0.5 {
                     revealed = false
                     updateVisibility(animated: true)
                 }
@@ -405,11 +549,44 @@ final class DockController {
         }
     }
 
+    private func tickSwap(mouse: NSPoint, now: Date, busy: Bool) {
+        let swap = SystemDockSwap.shared
+        guard swap.isActive, swap.systemDockIsAtBottom, !fullscreenHidden else {
+            if swapHidden {
+                swapHidden = false
+                updateVisibility(animated: true)
+            }
+            return
+        }
+        let region = swap.systemDockRegion(on: screenFrame)
+        if !swapHidden {
+            // The pointer touched the bottom edge where the macOS Dock reveals itself.
+            let atEdge = mouse.y <= screenFrame.minY + 2 && mouse.x >= screenFrame.minX && mouse.x < screenFrame.maxX
+            if atEdge && mouse.x >= region.minX && mouse.x <= region.maxX && !busy && dragStartMouse == nil {
+                swapHidden = true
+                lastInSystemDock = now
+                WindowPreviewController.shared.hide(ifOwner: self)
+                if model.hoveredID != nil { model.hoveredID = nil }
+                if model.mouseMain != nil { model.mouseMain = nil }
+                updateVisibility(animated: true)
+            }
+        } else {
+            // Stay away while the pointer is over the Dock (or dragging something to it); come back
+            // a moment after it leaves, which is when the macOS Dock hides itself again.
+            if region.contains(mouse) || NSEvent.pressedMouseButtons != 0 || DockManager.shared.menuOpen {
+                lastInSystemDock = now
+            } else if now.timeIntervalSince(lastInSystemDock) > 0.45 {
+                swapHidden = false
+                updateVisibility(animated: true)
+            }
+        }
+    }
+
     private func shouldReveal(mouse: NSPoint, local: CGPoint) -> Bool {
         let m = model.metrics
         if m.bandRect.contains(local) { return true }
         guard model.config.placement == .edge else { return false }
-        let frame = panel.frame
+        let frame = trackingFrame
         let threshold: CGFloat = 3
         switch m.anchor {
         case .bottom:
@@ -431,21 +608,84 @@ final class DockController {
         }
     }
 
+    // MARK: Showing and hiding (v1.2: slide along the edge normal, Dock-like timing)
+
+    /// True while the dock is hidden (faded or slid away).
+    private(set) var isHidden = false
+
+    private func desiredHidden() -> (hidden: Bool, slide: Bool) {
+        if fullscreenHidden { return (true, false) }
+        let c = model.config
+        if c.swapsWithSystemDock { return (swapHidden, true) }
+        if autoHideOn && !revealed { return (true, c.placement == .edge) }
+        return (false, false)
+    }
+
     private func updateVisibility(animated: Bool) {
-        let autoHides = model.config.autoHide && !model.config.collapse
-        let shouldShow = !fullscreenHidden && (revealed || !autoHides)
-        let target: CGFloat = shouldShow ? 1 : 0
-        if !shouldShow {
+        let (hidden, slide) = desiredHidden()
+        isHidden = hidden
+        if hidden {
             panel.ignoresMouseEvents = true
         }
-        if panel.alphaValue == target { return }
-        if animated {
+        let useSlide = hidden && slide
+        let targetFrame = useSlide ? slidFrame : shownFrame
+        let canMove = dragStartMouse == nil && shownFrame != .zero
+        animGeneration += 1
+        let generation = animGeneration
+
+        guard animated else {
+            if canMove && panel.frame != targetFrame { panel.setFrame(targetFrame, display: true) }
+            let alpha: CGFloat = hidden ? 0 : 1
+            if panel.alphaValue != alpha { panel.alphaValue = alpha }
+            return
+        }
+
+        // A neighbouring display along the slide path would show the dock passing by: fade it as well.
+        let crossesOtherScreen = NSScreen.screens.contains { $0.frame != screenFrame && $0.frame.intersects(slidFrame) }
+
+        if hidden && useSlide {
+            guard canMove else { return }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.26
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().setFrame(targetFrame, display: true)
+                if crossesOtherScreen { panel.animator().alphaValue = 0 }
+            }, completionHandler: { [weak self] in
+                MainActor.assumeIsolated {
+                    // Alpha only at the very end, and only if nothing re-showed the dock meanwhile.
+                    guard let self = self, self.animGeneration == generation else { return }
+                    self.panel.alphaValue = 0
+                }
+            })
+        } else if hidden {
+            if panel.alphaValue < 0.01 {
+                if canMove && panel.frame != shownFrame { panel.setFrame(shownFrame, display: false) }
+                return
+            }
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.18
-                panel.animator().alphaValue = target
+                panel.animator().alphaValue = 0
+            }
+        } else if canMove && panel.frame != shownFrame {
+            // Coming back from a slide: visible first, then slide in.
+            if crossesOtherScreen {
+                panel.alphaValue = 0
+            } else {
+                panel.alphaValue = 1
+            }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.24
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(shownFrame, display: true)
+                if crossesOtherScreen { panel.animator().alphaValue = 1 }
             }
         } else {
-            panel.alphaValue = target
+            if canMove && panel.frame != shownFrame { panel.setFrame(shownFrame, display: true) }
+            if panel.alphaValue > 0.99 { return }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.18
+                panel.animator().alphaValue = 1
+            }
         }
     }
 
