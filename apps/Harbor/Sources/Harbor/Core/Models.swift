@@ -251,6 +251,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var showShadow = true
     var magnification = true
     var magnificationScale: Double = 1.45
+    /// v1.3: Dock-style magnification for widget tiles. 1.0 turns it off; gentler than app icons.
+    var widgetMagnification: Double = 1.15
     var showLabels = true
     var indicator: IndicatorStyle = .dot
 
@@ -279,7 +281,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case id, name, enabled, items, placement, edge, alignment, edgeGap, alongOffset, avoidSystemDock, besideSystemDock
         case floatX, floatY, floatVertical, displayMode, displayIDs, spaceMode
         case tileSize, spacing, padding, cornerRadius, background, tintHex, tintOpacity, showBorder, showShadow
-        case magnification, magnificationScale, showLabels, indicator
+        case magnification, magnificationScale, widgetMagnification, showLabels, indicator
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
         case notchMode, swapWithSystemDock, whenSystemDockVisible
@@ -316,6 +318,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         showShadow = c.value(.showShadow, d.showShadow)
         magnification = c.value(.magnification, d.magnification)
         magnificationScale = c.value(.magnificationScale, d.magnificationScale)
+        widgetMagnification = c.value(.widgetMagnification, d.widgetMagnification)
         showLabels = c.value(.showLabels, d.showLabels)
         indicator = c.value(.indicator, d.indicator)
         autoHide = c.value(.autoHide, d.autoHide)

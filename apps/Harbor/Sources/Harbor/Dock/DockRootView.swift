@@ -37,10 +37,15 @@ struct DockRootView: View {
     }
 
     @ViewBuilder
-    private func dockBody(_ m: DockMetrics) -> some View {
+    private func dockBody(_ base: DockMetrics) -> some View {
+        // v1.3 widget magnification: the drawn layout spreads around the pointer; the base
+        // layout (hit-testing, popover anchors, panning) is untouched.
+        let m = model.widgetMagnifyActive && !model.collapsed
+            ? base.magnified(items: model.items, mouseMain: model.mouseMain) : base
         ZStack(alignment: .topLeading) {
             Color.clear
             DockBandBackground(config: model.config, targeted: model.dropTargeted, metrics: m) // v1.2: notch hang
+                .animation(HarborTheme.magnify, value: m.bandRect)
                 .gesture(
                     DragGesture(minimumDistance: 2, coordinateSpace: .global)
                         .onChanged { _ in
@@ -67,9 +72,10 @@ struct DockRootView: View {
             ZStack(alignment: .topLeading) { // v1.2 scrolling wide dock: tiles clipped to the band
             ForEach(model.items) { display in
                 if let rect = m.itemRects[display.id] {
-                    DockTileView(display: display, model: model)
+                    DockTileView(display: display, model: model, widgetScale: m.widgetScales[display.id] ?? 1)
                         .frame(width: rect.width, height: rect.height)
                         .offset(x: rect.minX, y: rect.minY)
+                        .animation(base.widgetMagnify > 1.001 ? HarborTheme.magnify : nil, value: rect)
                         .zIndex(model.hoveredID == display.id ? 10 : 0)
                 }
             }
@@ -188,6 +194,9 @@ struct VisualEffectBlur: NSViewRepresentable {
 struct DockTileView: View {
     let display: DisplayItem
     @ObservedObject var model: DockViewModel
+    /// v1.3: this widget's magnification (1 for everything else, and when magnification is off).
+    var widgetScale: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var running = RunningAppsMonitor.shared
     @ObservedObject private var badges = BadgeService.shared
     @State private var dropTargeted = false
@@ -212,7 +221,17 @@ struct DockTileView: View {
         let runningApp = running.runningApp(for: item)
 
         tileContent(runningApp: runningApp, hovered: hovered)
-            .scaleEffect(item.kind == .widget && hovered ? 1.04 : scale, anchor: scaleAnchor(m.anchor))
+            .scaleEffect(scale, anchor: scaleAnchor(m.anchor))
+            // With Reduce Motion widgets don't magnify; the hovered one gets a soft highlight.
+            .overlay {
+                if item.kind == .widget && hovered && reduceMotion && m.widgetMagnify > 1.001 {
+                    RoundedRectangle(cornerRadius: HarborTheme.tileCornerRadius(HarborStore.shared.state.widgets.theme, tile: m.tile),
+                                     style: .continuous)
+                        .fill(Color.primary.opacity(0.10))
+                        .padding(1)
+                        .allowsHitTesting(false)
+                }
+            }
             // v1.3 press feedback: 0.97 over 120 ms, cubic-bezier(0.22, 1, 0.36, 1).
             .scaleEffect(model.pressedID == display.id && item.kind != .separator ? HarborTheme.pressScale : 1)
             .animation(HarborTheme.press, value: model.pressedID == display.id)
@@ -327,7 +346,8 @@ struct DockTileView: View {
                     Color.clear
                 }
             case .widget:
-                WidgetTile(item: item, tile: m.tile, vertical: m.anchor.isVertical, slot: widgetSlot)
+                MagnifiedWidgetTile(item: item, baseTile: m.tile, vertical: m.anchor.isVertical, slot: widgetSlot,
+                                    scale: widgetScale)
             }
         }
     }

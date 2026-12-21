@@ -107,6 +107,9 @@ enum HarborTheme {
     static let pressScale: CGFloat = 0.97
     /// 120 ms cubic-bezier(0.22, 1, 0.36, 1)
     static let press = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.12)
+    /// Widget magnification follows the pointer with a short, critically damped spring, so the
+    /// 30 Hz pointer samples are interpolated at display refresh without overshoot.
+    static let magnify = Animation.spring(response: 0.2, dampingFraction: 1.0)
     /// Gauge, ring and bar changes: 700 ms damped ease-out (spec: 650–800 ms).
     static let gaugeDuration: Double = 0.70
     static let gauge = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.70)
@@ -375,6 +378,28 @@ enum HarborThemeSwitch {
         }
         PopoverController.shared.close()
         for controller in DockManager.shared.allControllers { controller.relayout() }
+    }
+}
+
+// MARK: - Magnified widget tile
+
+/// A widget tile laid out at `baseTile × scale`. The scale is animatable, so while the dock
+/// magnifies, the tile is re-laid out at every frame (type and strokes stay sharp) instead of
+/// being stretched as a bitmap.
+struct MagnifiedWidgetTile: View, Animatable {
+    let item: DockItem
+    let baseTile: CGFloat
+    let vertical: Bool
+    let slot: Int
+    var scale: CGFloat
+
+    var animatableData: CGFloat {
+        get { scale }
+        set { scale = newValue }
+    }
+
+    var body: some View {
+        WidgetTile(item: item, tile: baseTile * scale, vertical: vertical, slot: slot)
     }
 }
 

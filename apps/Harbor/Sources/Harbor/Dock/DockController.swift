@@ -44,6 +44,8 @@ final class DockViewModel: ObservableObject {
     @Published var dropTargeted = false
     /// v1.3 press feedback: the tile the primary mouse button went down on, while it is held.
     @Published var pressedID: String?
+    /// v1.3 widget magnification: off while a popover, menu or drag is active, and with Reduce Motion.
+    @Published var widgetMagnifyActive = true
     /// v1.1 collapse mode: true while the dock is shrunk to its pill.
     @Published var collapsed = false
     let screenID: String
@@ -500,6 +502,7 @@ final class DockController {
     // MARK: Mouse tracking (called ~30 times a second)
 
     private var pressWasDown = false
+    private var pressLocation = NSPoint.zero
     private var collapseOn: Bool { model.config.collapse && !model.config.swapsWithSystemDock }
     private var autoHideOn: Bool { model.config.autoHide && !model.config.collapse && !model.config.swapsWithSystemDock }
 
@@ -583,8 +586,16 @@ final class DockController {
         if buttonDown && model.hoveredID != nil {
             pressed = pressWasDown ? model.pressedID : model.hoveredID
         }
+        if buttonDown && !pressWasDown { pressLocation = mouse }
         pressWasDown = buttonDown
         if model.pressedID != pressed { model.pressedID = pressed }
+
+        // v1.3 widget magnification: a held button that has moved is a drag.
+        let dragging = dragStartMouse != nil
+            || (buttonDown && (abs(mouse.x - pressLocation.x) > 4 || abs(mouse.y - pressLocation.y) > 4))
+        let magnify = !popoverOpen && !DockManager.shared.menuOpen && !dragging
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if model.widgetMagnifyActive != magnify { model.widgetMagnifyActive = magnify }
 
         // Window previews: never while a menu is open or a mouse button is down (dragging, clicking).
         let menuOpen = DockManager.shared.menuOpen

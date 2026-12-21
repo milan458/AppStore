@@ -133,6 +133,7 @@ struct DocksSettingsView: View {
             dock.desktopLevel = true
             dock.alwaysOnTop = false
             dock.magnification = false
+            dock.widgetMagnification = 1
             dock.showLabels = false
             dock.tileSize = 72
             dock.background = .invisible
@@ -611,6 +612,12 @@ struct DockAppearanceEditor: View {
                 if dock.magnification {
                     LabeledSlider(title: "Magnification", value: $dock.magnificationScale, range: 1.1...2.2, unit: "×")
                 }
+                // v1.3: widgets magnify on their own, gentler scale
+                LabeledSlider(title: "Widget magnification", value: $dock.widgetMagnification, range: 1.0...1.3, unit: "×")
+                Text(dock.widgetMagnification < 1.005
+                     ? "Off. Widgets stay the same size under the pointer."
+                     : "The widget under the pointer grows and its neighbours make room. Off at 1.00×; not used with Reduce Motion.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Background") {
                 Picker("Style", selection: $dock.background) {

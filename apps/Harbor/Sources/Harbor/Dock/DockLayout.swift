@@ -35,6 +35,10 @@ struct DockMetrics: Equatable {
     var bandRect: CGRect = .zero
     var itemRects: [String: CGRect] = [:]
     var magnify: CGFloat = 1
+    /// v1.3: peak scale of a hovered widget tile (1 = off).
+    var widgetMagnify: CGFloat = 1
+    /// v1.3: per-widget scales in a magnified copy (empty in the base layout).
+    var widgetScales: [String: CGFloat] = [:]
     // v1.2
     /// Height of the notch band a top dock hangs through (0 = not hanging).
     var hangInset: CGFloat = 0
@@ -77,13 +81,21 @@ struct DockMetrics: Equatable {
             m.anchor = config.floatVertical ? .left : .bottom
         }
 
-        let labelRoom: CGFloat = config.showLabels ? (m.anchor.isVertical ? 170 : 34) : 0
-        m.headroom = m.tile * (m.magnify - 1) + labelRoom + 4
-
         var extents: [CGFloat] = []
+        var widestWidget: CGFloat = 0
         for item in items {
-            extents.append(extent(of: item, tile: m.tile, spacing: m.spacing))
+            let e = extent(of: item, tile: m.tile, spacing: m.spacing)
+            extents.append(e)
+            if item.item.kind == .widget && !item.isPlaceholder { widestWidget = max(widestWidget, e) }
         }
+        // v1.3 widget magnification: only where there are widgets to magnify.
+        m.widgetMagnify = widestWidget > 0 ? CGFloat(max(1, min(1.3, config.widgetMagnification))) : 1
+        if m.widgetMagnify > 1.001 {
+            // Room along the dock for the row to spread while a widget is magnified.
+            m.margin = 14 + min(64, (widestWidget * (m.widgetMagnify - 1) * 1.6).rounded(.up) + 4)
+        }
+        let labelRoom: CGFloat = config.showLabels ? (m.anchor.isVertical ? 170 : 34) : 0
+        m.headroom = m.tile * (max(m.magnify, m.widgetMagnify) - 1) + labelRoom + 4
         let totalExtents = extents.reduce(0, +)
         let gaps = m.spacing * CGFloat(max(0, items.count - 1))
         m.contentLength = totalExtents + gaps + m.padding * 2
@@ -154,7 +166,7 @@ struct DockMetrics: Equatable {
 
     /// Band extended toward the open side to cover magnified icons.
     var interactiveRect: CGRect {
-        let extra = tile * (magnify - 1)
+        let extra = tile * (max(magnify, widgetMagnify) - 1)
         switch anchor {
         case .bottom: return CGRect(x: bandRect.minX, y: bandRect.minY - extra, width: bandRect.width, height: bandRect.height + extra)
         case .top: return CGRect(x: bandRect.minX, y: bandRect.minY, width: bandRect.width, height: bandRect.height + extra)
@@ -177,6 +189,107 @@ struct DockMetrics: Equatable {
         case .right:
             return CGRect(x: bandRect.maxX - short - 3, y: bandRect.midY - long / 2, width: short, height: long)
         }
+    }
+
+    // MARK: v1.3 widget magnification
+
+    /// Scale of a widget whose main-axis span is lo...hi, for a pointer at `mouse`. Full scale
+    /// anywhere over the tile (widgets are wide), easing to 1 over a tile and a half beyond it.
+    func widgetScale(lo: CGFloat, hi: CGFloat, mouse: CGFloat) -> CGFloat {
+        let distance = mouse < lo ? lo - mouse : (mouse > hi ? mouse - hi : 0)
+        let range = tile * 1.5
+        if distance >= range { return 1 }
+        let falloff = (cos(distance / range * .pi) + 1) / 2
+        return 1 + (widgetMagnify - 1) * falloff
+    }
+
+    /// A copy of the layout with widgets magnified around the pointer, Dock-style: the widget
+    /// under the pointer grows, nearby widgets grow less, and everything else is pushed outward
+    /// so nothing overlaps. The point under the pointer stays put, so hover hit-testing on the
+    /// base layout always agrees with what is drawn. Tiles grow away from the screen edge and
+    /// the band lengthens to hold the row.
+    func magnified(items: [DisplayItem], mouseMain: CGFloat?) -> DockMetrics {
+        guard widgetMagnify > 1.001, let mouse = mouseMain else { return self }
+        let vertical = anchor.isVertical
+        var ids: [String] = []
+        var los: [CGFloat] = []
+        var his: [CGFloat] = []
+        var scales: [CGFloat] = []
+        var any = false
+        for item in items {
+            guard let r = itemRects[item.id] else { continue }
+            let lo = vertical ? r.minY : r.minX
+            let hi = vertical ? r.maxY : r.maxX
+            var s: CGFloat = 1
+            if item.item.kind == .widget && !item.isPlaceholder {
+                s = widgetScale(lo: lo, hi: hi, mouse: mouse)
+                if s > 1.0005 { any = true }
+            }
+            ids.append(item.id)
+            los.append(lo)
+            his.append(hi)
+            scales.append(s)
+        }
+        guard any else { return self }
+        let n = ids.count
+        var newLo = los
+        var before: CGFloat = 0
+        var after: CGFloat = 0
+        var leftStart = -1
+        var rightStart = n
+        if let k = (0..<n).first(where: { mouse >= los[$0] && mouse <= his[$0] }) {
+            let length = his[k] - los[k]
+            let fraction = length > 0 ? (mouse - los[k]) / length : 0.5
+            let extra = length * (scales[k] - 1)
+            before = fraction * extra
+            after = (1 - fraction) * extra
+            newLo[k] = los[k] - before
+            leftStart = k - 1
+            rightStart = k + 1
+        } else {
+            let firstAfter = (0..<n).first(where: { los[$0] > mouse }) ?? n
+            leftStart = firstAfter - 1
+            rightStart = firstAfter
+        }
+        var i = leftStart
+        while i >= 0 {
+            let extra = (his[i] - los[i]) * (scales[i] - 1)
+            newLo[i] = los[i] - before - extra
+            before += extra
+            i -= 1
+        }
+        i = rightStart
+        while i < n {
+            let extra = (his[i] - los[i]) * (scales[i] - 1)
+            newLo[i] = los[i] + after
+            after += extra
+            i += 1
+        }
+        var m = self
+        for index in 0..<n {
+            guard let r = itemRects[ids[index]] else { continue }
+            let s = scales[index]
+            var out = r
+            if vertical {
+                out.origin.y = newLo[index]
+                out.size.height = r.height * s
+                out.size.width = r.width * s
+                if anchor == .right { out.origin.x = r.maxX - out.size.width }
+            } else {
+                out.origin.x = newLo[index]
+                out.size.width = r.width * s
+                out.size.height = r.height * s
+                if anchor == .bottom { out.origin.y = r.maxY - out.size.height }
+            }
+            m.itemRects[ids[index]] = out
+            if s > 1.0005 { m.widgetScales[ids[index]] = s }
+        }
+        if vertical {
+            m.bandRect = CGRect(x: bandRect.minX, y: bandRect.minY - before, width: bandRect.width, height: bandRect.height + before + after)
+        } else {
+            m.bandRect = CGRect(x: bandRect.minX - before, y: bandRect.minY, width: bandRect.width + before + after, height: bandRect.height)
+        }
+        return m
     }
 
     /// Magnification factor for an item given the pointer position along the main axis.
