@@ -1,7 +1,7 @@
 name: Build Mac apps
 
 # Builds every app under apps/ (on main) or just the app named by the branch
-# (app/<dir>). Writes a result file per app to the `ci-results` branch so
+# (app/<dir>, or app/<dir>--<topic> for a parallel feature branch). Writes a result file per app to the `ci-results` branch so
 # agents without Actions API access can read build output with plain git,
 # and publishes the bundled .app as a prerelease named nightly-<app>.
 
@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.pick.outputs.apps }}
+      suffix: ${{ steps.pick.outputs.suffix }}
     steps:
       - uses: actions/checkout@v4
       - id: pick
@@ -29,6 +30,10 @@ jobs:
           ref="${GITHUB_REF#refs/heads/}"
           if [[ "$ref" == app/* ]]; then
             name="${ref#app/}"
+            if [[ "$name" == *--* ]]; then
+              echo "suffix=--${name#*--}" >> "$GITHUB_OUTPUT"
+              name="${name%%--*}"
+            fi
             if [ -f "apps/$name/Package.swift" ]; then
               echo "apps=[\"$name\"]" >> "$GITHUB_OUTPUT"
             else
@@ -78,11 +83,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="nightly-${{ matrix.app }}"
+          tag="nightly-${{ matrix.app }}${{ needs.plan.outputs.suffix }}"
           zip="dist/${{ matrix.app }}.zip"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" "$zip" --prerelease --target "$GITHUB_SHA" \
-            --title "${{ matrix.app }} (nightly, ${GITHUB_SHA::7})" \
+            --title "${{ matrix.app }}${{ needs.plan.outputs.suffix }} (nightly, ${GITHUB_SHA::7})" \
             --notes "Unsigned test build from ${GITHUB_REF#refs/heads/} @ ${GITHUB_SHA::7}. Right-click > Open the first time."
 
       - name: Report to ci-results branch
@@ -91,7 +96,7 @@ jobs:
           status="FAILED"
           [ "${{ steps.build.outcome }}" == "success" ] && [ "${{ steps.bundle.outcome }}" == "success" ] && status="PASSED"
           {
-            echo "# ${{ matrix.app }}: $status"
+            echo "# ${{ matrix.app }}${{ needs.plan.outputs.suffix }}: $status"
             echo "branch: ${GITHUB_REF#refs/heads/}"
             echo "commit: $GITHUB_SHA"
             echo "date: $(date -u +%FT%TZ)"
@@ -109,9 +114,9 @@ jobs:
             rm -rf /tmp/res && git clone --depth 1 --branch ci-results "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/res 2>/dev/null \
               || { mkdir -p /tmp/res && cd /tmp/res && git init -q -b ci-results && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" && cd -; }
             mkdir -p /tmp/res/results
-            cp report.md "/tmp/res/results/${{ matrix.app }}.md"
+            cp report.md "/tmp/res/results/${{ matrix.app }}${{ needs.plan.outputs.suffix }}.md"
             cd /tmp/res
-            git add -A && git commit -qm "ci: ${{ matrix.app }} $status ${GITHUB_SHA::7}" || true
+            git add -A && git commit -qm "ci: ${{ matrix.app }}${{ needs.plan.outputs.suffix }} $status ${GITHUB_SHA::7}" || true
             if git push -q origin ci-results; then cd - >/dev/null; break; fi
             cd - >/dev/null; sleep $((i*3))
           done

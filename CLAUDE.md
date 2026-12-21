@@ -27,3 +27,4 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 - Top-level code in `main.swift` must be wrapped in `MainActor.assumeIsolated` in Swift 5 mode.
 - `gh` GraphQL commands (e.g. `gh release view`) are blocked here; use `gh api`.
 - Testing guide for humans: `TESTING.md`.
+- Parallel feature branches: `app/<App>--<topic>` (e.g. `app/Harbor--widgets`) build only that app and report to `results/<App>--<topic>.md`, publishing prerelease `nightly-<App>--<topic>`.
