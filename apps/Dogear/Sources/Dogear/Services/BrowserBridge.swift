@@ -218,7 +218,17 @@ enum BrowserBridge {
     }
 
     /// Chromium profiles (directory and display name) of a browser, read from its `Local State` file.
+    /// Cached for a minute: menus and pickers ask for this on every redraw.
+    private static var profileCache: [String: (at: Date, list: [(dir: String, name: String)])] = [:]
+
     static func profiles(for appURL: URL) -> [(dir: String, name: String)] {
+        if let c = profileCache[appURL.path], Date().timeIntervalSince(c.at) < 60 { return c.list }
+        let list = readProfiles(for: appURL)
+        profileCache[appURL.path] = (Date(), list)
+        return list
+    }
+
+    private static func readProfiles(for appURL: URL) -> [(dir: String, name: String)] {
         guard let id = Bundle(url: appURL)?.bundleIdentifier, let sub = chromiumSupportDirs[id] else { return [] }
         let file = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support")

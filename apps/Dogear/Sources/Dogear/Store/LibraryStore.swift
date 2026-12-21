@@ -216,7 +216,7 @@ final class LibraryStore: ObservableObject {
         for h in library.highlights where !h.deleted {
             guard let i = bookmarkIndex[h.bookmarkID], !library.bookmarks[i].deleted else { continue }
             byBookmark[h.bookmarkID, default: []].append(h)
-            liveHL.append(h)
+            if library.bookmarks[i].isLive { liveHL.append(h) }
         }
         for k in byBookmark.keys { byBookmark[k]?.sort { $0.createdAt < $1.createdAt } }
         highlightsByBookmark = byBookmark

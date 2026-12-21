@@ -119,12 +119,98 @@ state; no notes beyond the description field; no visual (card) view.
 ## 6. Later
 
 - Safari/Chrome extensions (needs a signed app + extension packaging).
-- Page archive (PDF/web archive) and reader view (Anybox, GoodLinks, Raindrop).
-- Full-text search of page content; on-device AI summaries/tagging.
-- Highlights and annotations (GoodLinks, Raindrop).
-- Browser routing rules per tag (Shiori beta) and "Open with" defaults per collection.
+- ~~Page archive and reader view~~, ~~full-text search~~, ~~on-device AI~~, ~~highlights~~ and
+  ~~browser routing~~: done in v1.1 (§7).
 - A floating bookmarks bar ("dock") like Anybox Anydock — consider integrating with Harbor instead.
 - iOS companion reading the same sync folder via iCloud Drive.
-- Spotlight indexing, Shortcuts/AppIntents, Raycast/Alfred extensions.
-- Undo, ⇧-arrow range selection in the card grid, per-field sync merge, tombstone pruning.
+- ~~Spotlight indexing~~ (v1.1), Shortcuts/AppIntents, Raycast/Alfred extensions.
+- ~~Undo, ⇧-arrow range selection, per-field sync merge, tombstone pruning~~ (v1.1).
 - Sharing/public collections (needs a server).
+
+---
+
+## 7. v1.1 (version 1.1.0, build 2)
+
+### 7.1 What was added, and where the idea comes from
+
+| Feature | Borrowed from | Notes |
+|---|---|---|
+| **Page archive**: when a bookmark is saved, a hidden `WKWebView` loads the page, keeps a `.webarchive` (`createWebArchiveData`) and the extracted article (`article.json`) in `Application Support/…/Archive/<bookmark id>/`. On by default (Settings › Reading); "Archive All Bookmarks" backfills. | **Anybox**, **GoodLinks** and **Raindrop** (permanent copies) and **Pinboard** (archival accounts) | Local to each Mac, not synced (size). Bookmarks that arrive from another Mac are archived on this Mac too when archiving is on. |
+| **Saved copy opens after the link breaks**: inspector shows "Open Saved Copy" next to the broken-link warning; the reader has a Reader / Saved Page switch. | Raindrop (permanent copy for broken links), Pinboard | |
+| **Reader view**: own readability heuristic (scores paragraph parents by text length and commas, discounts link-dense and boilerplate blocks, keeps article-like siblings), rendered in a separate window with serif/sans/mono, size, width, Auto/Light/Sepia/Dark. ⇧⌘R, launcher ⇧↩, context menu. | **GoodLinks** (reader window, themes), Safari Reader, **Readwise Reader** | Script is ES5, written from scratch, tested with jsdom. |
+| **Full-text search**: plain words also match saved page text (ranked below title, tag, host and description matches; toggle in Settings › Reading); `text:word` matches page text only. Results are cached per query + library version. | **Raindrop** Pro full-text search, **Pinboard** archival search, Shiori's announced "AI full-text search" | |
+| **Highlights**: select text in the reader → Highlight (⇧⌘H, last colour) or choose one of five colours; note per highlight; per-bookmark highlight pane; global **Highlights** sidebar item; inspector summary; Markdown export (per bookmark or all; copy or save). Anchored by text + 40 characters of context, so they survive re-rendering. | **GoodLinks** and **Raindrop** highlights, **Readwise** export format (a heading per source, a quote per highlight, notes under it) | Highlights sync (they are records in the library file). |
+| **On-device AI** (macOS 26 + Apple Intelligence, off by default): one-line summary and 2–5 suggested tags (prefers existing tags) after save; "Summarize & Suggest Tags" on demand; optional auto-apply. Completely hidden on macOS 14/15. | Raindrop Pro AI suggestions, Anybox auto-tagging ideas, **Apple Foundation Models** | Plain-text prompt and parser (no `@Generable` macros, to keep the SwiftPM build simple). Summaries sync; suggestions stay on the Mac that made them. |
+| **Browser routing**: "Open links in" per collection (inherited by sub-collections) and per tag (tag context menu), including Chromium profiles (Chrome, Brave, Edge, Vivaldi, Chromium; read from `Local State`). Collection rule wins over tag rule. | **Shiori** browser routing (beta, tag → Chrome profile) | Profiles open with `open -n -a <browser> --args --profile-directory=<dir> <urls>`. |
+| **Undo/redo** (⌘Z / ⇧⌘Z) for edits (typing is coalesced per bookmark, 2 s), moves, tags, pin/read-later, trash/restore, add, merge duplicates, collection create/edit/move/delete. | Every native Mac app; Anybox | Permanent deletion stays final (tombstones are sticky). |
+| **Range selection** in the card grid: ⇧-click from the anchor and ⇧-arrow keys (Finder-style anchor + cursor). | Finder, Anybox | |
+| **Spotlight**: bookmarks are indexed with CoreSpotlight (title, site, description/summary, tags, collection, note); choosing a result opens the link. Toggle in Settings › Reading. | Anybox, GoodLinks (Spotlight), **Raindrop** (no) | |
+
+### 7.2 Robustness pass on v1 (changes)
+
+* **Toolbar attachment**: the main window is an AppKit `NSWindow` hosting SwiftUI with toolbar bridging. If one second after
+  opening the window has no toolbar items, the content header now shows its own search field, view switcher, sort, add and
+  inspector buttons (`FallbackToolbar`). The reader window uses no toolbar at all.
+* **Quick Save / launcher focus**: both panels are reused, so `onAppear` focused the field only the first time. A focus token
+  is bumped on every show and the field is focused after the panel became key.
+* **Menu-bar popover refresh**: a `MenuBarExtra` window keeps its view alive, so `onAppear` ran once and the "current tab"
+  card went stale. The view now refreshes whenever its own window becomes key, and clears the search.
+* **AppleScript timeouts**: the first-time Automation consent dialog raced the script's 4 s timeout (error -1712). Capture
+  now asks `AEDeterminePermissionToAutomateTarget` off the main thread first (no timeout, shows the dialog), then runs the
+  script (5 s timeout). The menu-bar popover only reads the tab when permission is already granted, so it can't block.
+  -600/-609 (browser quit) map to "no window".
+* **Sync correctness**: a sync file that failed to decode (half-downloaded) was remembered as "seen" and skipped until it
+  changed again; now only decoded files are remembered. Files with spaces (Dropbox/Drive conflict copies) are ignored.
+  Evicted iCloud files count as peers. A Mac restored from another Mac's backup used to inherit its device ID (both would
+  write the same file); the device ID is now regenerated when the hardware UUID changes. Quick Save's preview update
+  (`bumpModified: false`) never synced in v1; changes are now stamped by what actually changed.
+* **Atomic writes**: library and sync files were already written with `.atomic` (sync through `NSFileCoordinator`);
+  archive files are too. The first v1.1 launch keeps `library-v1-backup.json` next to `library.json`.
+
+### 7.3 Library / sync file format, version 2 (backward compatible)
+
+`library.json` (local) and `library-<deviceID>.json` (sync folder, one per Mac, written only by that Mac) share the
+`Library` schema; the sync file wraps it:
+
+```
+SyncFile { deviceID: String, deviceName: String, writtenAt: Date, appVersion: String? (v1.1+), library: Library }
+Library  { formatVersion: Int (1 = v1.0, 2 = v1.1), bookmarks: [Bookmark], collections: [Collection],
+           filters: [SavedFilter], tagStyles: [TagStyle], highlights: [Highlight] (v1.1+) }
+Bookmark { id: UUID, url, title, summary, note: String, tags: [String], collectionID: UUID?, isPinned, isReadLater: Bool,
+           faviconURL, imageURL, siteName: String?, createdAt, modifiedAt: Date, lastOpenedAt: Date?, openCount: Int,
+           trashedAt: Date?, deleted: Bool, linkStatus: "unknown"|"ok"|"broken", lastCheckedAt, metadataFetchedAt: Date?,
+           aiSummary: String (v1.1), fieldBase: Date (v1.1), fieldDates: {field: Date} (v1.1) }
+Collection { id, name, parentID?, symbol (SF Symbol), color, sortIndex: Double, createdAt, modifiedAt, deleted,
+             openWith: String? (v1.1), fieldBase, fieldDates (v1.1) }
+TagStyle { name, color, modifiedAt, deleted, openWith: String? (v1.1), hasColor: Bool (v1.1, default true) }
+Highlight (v1.1) { id, bookmarkID: UUID, text, prefix, suffix, note: String, color: "yellow"|"green"|"blue"|"pink"|"purple",
+                   createdAt, modifiedAt: Date, deleted: Bool }
+```
+
+* Dates use `JSONEncoder`'s default encoding (seconds since 1 Jan 2001, a Double).
+* A **live** bookmark is `deleted == false && trashedAt == nil`. Readers (Harbor's Bookmarks widget) should show only
+  live bookmarks, may use `isPinned`, `title` (fall back to the host), `url`, `faviconURL`, `collectionID` and `tags`, and
+  must ignore unknown keys. Several sync files describe the same library: merge by `id`, newest `modifiedAt` wins.
+* **Per-field clocks**: a field's stamp is `fieldDates[name] ?? fieldBase`. Bookmark fields: `url, title, summary, note,
+  tags, collection, pinned, readLater, preview` (favicon + image + site name), `trash, ai, deleted`. Collection fields:
+  `name, parent, symbol, color, sortIndex, openWith, deleted`. A v1 file has neither key, so `fieldBase` decodes as
+  `modifiedAt` and the record behaves exactly like v1's whole-record LWW. `modifiedAt` is still bumped on every edit, so
+  v1 Macs keep working against v1.1 files.
+* **Merge**: per field, the newer stamp wins. A bookmark or highlight tombstone (`deleted`) is sticky. Collection
+  `deleted` is an ordinary field (collection deletion is undoable). Saved filters and tag styles stay record-level LWW.
+  `openCount`/`lastOpenedAt` take the maximum; `linkStatus` is local.
+* **Tombstone pruning**: at most every 6 h, a Mac removes tombstones deleted more than 30 days ago once every peer file
+  in the folder has been read, was written after the deletion and doesn't hold the record alive. A peer that has not
+  synced since blocks pruning (Settings › Sync offers "Forget…" for Macs silent for 30+ days). Tombstones older than
+  30 days arriving from a v1 peer are not re-added.
+* Not in the file: archives, page text, AI tag suggestions, Spotlight state, reader preferences.
+
+### 7.4 Still later
+
+- Code signing / notarisation / Sparkle / DMG (coordinator), Safari/Chrome extensions, Share extension, iOS app.
+- App Intents / Shortcuts (needs Xcode metadata processing).
+- Importing highlights from Dogear JSON backups (exported, but import only restores bookmarks), Readwise/Kindle import.
+- Highlights on the saved web archive (only the reader text can be highlighted), PDF text extraction.
+- Archive storage limits / per-collection archive rules; syncing archives.
+- Background re-checking of archived pages for changes (Pinboard-style versions).
+- Undo for permanent deletes and highlight edits.

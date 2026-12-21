@@ -313,7 +313,8 @@ struct BrowserTargetPicker: View {
         var out: [Option] = []
         for app in InstalledBrowsers.list {
             out.append(Option(value: BrowserTarget(appURL: app).encoded, label: BrowserBridge.appName(app), indent: false))
-            for p in BrowserBridge.profiles(for: app) {
+            let profiles = BrowserBridge.profiles(for: app)
+            for p in profiles where profiles.count > 1 {
                 out.append(Option(value: BrowserTarget(appURL: app, profile: p.dir).encoded,
                                   label: BrowserBridge.appName(app) + " – " + p.name, indent: true))
             }
