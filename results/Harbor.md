@@ -1,7 +1,7 @@
 # Harbor: FAILED
 branch: app/Harbor
-commit: c8d8e6c5398c280e4dc759ee86c09c895d328bfd
-date: 2026-12-21T05:05:41Z
+commit: 3225a41efe0ad05897717993b8e6540594705a4a
+date: 2026-12-21T05:06:40Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 68266e3c23e9f8fea4b3ecb763fbca97
+Build description signature: eecc2e1cbeaaef58efd55d3e6573223e
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/68266e3c23e9f8fea4b3ecb763fbca97.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/eecc2e1cbeaaef58efd55d3e6573223e.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -24,8 +24,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Write Harbor_const_extract_protocols.json (x86_64)
 0%: Write Harbor.SwiftFileList (x86_64)
+0%: Write Harbor_const_extract_protocols.json (x86_64)
 0%: Write Harbor.LinkFileList (x86_64)
 0%: Write Harbor-OutputFileMap.json (x86_64)
 0%: Write Harbor_const_extract_protocols.json (arm64)
