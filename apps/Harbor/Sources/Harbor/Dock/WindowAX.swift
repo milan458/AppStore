@@ -98,3 +98,38 @@ enum WindowAX {
         AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
     }
 }
+
+/// Finds the macOS Dock's on-screen frame through Accessibility (AppKit coordinates).
+@MainActor
+enum SystemDockGeometry {
+    private static var cached: NSRect?
+    private static var cachedAt = Date.distantPast
+
+    static var frame: NSRect? {
+        if Date().timeIntervalSince(cachedAt) > 2 {
+            cached = read()
+            cachedAt = Date()
+        }
+        return cached
+    }
+
+    static func invalidate() {
+        cachedAt = .distantPast
+    }
+
+    private static func read() -> NSRect? {
+        guard AXIsProcessTrusted(),
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
+        let app = AXUIElementCreateApplication(dock.processIdentifier)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &value) == .success,
+              let children = value as? [AXUIElement] else { return nil }
+        for child in children where WindowAX.string(child, kAXRoleAttribute) == "AXList" {
+            let f = WindowAX.frame(child)
+            guard f.width > 0, f.height > 0 else { continue }
+            let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+            return NSRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height)
+        }
+        return nil
+    }
+}

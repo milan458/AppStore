@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct GeneralSettingsView: View {
     @ObservedObject private var store = HarborStore.shared
@@ -94,6 +95,8 @@ struct GeneralSettingsView: View {
                 HStack {
                     Button("Reveal Data Folder") { NSWorkspace.shared.open(Persistence.directory) }
                     Button("Show Welcome & Permissions") { AppDelegate.shared?.showOnboarding() }
+                    Button("Export…") { exportConfig() }
+                    Button("Import…") { importConfig() }
                     Spacer()
                     Button("Reset Harbor Docks…", role: .destructive) {
                         if Prompt.confirm(title: "Reset Harbor docks and settings?",
@@ -112,6 +115,48 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func exportConfig() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "Harbor Setup.json"
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(store.state) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    private func importConfig() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let imported = try? decoder.decode(HarborState.self, from: data) else {
+            _ = Prompt.confirm(title: "Couldn't read that file", message: "It doesn't look like a Harbor export.", confirm: "OK")
+            return
+        }
+        guard Prompt.confirm(title: "Import this Harbor setup?",
+                             message: "Your docks and profiles are replaced. Presets and rules from the file are added to yours.",
+                             confirm: "Import") else { return }
+        var next = store.state
+        next.docks = imported.docks
+        next.profiles = imported.profiles
+        next.activeProfileID = imported.activeProfileID
+        for preset in imported.presets where !next.presets.contains(where: { $0.id == preset.id }) {
+            next.presets.append(preset)
+        }
+        for rule in imported.rules where !next.rules.contains(where: { $0.id == rule.id }) {
+            next.rules.append(rule)
+        }
+        next.widgets = imported.widgets
+        store.state = next
     }
 
     private func profileName(_ id: UUID) -> Binding<String> {

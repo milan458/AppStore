@@ -107,11 +107,18 @@ final class HarborStore: ObservableObject {
         widgetDock.name = "Widgets"
         widgetDock.edge = .bottom
         widgetDock.alignment = .leading
+        widgetDock.besideSystemDock = true
+        var stats = DockItem.widget(.systemStats)
+        stats.wide = false
+        var music = DockItem.widget(.nowPlaying)
+        music.wide = false
+        var weather = DockItem.widget(.weather)
+        weather.wide = false
         widgetDock.items = [
             .widget(.clock),
-            .widget(.weather),
-            .widget(.systemStats),
-            .widget(.nowPlaying),
+            weather,
+            stats,
+            music,
             DockItem(kind: .separator),
             .widget(.pomodoro),
             .widget(.clipboard),

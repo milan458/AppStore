@@ -433,6 +433,13 @@ struct DockPositionEditor: View {
                     LabeledSlider(title: "Distance from edge", value: $dock.edgeGap, range: 0...120, unit: "pt")
                     LabeledSlider(title: "Offset along edge", value: $dock.alongOffset, range: -600...600, unit: "pt")
                     Toggle("Stay clear of the macOS Dock and menu bar", isOn: $dock.avoidSystemDock)
+                    if dock.edge == .bottom && !dock.avoidSystemDock {
+                        Toggle("Sit right beside the macOS Dock", isOn: $dock.besideSystemDock)
+                        if dock.besideSystemDock && !AXIsProcessTrusted() {
+                            Text("Needs Accessibility to find the macOS Dock; until then the alignment above is used.")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                    }
                 } else {
                     Toggle("Vertical layout", isOn: $dock.floatVertical)
                     LabeledSlider(title: "Horizontal position", value: $dock.floatX, range: 0...1, unit: "%", percent: true)

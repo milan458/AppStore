@@ -171,6 +171,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var edgeGap: Double = 4
     var alongOffset: Double = 8
     var avoidSystemDock = false
+    /// Bottom edge only: sit just left of the macOS Dock (needs Accessibility to find it).
+    var besideSystemDock = false
     var floatX: Double = 0.35
     var floatY: Double = 0.45
     var floatVertical = false
@@ -206,7 +208,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case id, name, enabled, items, placement, edge, alignment, edgeGap, alongOffset, avoidSystemDock
+        case id, name, enabled, items, placement, edge, alignment, edgeGap, alongOffset, avoidSystemDock, besideSystemDock
         case floatX, floatY, floatVertical, displayMode, displayIDs, spaceMode
         case tileSize, spacing, padding, cornerRadius, background, tintHex, tintOpacity, showBorder, showShadow
         case magnification, magnificationScale, showLabels, indicator
@@ -226,6 +228,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         edgeGap = c.value(.edgeGap, d.edgeGap)
         alongOffset = c.value(.alongOffset, d.alongOffset)
         avoidSystemDock = c.value(.avoidSystemDock, d.avoidSystemDock)
+        besideSystemDock = c.value(.besideSystemDock, d.besideSystemDock)
         floatX = c.value(.floatX, d.floatX)
         floatY = c.value(.floatY, d.floatY)
         floatVertical = c.value(.floatVertical, d.floatVertical)

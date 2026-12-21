@@ -105,8 +105,20 @@ final class DockManager {
         }
     }
 
+    private var lastSystemDockFrame: NSRect?
+
     private func slowTick() {
         guard !controllers.isEmpty else { return }
+        if controllers.values.contains(where: { $0.model.config.besideSystemDock }) {
+            SystemDockGeometry.invalidate()
+            let frame = SystemDockGeometry.frame
+            if frame != lastSystemDockFrame {
+                lastSystemDockFrame = frame
+                for controller in controllers.values where controller.model.config.besideSystemDock {
+                    controller.relayout()
+                }
+            }
+        }
         let fullscreen = DockManager.fullscreenScreenIDs()
         for controller in controllers.values {
             controller.setFullscreenHidden(fullscreen.contains(controller.screenID))

@@ -201,6 +201,16 @@ final class DockController {
             } else {
                 y = area.maxY - gap - size.height + m.margin
             }
+            if m.anchor == .bottom && c.besideSystemDock && !c.avoidSystemDock,
+               let dockFrame = SystemDockGeometry.frame,
+               dockFrame.width > dockFrame.height,
+               dockFrame.intersects(screenFrame),
+               dockFrame.minY < screenFrame.minY + screenFrame.height / 4 {
+                let candidate = dockFrame.minX - 10 - size.width + m.margin
+                if candidate >= screenFrame.minX - m.margin {
+                    x = candidate
+                }
+            }
             x = min(max(x, screenFrame.minX - m.margin), screenFrame.maxX - size.width + m.margin)
             return NSPoint(x: x, y: y)
         case .left, .right:
