@@ -281,3 +281,101 @@ Every widget's right-click menu: **Open…**, its own actions, **Size ▸**, **S
 - Widgets that need new data sources seen in the competitor's catalogue (stocks, email unread, social follower counts, revenue) — out of scope (local only).
 - The vertical-dock variants reuse the small layout; dedicated tall layouts could follow.
 - Tile size itself is still per dock (Docks › Appearance). Data-dense tiles read best at 56–64 pt.
+
+---
+
+## 10. v1.3 design tokens (version 1.3.0, build 4)
+
+Milan wrote a design spec for the widget dock (`milan-widget-dock-spec.md`, 21 Dec 2026: "Floating Widget Dock") in web terms. v1.3 translates it to SwiftUI / AppKit (no web view) and makes it the default look, **Dark Glass**. After reviewing mocks he also asked for three more themes, docks that never sit under a visible macOS Dock, and Dock-style magnification for widgets. New settings decode with defaults, so v1.2 `state.json` files load unchanged.
+
+### 10.1 Tokens (`Widgets/HarborTheme.swift`)
+| Spec token | Value | In code | Used for |
+|---|---|---|---|
+| `--dock-bg` | `rgba(18, 19, 23, 0.78)` + blur | `HarborTheme.dockBase`, `dockOpacity` over `NSVisualEffectView` (`.hudWindow`, behind-window) | Docks with Background = Match Theme |
+| `--dock-radius` | 22 | `HarborTheme.dockRadius` | Dock band, widget browser |
+| `--popover-bg` | `#16171B`, 1 px white 10% | `HarborTheme.popover`, `hairline` | Popovers, widget browser |
+| `--tile-bg` | `rgba(28, 30, 36, 0.95)` → `#141518`, top to bottom | `tileTop`, `tileBottom` (+ `tileBorder`, white 8%) | Tile plate |
+| `--tile-radius` | 16, continuous | `tileRadius` (`RoundedRectangle(style: .continuous)`; shrinks only on tiles under 48 pt) | Tiles |
+| `--text-primary` | `#F5F5F7` | `textPrimary` → `TileInk.primary` | Numbers, titles |
+| `--text-secondary` | `#9CA3AF` | `textSecondary` → `TileInk.secondary` (tertiary = 62% of it) | Labels |
+| `--accent-water` | `#0EA5E9` | `accentWater` | Water, weather, system, sound |
+| water fill | `#0369A1` at 40–55% | `waterFill`, back wave 40%, front wave 55% | Liquid fill |
+| water crest / label | `#7DD3FC` / `#E0F2FE` | `waterCrest`, `waterLabel` (+ `waterLabelOnLight` `#041A2B`) | Meniscus, label |
+| `--accent-ok` / `warn` / `danger` | `#22C55E` / `#F59E0B` / `#EF4444` | `accentOK`, `accentWarn`, `accentDanger` | Battery levels, overdue, recording, per-widget accents |
+| press | scale 0.97, 120 ms, cubic-bezier(0.22, 1, 0.36, 1) | `pressScale`, `press` | Tiles and tile buttons |
+| gauge | 650–800 ms damped ease-out | `gauge` (700 ms), `waterDuration` (720 ms), `dampedEaseOut` | Rings, bars, water level |
+| wave amplitude | 3–5 px | `waveAmplitudeMin` / `Max` | Liquid fill |
+
+The spec's `saturate(160%)` has no AppKit equivalent: the blur is the system material's own. Per-widget accents on Dark Glass come from the spec's accent set first, then five extra named hues (`HarborTheme.Hue`). Tiles hold no literal colours: they read `ctx.ink` (a `TileInk` resolved per tile from the theme), and shared components read the same ink from the environment.
+
+### 10.2 Themes (Settings › Widgets › Theme)
+A theme sets tile surface, text, accents, radii, symbol weight and number weight, the popover / browser appearance, and the background of docks set to **Match Theme**. `WidgetSettings.theme` replaces the v1.2 "Tile surface" picker (old values map across: Dark → Dark Glass, Glass → Smoked Glass, Colourful → Colourful).
+
+| Theme | Tile | Text / secondary | Line (rings, charts) · active fill / glyph | Radius (× tile height, cap) | Numbers · symbols | Dock (Match Theme) | Panels |
+|---|---|---|---|---|---|---|---|
+| **Dark Glass** (default) | spec gradient, white 8% border | `#F5F5F7` / `#9CA3AF` | widget's accent · widget's accent / white | 0.34, 16 | semibold · semibold | `rgba(18,19,23,0.78)` over dark blur, radius 22 | `#16171B`, dark |
+| **Contrast** | alternating `#FFFFFF` and `#161616` by position among the dock's widgets | `#111111` / `#5C5C61` on white; `#FFFFFF` / `#B0B0B5` on black | orange `#CF3A1A` · orange / white on white tiles; lime `#D4F24A` · lime / `#111111` on black tiles | 0.36, 28 | semibold · semibold | `#D9D9DC` at 72% over light blur, radius 26 | `#F4F4F5`, light |
+| **Frosted Blue** | small: `#3577EA` → `#2A66DC` with a soft top highlight; medium / wide: frosted-white lip (`#F5F7FB` → `#DDE7F8` → `#3F7FF0` in the top 11%) then blue to `#2A66DC`; 1 px white border | white / `#F1F6FF` | white · white pill / `#1F54C4`; tracks white 35% | 0.41, 38 | medium · medium | `#DDE3EE` at 72% over light blur, radius 26 | `#EEF0F4`, light |
+| **Clear Glass** | white 78% over glass (macOS 26 `glassEffect`), 1 px white 90% border | `#1B2530` / `#46525F` | `#1B2530` · lime `#C5EE4F` / `#1B2530`; tracks `rgba(27,37,48,0.12)` | 0.37, 24 | medium · light | white 45% over light blur, radius 26 | `#F3F6F9`, light |
+| Smoked Glass (legacy) | v1.2 Glass surface | v1.2 inks | widget's accent | 0.30, 20 | semibold | as Dark Glass | dark |
+| Colourful (legacy) | v1.1 gradients | white | white | 0.30, 20 | semibold | as Dark Glass | dark |
+
+Approximations, all deliberate:
+- **Frosted Blue.** The catalogue's tiles are 170 pt tall and split white (numbers, dark text) over blue (controls, white text). Dock tiles are 44–72 pt and their layouts are not split top / bottom, so every dock tile keeps its content on blue with white text. Small tiles are solid, as in the catalogue's own dock strip; medium and wide tiles keep the frosted white as a lip inside the top padding (content starts at 12% of the height, the lip ends at 11%). White on `#3577EA` is 4.2:1 and on `#2A66DC` 5.2:1.
+- **Clear Glass** on macOS 14–15 draws the pane straight onto the dock's blur instead of giving each tile its own blur view (an AppKit blur per tile would not follow hover and press scaling). "Thin icon strokes" are SF Symbols at light weight.
+- **Contrast.** Semantic colours collapse to the two accents (battery low and overdue use the orange family). Event and reminder colours from Calendar are replaced by the tile's accent in all three new themes.
+- Weather glyphs are multicolour only on Dark Glass and the legacy looks; elsewhere they take the text colour.
+- A tile with its background off (10.4) on a light theme uses dark-on-light ink, since it then sits on the light dock.
+
+### 10.3 Typography and density
+- System font everywhere in tiles (SF Pro; the v1.2 rounded design is gone). `TileChrome` applies `.monospacedDigit()` to the whole tile and `PopoverController` / the browser do the same for panels, so every clock, timer, counter, currency value and percentage has tabular digits. `ctx.number` takes its weight from the theme.
+- Timers use two-digit minutes (`Format.duration` → `00:00`) and the stopwatch `00:00.0`, so a ticking value never changes width.
+- "One metric, one label, one visual" trims: small Clock (time + one line with the date and AM/PM), wide Pomodoro (no "n today"), wide Voice Memo (no last-memo line), Drink Water (rebuilt), Stocks (new). Wide tiles that are several columns (System Stats overview, world clocks, day / month / year) keep one metric + label + visual per column.
+
+### 10.4 `framed` (tile background per item)
+`DockItem.framed` (default true). Right-click › **Tile Background**, and the same switch in Customize…. With it off, `TileChrome` draws no plate but still clips the content to the tile's rounded shape, so animated fills stay inside it.
+
+### 10.5 What changed per widget
+| Widget | Change |
+|---|---|
+| All | Themed ink, token accents, tabular digits, press feedback, symbol weight from the theme; round buttons take the theme's fill and glyph colours. |
+| Drink Water | Rebuilt as a liquid fill (`Widgets/LiquidFill.swift`): `Canvas` in a 30 fps `TimelineView`, two sine layers at different wavelengths and speeds, crest line with a soft glow, 3–7 bubbles. Level = today ÷ goal, eased over 720 ms. **A click logs a glass** (label bounces on a spring, the surface swells briefly); the panel moved to right-click › Reminders & Goal… and has the glass, goal stepper, presets 15 / 20 / 30 / 45 / 60 min, a 5-minute stepper and Reset today. Small: `n/goal` + "glasses". Medium: ml + status. Wide: + 7-day bars. Still surface under Reduce Motion and in previews. |
+| System Stats | Styles: Overview (v1.2 layouts), CPU, RAM, Storage, Battery, Network. Rings for all four gauges; sparklines for CPU, RAM and network. Ring colours for storage and battery follow ok / warn / danger. |
+| Clock | Analog face and flip cards use theme inks. |
+| Calendar | Week strip's "today" cell uses the theme's fill and glyph colours. |
+| Pomodoro | Focus = danger, breaks = ok (line colour on other themes). |
+| Voice Memo | Flat waveform and no pulsing under Reduce Motion. |
+| Rings and bars | `RingGauge` and `ThinBar` animate value changes (700 ms), not under Reduce Motion. |
+
+### 10.6 Added
+| Widget | Behaviour |
+|---|---|
+| **Stopwatch** (Time) | Start / stop, lap, reset; state lives in `StopwatchModel` for as long as Harbor runs. Small: time + status. Medium: + start-stop. Wide: + reset and lap. Panel: big readout, Lap / Reset, Start / Stop, lap list with lap and split times. |
+| **Stocks** (Weather & Info) | Manual watchlist (`stocks.json`). **No live quotes**: no keyless source could be confirmed as reliable and permitted, and Harbor stays account-free. Add symbols and log prices by hand (last 30 kept); the tile shows the last price, the change between the last two entries and a sparkline of the entries, or "No data source" until a price is entered. |
+| System Stats styles | Storage ring, Battery / CPU / RAM rings, Network sparkline (see 10.5). |
+
+27 widget types in total. "Analytics" and other account-based widgets stay out (local only).
+
+### 10.7 Motion and accessibility
+- **Press:** `TilePressStyle` on every button inside a tile; whole tiles scale to 0.97 while the primary button is held on them (`DockViewModel.pressedID`, latched in the 30 Hz tick so drag-to-reorder is untouched).
+- **Reduce Motion** (`accessibilityReduceMotion`, and `NSWorkspace.accessibilityDisplayShouldReduceMotion` in the controller): no wave, bubble or waveform loops, instant gauges, no widget magnification.
+- **Popovers** stay anchored to their tile (NSPopover on the tile's rect), close on outside clicks (transient + a global mouse monitor) and on **Esc** (a local key monitor, plus a global one that works when Accessibility is granted).
+- **Browser:** search and category chips filter `WidgetKind.allCases` together; every registered widget has a category, a blurb and search text.
+
+### 10.8 Never under a visible macOS Dock (`SystemDockPresence`, `DockController.clearOfSystemDock`)
+- The Dock counts as visible when `com.apple.dock` `autohide` is off. Its strip comes from the Accessibility frame (exact ends) or, without Accessibility, from `screen.frame` vs `screen.visibleFrame` on the Dock's edge (whole edge).
+- An edge dock on the same edge of that display whose band would intersect the strip is moved, whatever *Stay clear of the macOS Dock and menu bar* says: **Sit above it** (default; just past the Dock with the normal edge gap), **Sit beside it** (needs the exact frame and room; also honoured for docks with *Sit right beside the macOS Dock*; otherwise falls back to above), or **Allow overlap**. Position › *When the macOS Dock is visible*.
+- Swap mode is untouched (it turns Dock auto-hide on). Top docks are never affected.
+- Re-evaluated on `com.apple.dock.prefchanged` (0.3 s and 1.2 s later, once the Dock has settled), on the 1 s slow tick (auto-hide, edge, size, magnification, the Dock's frame, every screen's visible frame) and on display changes.
+
+### 10.9 Widget magnification (`DockMetrics.magnified`, `MagnifiedWidgetTile`)
+- `DockConfig.widgetMagnification` (default 1.15; 1.0 = off; slider 1.00–1.30 in Docks › Appearance). App icons keep their own setting.
+- The widget under the pointer is at full scale anywhere across its width; other widgets ease to 1 over 1.5 tiles of distance from their nearest edge (cosine falloff). Items are pushed outward so nothing overlaps, the point under the pointer stays fixed (so hover hit-testing on the base layout always matches what is drawn), tiles grow away from the screen edge, and the band lengthens to hold the row. The panel keeps extra margin for this.
+- Smooth and sharp: the magnified rects animate on a critically damped 0.2 s spring between the 30 Hz pointer samples, and the tile is **re-laid out** at the interpolated size each frame (an `Animatable` wrapper), not bitmap-scaled.
+- Off while the dock's popover is open, a menu is open, a drag is in progress, in collapse mode, and under Reduce Motion (a soft highlight marks the hovered widget instead). Popover anchors therefore use the unmagnified rects. Press feedback applies on top.
+
+### 10.10 Not done / later
+- A live quote source for Stocks (would need a provider whose terms allow it; probably a key).
+- Frosted Blue's two-tone tile at catalogue height, if tall widget boards are added.
+- Dedicated tall layouts for vertical docks (still the small layout).
+
