@@ -1,7 +1,7 @@
 # Vanish: PASSED
 branch: app/Vanish
-commit: b1988757461c954d8e118f4a266f74c7f4fbc336
-date: 2026-12-21T00:32:13Z
+commit: e41c524a02ee8e2ce267e27fed063de690c31b64
+date: 2026-12-21T04:41:24Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,18 +12,18 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: d5d4f9730f7c210fb337beea7f438072
+Build description signature: a522b5c5c82064a0384f2ea89b9c65b0
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/d5d4f9730f7c210fb337beea7f438072.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/a522b5c5c82064a0384f2ea89b9c65b0.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
-0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
+0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Write Vanish.DependencyMetadataFileList
 0%: Write Vanish.DependencyStaticMetadataFileList
 0%: Write Vanish_const_extract_protocols.json (x86_64)
@@ -36,8 +36,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/
 0%: Write Vanish-OutputFileMap.json (arm64)
 51%: Planning Swift module Vanish (x86_64)
 51%: Planning Swift module Vanish (arm64)
-90%: Link Vanish (arm64)
-90%: Link Vanish (x86_64)
+91%: Link Vanish (x86_64)
+95%: Link Vanish (arm64)
 98%: Create universal binary Vanish
 98%: Generate Vanish.dSYM for Vanish
 99%: Register execution policy exception for Vanish
