@@ -1,0 +1,272 @@
+import AppKit
+import SwiftUI
+import Combine
+import UniformTypeIdentifiers
+
+// MARK: - Import / export
+
+enum ImportExport {
+    static func exportBars(_ bars: [BarItem]?) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType.json]
+        if let b = bars, b.count == 1 {
+            panel.nameFieldStringValue = "\(b[0].name).switchboard.json"
+        } else {
+            panel.nameFieldStringValue = "Switchboard Configuration.json"
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = ConfigStore.shared.exportData(bars: bars) else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            showError("Couldn't export", error.localizedDescription)
+        }
+    }
+
+    static func importConfig(mode: ConfigStore.ImportMode) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType.json]
+        panel.allowsMultipleSelection = false
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if mode == .replace {
+            let a = NSAlert()
+            a.messageText = "Replace all menu bar items?"
+            a.informativeText = "Your current items will be replaced by the ones in “\(url.lastPathComponent)”. Export first if you want a backup."
+            a.addButton(withTitle: "Replace")
+            a.addButton(withTitle: "Cancel")
+            if a.runModal() != .alertFirstButtonReturn { return }
+        }
+        do {
+            let data = try Data(contentsOf: url)
+            let n = try ConfigStore.shared.importData(data, mode: mode)
+            let a = NSAlert()
+            a.messageText = n == 1 ? "Imported 1 menu bar item" : "Imported \(n) menu bar items"
+            a.runModal()
+        } catch {
+            showError("Couldn't import", error.localizedDescription)
+        }
+    }
+
+    static func showError(_ title: String, _ message: String) {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = message
+        a.alertStyle = .warning
+        a.runModal()
+    }
+}
+
+// MARK: - Templates
+
+struct TemplatesView: View {
+    @ObservedObject var store: ConfigStore
+    @ObservedObject var state: EditorState
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Templates").font(.largeTitle.weight(.bold))
+                    Text("Start from a ready-made menu, then make it yours. Each template adds a new menu bar item.")
+                        .foregroundStyle(.secondary)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 14)], spacing: 14) {
+                    ForEach(Templates.all) { t in
+                        TemplateCard(template: t) {
+                            let bar = t.make()
+                            store.addBar(bar)
+                            state.selection = .bar(bar.id)
+                            state.tab = bar.live.enabled ? .live : .menu
+                        }
+                    }
+                }
+            }
+            .padding(24)
+        }
+    }
+}
+
+struct TemplateCard: View {
+    let template: Template
+    var add: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: template.symbol)
+                    .font(.title2)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 40, height: 40)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.12)))
+                Spacer()
+                Button("Add", action: add)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            }
+            Text(template.name).font(.headline)
+            Text(template.summary).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(minHeight: 150, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.18)))
+    }
+}
+
+// MARK: - Settings
+
+struct SettingsView: View {
+    @ObservedObject var store: ConfigStore
+    @State private var loginEnabled = LoginItem.isEnabled
+    @State private var loginError: String?
+
+    var settings: Binding<AppSettings> { store.settingsBinding }
+
+    var body: some View {
+        Form {
+            Section("General") {
+                Toggle("Launch Switchboard at login", isOn: Binding(get: { loginEnabled }, set: { v in
+                    loginError = LoginItem.set(v)
+                    loginEnabled = LoginItem.isEnabled
+                }))
+                if let e = loginError {
+                    Text(e).font(.caption).foregroundStyle(.red)
+                }
+                if LoginItem.needsApproval {
+                    HelpText("macOS needs you to approve Switchboard in System Settings → General → Login Items.")
+                }
+                Toggle("Show the Switchboard icon in the menu bar", isOn: settings.showControlItem)
+                HelpText("When hidden, open the editor from any item's “Edit…” menu entry, or by launching Switchboard again.")
+                Toggle("Notify me when an action fails", isOn: settings.notifyOnFailure)
+            }
+            Section("Search Actions") {
+                LabeledContent("Global shortcut") {
+                    ShortcutField(combo: settings.launcherHotkey)
+                }
+                HelpText("Opens a search panel for every action in every menu. Default ⌃⌥Space.")
+            }
+            Section("Script Output") {
+                Stepper(value: settings.outputAutoCloseSeconds, in: 0...120, step: 5) {
+                    Text(settings.wrappedValue.outputAutoCloseSeconds == 0 ? "Keep the output window open" : "Close the output window \(Int(settings.wrappedValue.outputAutoCloseSeconds)) s after a script finishes")
+                }
+            }
+            Section("Configuration") {
+                LabeledContent("Saved at") {
+                    Text(Panels.abbreviate(ConfigStore.configURL.path)).font(.caption.monospaced()).textSelection(.enabled)
+                }
+                HStack {
+                    Button("Reveal in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([ConfigStore.configURL])
+                    }
+                    Button("Export All…") { ImportExport.exportBars(nil) }
+                    Button("Import…") { ImportExport.importConfig(mode: .merge) }
+                }
+                Button("Show Welcome Guide Again") {
+                    OnboardingWindowController.shared.show()
+                }
+            }
+            Section("About") {
+                LabeledContent("Version") {
+                    Text((Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev")
+                }
+                HelpText("Switchboard by Inertia Projects. Your configuration stays on this Mac; Switchboard has no analytics and makes no network requests except the HTTP steps you create.")
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { loginEnabled = LoginItem.isEnabled }
+    }
+}
+
+// MARK: - Permissions
+
+struct PermissionsView: View {
+    @State private var axGranted = Permissions.accessibilityGranted
+    @State private var loginEnabled = LoginItem.isEnabled
+
+    var body: some View {
+        Form {
+            Section {
+                PermissionRow(title: "Accessibility", symbol: "accessibility",
+                              detail: "Needed to send keyboard shortcuts, type text snippets and lock the screen. Everything else works without it.",
+                              granted: axGranted,
+                              actionTitle: "Grant Access…") {
+                    Permissions.promptAccessibility()
+                    Permissions.openAccessibilitySettings()
+                }
+                PermissionRow(title: "Automation", symbol: "applescript",
+                              detail: "macOS asks the first time an AppleScript or a Dark Mode/Dock toggle controls another app. Review choices in System Settings.",
+                              granted: nil,
+                              actionTitle: "Open Settings…") {
+                    Permissions.openAutomationSettings()
+                }
+                PermissionRow(title: "Notifications", symbol: "bell.badge",
+                              detail: "Used for “Show Notification” steps, script results and failure alerts.",
+                              granted: nil,
+                              actionTitle: "Allow…") {
+                    Notifier.shared.requestAuthorization()
+                    Permissions.openNotificationSettings()
+                }
+                PermissionRow(title: "Launch at Login", symbol: "power",
+                              detail: "Start Switchboard automatically so your menus and hotkeys are always there.",
+                              granted: loginEnabled,
+                              actionTitle: loginEnabled ? "Turn Off" : "Turn On") {
+                    LoginItem.set(!loginEnabled)
+                    loginEnabled = LoginItem.isEnabled
+                }
+            } header: {
+                Text("Permissions")
+            } footer: {
+                HelpText("Global shortcuts use the system hotkey API and need no permission.")
+            }
+            if !HotkeyCenter.shared.failed.isEmpty {
+                Section("Shortcuts that couldn't be registered") {
+                    ForEach(HotkeyCenter.shared.failed, id: \.self) { f in
+                        Text(f)
+                    }
+                    HelpText("Another app or macOS already uses these. Pick different keys.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onReceive(Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()) { _ in
+            axGranted = Permissions.accessibilityGranted
+            loginEnabled = LoginItem.isEnabled
+        }
+    }
+}
+
+struct PermissionRow: View {
+    let title: String
+    let symbol: String
+    let detail: String
+    let granted: Bool?
+    let actionTitle: String
+    var action: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .frame(width: 28)
+                .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(title).font(.headline)
+                    if let g = granted {
+                        Image(systemName: g ? "checkmark.circle.fill" : "circle.dashed")
+                            .foregroundStyle(g ? Color.green : Color.secondary)
+                    }
+                }
+                Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            if granted != true || title == "Launch at Login" {
+                Button(actionTitle, action: action)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
