@@ -45,6 +45,8 @@ struct DockRootView: View {
             }
         }
         .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
+        // The dock glass is always dark, so draw labels, dots and separators for a dark backdrop.
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -57,7 +59,7 @@ struct DockBackgroundView: View {
         ZStack {
             switch config.background {
             case .glass:
-                VisualEffectBlur(material: .hudWindow)
+                VisualEffectBlur(material: .hudWindow, cornerRadius: CGFloat(config.cornerRadius))
                     .clipShape(shape)
                 shape.fill(Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35))
             case .tinted:
@@ -79,17 +81,34 @@ struct DockBackgroundView: View {
 
 struct VisualEffectBlur: NSViewRepresentable {
     var material: NSVisualEffectView.Material
+    var cornerRadius: CGFloat = 0
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = material
         view.blendingMode = .behindWindow
         view.state = .active
+        view.maskImage = VisualEffectBlur.mask(radius: cornerRadius)
         return view
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
         view.material = material
+        view.maskImage = VisualEffectBlur.mask(radius: cornerRadius)
+    }
+
+    /// Behind-window blur ignores SwiftUI clipping, so round its corners with a stretchable mask.
+    static func mask(radius: CGFloat) -> NSImage? {
+        guard radius > 0.5 else { return nil }
+        let edge = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 }
 
