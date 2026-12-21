@@ -12,7 +12,7 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 ## Build system (no Xcode project)
 - Each app is a SwiftPM package: `apps/<App>/Package.swift`, sources in `Sources/<App>/`, bundle metadata in `Support/Info.plist` (+ optional `Support/<App>.entitlements`, `Support/AppIcon.icns`).
 - `scripts/bundle-app.sh <App>` wraps the release binary into an ad-hoc signed `.app` in `dist/`.
-- Swift 6 toolchain, `swift-tools-version:5.10` (Swift 5 language mode to avoid strict-concurrency noise). Deployment target macOS 14 unless the app says otherwise; gate newer APIs with `if #available(macOS 26, *)`.
+- Swift 6 toolchain (CI: Xcode 26.6, macOS 26.5 SDK), `swift-tools-version:5.10` (Swift 5 language mode to avoid strict-concurrency noise). Deployment target macOS 14 unless the app says otherwise; gate newer APIs with `if #available(macOS 26, *)`.
 - SwiftUI + AppKit. No third-party dependencies unless essential (prefer none — CI has no cache).
 - Persistence: JSON in `~/Library/Application Support/<bundle id>/` via Codable, or SwiftData if truly needed.
 - Bundle IDs: `com.inertiaprojects.<app lowercase>`.
@@ -23,3 +23,7 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 3. Read it: `git fetch --depth 1 origin ci-results && git show origin/ci-results:results/<App>.md`. Check that the `commit:` line matches your pushed SHA; a build takes about 3–8 minutes, so `sleep 240` and re-fetch until it does.
 4. Fix and repeat until PASSED. A passing build is published as GitHub prerelease `nightly-<App>` with `<App>.zip`.
 - Push small, compile-checked increments rather than one giant push. Keep code you can't compile simple and conventional: compile errors are the main risk.
+- `ci-results` is force-updated: fetch it with `git fetch origin '+refs/heads/ci-results:refs/remotes/origin/ci-results'`. A newer push cancels the running build, which then shows as FAILED with a cut-off log.
+- Top-level code in `main.swift` must be wrapped in `MainActor.assumeIsolated` in Swift 5 mode.
+- `gh` GraphQL commands (e.g. `gh release view`) are blocked here; use `gh api`.
+- Testing guide for humans: `TESTING.md`.
