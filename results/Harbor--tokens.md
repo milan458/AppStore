@@ -1,7 +1,7 @@
 # Harbor--tokens: PASSED
 branch: app/Harbor--tokens
-commit: ed646b2ab95e9644fae980891d307b8cab811e83
-date: 2026-12-21T11:58:45Z
+commit: e9f7162451437f65f6136c34d3e2a2bfc5a06bc6
+date: 2026-12-21T12:03:04Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,15 +12,15 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: c0aee54f1b0fefadf6e79879a60b564d
+Build description signature: ba14c7573c075cdf453645be6d864daf
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/c0aee54f1b0fefadf6e79879a60b564d.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/ba14c7573c075cdf453645be6d864daf.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
-0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
+0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
@@ -34,8 +34,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write Harbor-OutputFileMap.json (arm64)
 0%: Write Harbor.DependencyStaticMetadataFileList
 0%: Write Harbor.DependencyMetadataFileList
-51%: Planning Swift module Harbor (arm64)
 51%: Planning Swift module Harbor (x86_64)
+51%: Planning Swift module Harbor (arm64)
 92%: Link Harbor (x86_64)
 95%: Link Harbor (arm64)
 98%: Create universal binary Harbor
