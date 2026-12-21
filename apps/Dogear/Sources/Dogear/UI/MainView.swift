@@ -473,6 +473,7 @@ struct ContentArea: View {
         case .broken: return "Broken Links"
         case .duplicates: return "Duplicates"
         case .trash: return "Trash"
+        case .highlights: return "Highlights"
         case .collection(let id): return store.collection(id)?.name ?? "Collection"
         case .tag(let t): return "#" + t
         case .filter(let id): return store.filter(id)?.name ?? "Saved Search"

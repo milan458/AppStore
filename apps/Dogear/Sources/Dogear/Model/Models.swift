@@ -69,6 +69,12 @@ struct Bookmark: Codable, Identifiable, Hashable {
     var linkStatus: LinkStatus
     var lastCheckedAt: Date?
     var metadataFetchedAt: Date?
+    /// v1.1: one-line on-device AI summary (empty when not generated).
+    var aiSummary: String
+    /// v1.1: clock for every field that has no stamp of its own in `fieldDates` (see SyncClock.swift).
+    var fieldBase: Date
+    /// v1.1: per-field modification stamps, keyed by `BookmarkField.rawValue`. Sparse.
+    var fieldDates: [String: Date]
 
     init(url: String, title: String = "", summary: String = "", note: String = "", tags: [String] = [],
          collectionID: UUID? = nil, isPinned: Bool = false, isReadLater: Bool = false, createdAt: Date = Date()) {
@@ -93,11 +99,15 @@ struct Bookmark: Codable, Identifiable, Hashable {
         self.linkStatus = .unknown
         self.lastCheckedAt = nil
         self.metadataFetchedAt = nil
+        self.aiSummary = ""
+        self.fieldBase = self.modifiedAt
+        self.fieldDates = [:]
     }
 
     enum CodingKeys: String, CodingKey {
         case id, url, title, summary, note, tags, collectionID, isPinned, isReadLater, faviconURL, imageURL, siteName
         case createdAt, modifiedAt, lastOpenedAt, openCount, trashedAt, deleted, linkStatus, lastCheckedAt, metadataFetchedAt
+        case aiSummary, fieldBase, fieldDates
     }
 
     init(from decoder: Decoder) throws {
@@ -123,6 +133,10 @@ struct Bookmark: Codable, Identifiable, Hashable {
         linkStatus = c.value(.linkStatus, LinkStatus.unknown)
         lastCheckedAt = c.value(.lastCheckedAt, Date?.none)
         metadataFetchedAt = c.value(.metadataFetchedAt, Date?.none)
+        aiSummary = c.value(.aiSummary, "")
+        // Files written by v1 have no field clocks: every field takes the record's modifiedAt (v1 semantics).
+        fieldBase = c.value(.fieldBase, modifiedAt)
+        fieldDates = c.value(.fieldDates, [String: Date]())
     }
 
     var urlValue: URL? { URL(string: url) }
@@ -164,6 +178,10 @@ struct BookmarkCollection: Codable, Identifiable, Hashable {
     var createdAt: Date
     var modifiedAt: Date
     var deleted: Bool
+    /// v1.1: browser rule. `BrowserTarget.encoded` ("<app path>" or "<app path>|<profile dir>"), nil = default.
+    var openWith: String?
+    var fieldBase: Date
+    var fieldDates: [String: Date]
 
     init(name: String, parentID: UUID? = nil, symbol: String = "folder", color: PaletteColor = .blue, sortIndex: Double = 0) {
         self.id = UUID()
@@ -175,10 +193,14 @@ struct BookmarkCollection: Codable, Identifiable, Hashable {
         self.createdAt = Date()
         self.modifiedAt = Date()
         self.deleted = false
+        self.openWith = nil
+        self.fieldBase = self.modifiedAt
+        self.fieldDates = [:]
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, parentID, symbol, color, sortIndex, createdAt, modifiedAt, deleted
+        case openWith, fieldBase, fieldDates
     }
 
     init(from decoder: Decoder) throws {
@@ -192,6 +214,9 @@ struct BookmarkCollection: Codable, Identifiable, Hashable {
         createdAt = c.value(.createdAt, Date())
         modifiedAt = c.value(.modifiedAt, Date.distantPast)
         deleted = c.value(.deleted, false)
+        openWith = c.value(.openWith, String?.none)
+        fieldBase = c.value(.fieldBase, modifiedAt)
+        fieldDates = c.value(.fieldDates, [String: Date]())
     }
 }
 
@@ -239,16 +264,22 @@ struct TagStyle: Codable, Hashable {
     var color: PaletteColor
     var modifiedAt: Date
     var deleted: Bool
+    /// v1.1: browser rule for bookmarks with this tag (see BookmarkCollection.openWith).
+    var openWith: String?
+    /// v1.1: false when the style only carries an open-with rule and no colour.
+    var hasColor: Bool
 
     init(name: String, color: PaletteColor) {
         self.name = name
         self.color = color
         self.modifiedAt = Date()
         self.deleted = false
+        self.openWith = nil
+        self.hasColor = true
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, color, modifiedAt, deleted
+        case name, color, modifiedAt, deleted, openWith, hasColor
     }
 
     init(from decoder: Decoder) throws {
@@ -257,6 +288,8 @@ struct TagStyle: Codable, Hashable {
         color = c.value(.color, PaletteColor.gray)
         modifiedAt = c.value(.modifiedAt, Date.distantPast)
         deleted = c.value(.deleted, false)
+        openWith = c.value(.openWith, String?.none)
+        hasColor = c.value(.hasColor, true)
     }
 
     var key: String { name.lowercased() }
@@ -265,22 +298,27 @@ struct TagStyle: Codable, Hashable {
 // MARK: - Library document
 
 struct Library: Codable {
+    /// 1 = v1.0. 2 = v1.1 (per-field clocks, highlights, open-with rules, aiSummary). Readers must ignore unknown keys.
+    static let currentFormatVersion = 2
+
     var formatVersion: Int
     var bookmarks: [Bookmark]
     var collections: [BookmarkCollection]
     var filters: [SavedFilter]
     var tagStyles: [TagStyle]
+    var highlights: [Highlight]
 
     init() {
-        formatVersion = 1
+        formatVersion = Library.currentFormatVersion
         bookmarks = []
         collections = []
         filters = []
         tagStyles = []
+        highlights = []
     }
 
     enum CodingKeys: String, CodingKey {
-        case formatVersion, bookmarks, collections, filters, tagStyles
+        case formatVersion, bookmarks, collections, filters, tagStyles, highlights
     }
 
     init(from decoder: Decoder) throws {
@@ -290,80 +328,7 @@ struct Library: Codable {
         collections = c.value(.collections, [BookmarkCollection]())
         filters = c.value(.filters, [SavedFilter]())
         tagStyles = c.value(.tagStyles, [TagStyle]())
-    }
-
-    /// Merges `other` into self, record by record. Newer `modifiedAt` wins.
-    /// Returns true if anything in self changed.
-    mutating func merge(_ other: Library) -> Bool {
-        var changed = false
-
-        var bIndex: [UUID: Int] = [:]
-        for (i, b) in bookmarks.enumerated() { bIndex[b.id] = i }
-        for remote in other.bookmarks {
-            if let i = bIndex[remote.id] {
-                if remote.modifiedAt > bookmarks[i].modifiedAt {
-                    // Keep purely local bookkeeping that is not synced as an "edit".
-                    var merged = remote
-                    let local = bookmarks[i]
-                    merged.openCount = max(remote.openCount, local.openCount)
-                    if let lo = local.lastOpenedAt {
-                        if let ro = remote.lastOpenedAt { merged.lastOpenedAt = max(lo, ro) } else { merged.lastOpenedAt = lo }
-                    }
-                    bookmarks[i] = merged
-                    changed = true
-                }
-            } else {
-                bIndex[remote.id] = bookmarks.count
-                bookmarks.append(remote)
-                changed = true
-            }
-        }
-
-        var cIndex: [UUID: Int] = [:]
-        for (i, c) in collections.enumerated() { cIndex[c.id] = i }
-        for remote in other.collections {
-            if let i = cIndex[remote.id] {
-                if remote.modifiedAt > collections[i].modifiedAt {
-                    collections[i] = remote
-                    changed = true
-                }
-            } else {
-                cIndex[remote.id] = collections.count
-                collections.append(remote)
-                changed = true
-            }
-        }
-
-        var fIndex: [UUID: Int] = [:]
-        for (i, f) in filters.enumerated() { fIndex[f.id] = i }
-        for remote in other.filters {
-            if let i = fIndex[remote.id] {
-                if remote.modifiedAt > filters[i].modifiedAt {
-                    filters[i] = remote
-                    changed = true
-                }
-            } else {
-                fIndex[remote.id] = filters.count
-                filters.append(remote)
-                changed = true
-            }
-        }
-
-        var tIndex: [String: Int] = [:]
-        for (i, t) in tagStyles.enumerated() { tIndex[t.key] = i }
-        for remote in other.tagStyles {
-            if let i = tIndex[remote.key] {
-                if remote.modifiedAt > tagStyles[i].modifiedAt {
-                    tagStyles[i] = remote
-                    changed = true
-                }
-            } else {
-                tIndex[remote.key] = tagStyles.count
-                tagStyles.append(remote)
-                changed = true
-            }
-        }
-        return changed
+        highlights = c.value(.highlights, [Highlight]())
     }
 }
 
@@ -440,6 +405,7 @@ enum SidebarItem: Hashable {
     case broken
     case duplicates
     case trash
+    case highlights
     case collection(UUID)
     case tag(String)
     case filter(UUID)
