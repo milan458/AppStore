@@ -110,8 +110,33 @@ enum Trigger: String, CaseIterable, Codable, Identifiable {
     var detail: String {
         switch self {
         case .close: return "Red button, ⌘W or File ▸ Close"
-        case .minimize: return "Yellow button or ⌘M (plays with the system animation)"
+        case .minimize: return "Yellow button or ⌘M. Plays after macOS’s own minimize animation."
         case .quit: return "⌘Q, Dock ▸ Quit or any app exit"
+        }
+    }
+}
+
+enum SnapshotRefresh: String, CaseIterable, Codable, Identifiable {
+    case frequent
+    case relaxed
+    case eventsOnly
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .frequent: return "Every 2 seconds (most accurate)"
+        case .relaxed: return "Every 6 seconds"
+        case .eventsOnly: return "Only on focus changes and clicks"
+        }
+    }
+
+    /// Seconds between periodic refreshes of the focused window, nil = never.
+    var interval: Double? {
+        switch self {
+        case .frequent: return 2
+        case .relaxed: return 6
+        case .eventsOnly: return nil
         }
     }
 }
@@ -147,6 +172,7 @@ struct VanishSettings: Codable, Equatable {
     var excludedBundleIDs: [String] = []
     var reduceMotion: ReduceMotionBehavior = .gentle
     var animateDialogs: Bool = false
+    var snapshotRefresh: SnapshotRefresh = .frequent
     var showMenuBarIcon: Bool = true
     var hasCompletedOnboarding: Bool = false
 
@@ -175,6 +201,7 @@ struct VanishSettings: Codable, Equatable {
         excludedBundleIDs = value(.excludedBundleIDs, d.excludedBundleIDs)
         reduceMotion = value(.reduceMotion, d.reduceMotion)
         animateDialogs = value(.animateDialogs, d.animateDialogs)
+        snapshotRefresh = value(.snapshotRefresh, d.snapshotRefresh)
         showMenuBarIcon = value(.showMenuBarIcon, d.showMenuBarIcon)
         hasCompletedOnboarding = value(.hasCompletedOnboarding, d.hasCompletedOnboarding)
         duration = min(max(duration, 0.3), 3.0)

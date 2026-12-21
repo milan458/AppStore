@@ -103,7 +103,7 @@ enum LoginItem {
 @MainActor
 enum DockLocator {
     /// Returns a Cocoa global point for the app's Dock icon (or the minimized-window slot).
-    static func target(forPID pid: pid_t, minimize: Bool) -> CGPoint? {
+    static func target(forPID pid: pid_t, appName: String? = nil, minimize: Bool) -> CGPoint? {
         guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else {
             return nil
         }
@@ -117,7 +117,7 @@ enum DockLocator {
         var match: AXUIElement?
         if minimize {
             match = items.first { AX.string($0, kAXSubroleAttribute) == "AXTrashDockItem" }
-        } else if let name = NSRunningApplication(processIdentifier: pid)?.localizedName {
+        } else if let name = appName ?? NSRunningApplication(processIdentifier: pid)?.localizedName {
             match = items.first { AX.string($0, kAXTitleAttribute) == name }
         }
         guard let item = match, let frame = AX.frame(item) else { return nil }

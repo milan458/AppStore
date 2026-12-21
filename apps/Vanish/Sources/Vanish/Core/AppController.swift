@@ -37,6 +37,7 @@ final class AppController: WindowTrackerDelegate {
 
     func start() {
         tracker.delegate = self
+        tracker.refreshInterval = store.settings.snapshotRefresh.interval
         tracker.isExcluded = { [weak self] bundleID in
             guard let self = self, let id = bundleID else { return false }
             return self.store.settings.excludedBundleIDs.contains(id)
@@ -74,6 +75,7 @@ final class AppController: WindowTrackerDelegate {
     }
 
     private func settingsChanged() {
+        tracker.refreshInterval = store.settings.snapshotRefresh.interval
         menuBar.setVisible(store.settings.showMenuBarIcon)
         menuBar.refreshIcon()
     }
@@ -238,7 +240,7 @@ final class AppController: WindowTrackerDelegate {
         let image = record.snapshot ?? ParticleImages.placeholderWindow(size: frame.size, dark: dark)
         var target: CGPoint? = nil
         if kind == .genie && !gentle {
-            target = DockLocator.target(forPID: record.pid, minimize: trigger == .minimize)
+            target = DockLocator.target(forPID: record.pid, appName: record.appName, minimize: trigger == .minimize)
                 ?? DockLocator.fallback(for: frame)
         }
         OverlayController.shared.play(gentle ? .gentleFade : .effect(kind),

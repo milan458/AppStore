@@ -14,6 +14,7 @@ final class WindowRecord {
     var snapshot: CGImage?
     var snapshotDate: Date?
     var lastFocused = Date.distantPast
+    var appName: String?
 
     init(element: AXUIElement, pid: pid_t, windowID: CGWindowID, axFrame: CGRect, subrole: String) {
         self.element = element
@@ -45,9 +46,13 @@ final class WindowTracker {
     /// Returns true when snapshots should not be taken for this bundle id.
     var isExcluded: (String?) -> Bool = { _ in false }
 
+    /// Seconds between periodic refreshes of the focused window's snapshot (nil = off).
+    var refreshInterval: Double? = 2
+
     private var observers: [pid_t: AXObserver] = [:]
     private var appElements: [pid_t: AXUIElement] = [:]
     private var bundleIDs: [pid_t: String] = [:]
+    private var appNames: [pid_t: String] = [:]
     private var records: [AXKey: WindowRecord] = [:]
     private var hiddenPIDs = Set<pid_t>()
     private var captureTokens: [CGWindowID: Int] = [:]
@@ -106,7 +111,7 @@ final class WindowTracker {
                 self?.hiddenPIDs.remove(app.processIdentifier)
             }
         })
-        timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.refreshFocusedSnapshot()
             }
@@ -188,6 +193,9 @@ final class WindowTracker {
         if let id = app.bundleIdentifier {
             bundleIDs[pid] = id
         }
+        if let name = app.localizedName {
+            appNames[pid] = name
+        }
         if app.isHidden {
             hiddenPIDs.insert(pid)
         }
@@ -209,6 +217,7 @@ final class WindowTracker {
                                   axFrame: AX.frame(window) ?? .zero,
                                   subrole: AX.string(window, kAXSubroleAttribute) ?? "")
         record.isMinimized = AX.bool(window, kAXMinimizedAttribute) ?? false
+        record.appName = appNames[pid]
         records[key] = record
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         let names = [kAXUIElementDestroyedNotification,
@@ -296,6 +305,7 @@ final class WindowTracker {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         }
         appElements.removeValue(forKey: pid)
+        appNames.removeValue(forKey: pid)
         hiddenPIDs.remove(pid)
         let bundleID = bundleIDs.removeValue(forKey: pid) ?? app.bundleIdentifier
         delegate?.trackerAppDidTerminate(pid: pid, bundleID: bundleID, records: remaining)
@@ -334,9 +344,10 @@ final class WindowTracker {
 
     private func refreshFocusedSnapshot() {
         guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ownPID else { return }
+        guard let interval = refreshInterval else { return }
         guard let record = focusedRecord(pid: front.processIdentifier) else { return }
         record.lastFocused = Date()
-        if let date = record.snapshotDate, Date().timeIntervalSince(date) < 1.8 {
+        if let date = record.snapshotDate, Date().timeIntervalSince(date) < interval - 0.2 {
             return
         }
         captureNow(record)

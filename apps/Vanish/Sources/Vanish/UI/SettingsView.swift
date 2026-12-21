@@ -299,6 +299,16 @@ struct GeneralPage: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                Section("Snapshots") {
+                    Picker("Refresh the focused window’s snapshot", selection: $store.settings.snapshotRefresh) {
+                        ForEach(SnapshotRefresh.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    Text("Vanish keeps an in-memory picture of the window you are using so it can animate it after it closes. Less frequent refreshes save a little energy; the effect may then show slightly older contents.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Section("Windows") {
                     Toggle("Also animate dialogs, sheets and floating panels", isOn: $store.settings.animateDialogs)
                     Text("Off by default: only standard document windows vanish with style.")
@@ -308,7 +318,7 @@ struct GeneralPage: View {
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
-            .frame(minHeight: 420)
+            .frame(minHeight: 560)
         }
         .onAppear { launchAtLogin = LoginItem.isEnabled }
     }

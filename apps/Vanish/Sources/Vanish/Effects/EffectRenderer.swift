@@ -170,7 +170,7 @@ enum EffectRenderer {
         let r = c.rect
         let d = c.duration
         let area = max(r.width * r.height, 1)
-        let tile = max(6, (area / 2200).squareRoot().rounded(.up))
+        let tile = max(6, (area / 1800).squareRoot().rounded(.up))
         let cols = Int((r.width / tile).rounded(.up))
         let rows = Int((r.height / tile).rounded(.up))
         let sweep = d * 0.55

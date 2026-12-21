@@ -54,25 +54,39 @@ final class OverlayController {
         if let target = target {
             localTarget = CGPoint(x: target.x - screenFrame.minX, y: screenFrame.maxY - target.y)
         }
-        let context = EffectContext(canvas: canvas,
-                                    image: image,
-                                    rect: local,
-                                    duration: duration,
-                                    target: localTarget,
-                                    scale: screen.backingScaleFactor,
-                                    bounds: view.bounds,
-                                    now: CACurrentMediaTime() + 0.01)
+        // Put the still image up immediately so there is no gap while the
+        // (possibly thousands of) effect layers are built on the next turn.
+        let cover = CALayer()
+        cover.frame = local
+        cover.contents = image
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let total = EffectRenderer.run(style, context)
+        canvas.addSublayer(cover)
         CATransaction.commit()
-
         panel.orderFrontRegardless()
         active.append(panel)
-        mainAfter(min(max(total, 0.2), 6) + 0.1) { [weak self] in
-            panel.orderOut(nil)
-            panel.contentView = nil
-            self?.active.removeAll { $0 === panel }
+        let scale = screen.backingScaleFactor
+        let bounds = view.bounds
+
+        mainAsync {
+            let context = EffectContext(canvas: canvas,
+                                        image: image,
+                                        rect: local,
+                                        duration: duration,
+                                        target: localTarget,
+                                        scale: scale,
+                                        bounds: bounds,
+                                        now: CACurrentMediaTime() + 0.01)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let total = EffectRenderer.run(style, context)
+            cover.removeFromSuperlayer()
+            CATransaction.commit()
+            mainAfter(min(max(total, 0.2), 6) + 0.1) {
+                panel.orderOut(nil)
+                panel.contentView = nil
+                OverlayController.shared.active.removeAll { $0 === panel }
+            }
         }
     }
 }
