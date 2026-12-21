@@ -1,7 +1,7 @@
-# Dogear: PASSED
+# Dogear: FAILED
 branch: app/Dogear
-commit: c68411d229f06b11fccdbb8d91c55a7986446f56
-date: 2026-12-21T00:32:13Z
+commit: 0a754d9e1e2a36f61473c2568539b35d3e4c7d6a
+date: 2026-12-21T04:44:59Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,38 +12,29 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 4b58a25e97343d5fa4d4a7f328413235
+Build description signature: 77e0a2636579a0663ae6d99df6dfbed3
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/4b58a25e97343d5fa4d4a7f328413235.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/77e0a2636579a0663ae6d99df6dfbed3.xcbuilddata
 
-0%: Create build directory $(TARGET_BUILD_DIR)
-0%: Create build directory $(OBJROOT)
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/BrowserBridge.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/LibraryStore.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/Models.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/Search.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/SyncEngine.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/BrowserBridge.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/LibraryStore.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/Models.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/Search.stringsdata'
+Multiple commands produce '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/SyncEngine.stringsdata'
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
-0%: Create build directory $(TARGET_BUILD_DIR)/Release
-0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
-0%: Write Dogear_const_extract_protocols.json (x86_64)
-0%: Write Dogear.SwiftFileList (x86_64)
-0%: Write Dogear.LinkFileList (x86_64)
-0%: Write Dogear-OutputFileMap.json (x86_64)
-0%: Write Dogear_const_extract_protocols.json (arm64)
-0%: Write Dogear.SwiftFileList (arm64)
-0%: Write Dogear.LinkFileList (arm64)
-0%: Write Dogear-OutputFileMap.json (arm64)
-0%: Write Dogear.DependencyStaticMetadataFileList
-0%: Write Dogear.DependencyMetadataFileList
-51%: Planning Swift module Dogear (arm64)
-51%: Planning Swift module Dogear (x86_64)
-90%: Link Dogear (arm64)
-90%: Link Dogear (x86_64)
-98%: Create universal binary Dogear
-98%: Generate Dogear.dSYM for Dogear
-99%: Register execution policy exception for Dogear
-100%: Build succeeded
-Build complete!
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: replacing existing signature
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: valid on disk
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: satisfies its Designated Requirement
-Bundled /Users/runner/work/AppStore/AppStore/dist/Dogear.app
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/Models.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal arm64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/Search.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal arm64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/BrowserBridge.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal arm64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/LibraryStore.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal arm64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/arm64/SyncEngine.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal arm64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/Models.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal x86_64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/Search.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal x86_64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/BrowserBridge.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal x86_64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/LibraryStore.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal x86_64 com.apple.xcode.tools.swift.compiler
+duplicate output file '/Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/Dogear.build/Release/Dogear.build/Objects-normal/x86_64/SyncEngine.stringsdata' on task: SwiftDriver Compilation Requirements Dogear normal x86_64 com.apple.xcode.tools.swift.compiler
+Build failed
