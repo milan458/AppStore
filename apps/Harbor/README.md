@@ -4,7 +4,7 @@ Extra docks on every display, a library of live local widgets, and instant macOS
 
 - **Product spec, research and scope:** [SPEC.md](SPEC.md)
 - **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
-- **Version:** 1.1.0 (build 2). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2).
+- **Version:** 1.2.0 (build 3). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
 - **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`). Voice memos go to `~/Music/Harbor Memos/`.
 
 ## Build
@@ -115,6 +115,38 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - [ ] Turn off **Show previews for hidden apps**, hide an app with ⌘H, and hover it: no preview.
 - [ ] Right-click an app tile › **Don't Preview This App's Windows**: no previews for it. It now appears under "Never preview" in General, where − removes it.
 
+### 6b. New in v1.2 (dock behaviour)
+**Top dock and the notch** (Settings › Docks › a dock › Position: Screen edge **Top**, *Stay clear…* **off**)
+- [ ] On the MacBook's built-in display with alignment **Center**: the dock hangs from the very top. The notch band is solid black and blends into the camera housing, with small curved "ears" at the top corners; icons sit just below the notch line; bottom corners are rounded. No gap above it.
+- [ ] **Around the notch › Below the menu bar**: the dock moves down to sit just under the menu bar.
+- [ ] Alignment **Left** (dock doesn't reach the notch) or an external display: the dock is flush with the top edge, over the menu bar (the 4 pt "Distance from edge" still applies; set it to 0 for fully flush).
+- [ ] Click a widget on the top dock: its popover appears above the dock, not under it. Hover an app: the preview appears above everything. Open a menu-bar menu: it draws over the dock.
+- [ ] Turn *Stay clear of the macOS Dock and menu bar* back on: the dock sits below the menu bar as in v1.1.
+
+**Full-screen detection** (Behavior › *Hide when an app is full screen* on)
+- [ ] Open the Claude app (or any app whose window fills the display) **not** in full screen: the dock stays visible. Do the same with Chrome maximised (green button ⌥-click / double-click title bar): still visible.
+- [ ] Make Safari or Chrome **full screen** (green button or ⌃⌘F): the dock hides on that display only; leave full screen and it comes back within about a second.
+- [ ] With a full-screen app on another Space, swipe back to the desktop Space: docks there stay visible.
+- [ ] Repeat once with Accessibility **off** (System Settings › Privacy › Accessibility): full screen still hides docks; an app filling the display while the menu bar shows does not.
+
+**Swap with the macOS Dock** (macOS Dock on the bottom edge)
+- [ ] Docks › + › **Replace my Dock with widgets**. The macOS Dock restarts with auto-hide on, and the widget dock sits centred in its place.
+- [ ] Push the pointer to the bottom edge under the dock: the widget dock slides down and the macOS Dock rises. Use the Dock, then move the pointer up: the Dock hides and the widget dock slides back up about ½ s later.
+- [ ] Drag a file to the macOS Dock while it's up: the widget dock stays away until the drag ends.
+- [ ] Turn **Swap with the macOS Dock** off (Behavior tab): macOS Dock auto-hide goes back to how it was. Turn it on again, then **Quit Harbor** from the menu bar: Dock auto-hide is restored.
+- [ ] Crash test: with swap on, run `killall -9 Harbor` in Terminal (the Dock stays auto-hidden), then relaunch Harbor and turn swap off (or delete the dock): auto-hide goes back to your original setting.
+- [ ] Menu bar › hide all docks (⌃⌥⌘D) while swapping: macOS Dock auto-hide is restored; show them again and it's turned back on.
+
+**Sliding auto-hide**
+- [ ] Behavior › *Automatically hide and show* on a bottom, top, left and right dock: it slides off its edge (no fade) about ½ s after the pointer leaves, and slides back in when you push the pointer to that edge.
+- [ ] With an external display arranged next to the edge a side dock slides toward: the dock doesn't flash on the other display.
+- [ ] Collapse mode: touching the pill slides the dock out from its edge.
+
+**Scrolling wide dock**
+- [ ] Add enough items to a bottom dock that it would be wider than the screen (e.g. Items › Add Item › Copy Apps from macOS Dock twice, or set icon size 100). The dock stops at the screen width minus margins; moving the pointer left and right along it pans the row smoothly, with faded ends when more items lie beyond.
+- [ ] While panned, hover an app (magnification and label line up with the icon under the pointer), click it, open a widget popover (anchored to the right tile) and a window preview (above the right icon).
+- [ ] Same on a left- or right-edge dock with many items (pans vertically).
+
 ### 7. General
 - [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `harbor://` URLs.
 - [ ] Quit and relaunch: docks, items, presets and widget data all come back.
@@ -132,4 +164,5 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - **Desktop Icons / Hidden Files** restart Finder, and **Hide Dock** restarts the Dock.
 - **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, GitHub, Linear, Plausible…), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
 - **v1.1 risks:** Voice Memo needs the audio-input entitlement once Harbor is signed with the hardened runtime. Desktop widget mode relies on window levels, which Stage Manager may treat differently. Bluetooth levels depend on what `ioreg` and `system_profiler` report on each macOS version. Screenshots on the Desktop need Desktop folder access (macOS asks once).
+- **v1.2 risks:** the full-screen check without Accessibility relies on seeing the menu bar's or status items' windows in the window list; with "Automatically hide and show the menu bar" set to Always, an app filling the display counts as full screen. Swap mode's Dock region without Accessibility is estimated from the Dock's icon size across the whole display width. The notch-hang band is drawn in Harbor's window above the menu bar, so menu-bar items under a wide hanging dock are covered (use *Below the menu bar*, or a narrower dock, if that matters).
 - Built and CI-compiled on Linux without running it on a Mac, so the first real run is Milan's morning test. UI spacing may need polish.

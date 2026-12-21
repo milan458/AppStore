@@ -103,6 +103,13 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
 
 // MARK: - Dock configuration
 
+/// v1.2: what a top-edge dock does where it meets the camera notch.
+enum NotchMode: String, Codable, CaseIterable, Identifiable {
+    case hang, belowMenuBar
+    var id: String { rawValue }
+    var title: String { self == .hang ? "Hang from notch" : "Below the menu bar" }
+}
+
 enum DockPlacement: String, Codable, CaseIterable, Identifiable {
     case edge, floating
     var id: String { rawValue }
@@ -214,6 +221,11 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var collapse = false
     /// v1.1: sit at desktop level, behind every window (a widget board on the wallpaper).
     var desktopLevel = false
+    // v1.2 dock behaviour
+    /// Top edge on a notched display: hang from the notch, or sit below the menu bar.
+    var notchMode: NotchMode = .hang
+    /// Bottom edge: take the macOS Dock's place and slide away when it rises.
+    var swapWithSystemDock = false
 
     init() {}
 
@@ -224,6 +236,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case magnification, magnificationScale, showLabels, indicator
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
+        case notchMode, swapWithSystemDock
     }
 
     init(from decoder: Decoder) throws {
@@ -267,11 +280,18 @@ struct DockConfig: Codable, Identifiable, Equatable {
         alwaysOnTop = c.value(.alwaysOnTop, d.alwaysOnTop)
         collapse = c.value(.collapse, d.collapse)
         desktopLevel = c.value(.desktopLevel, d.desktopLevel)
+        notchMode = c.value(.notchMode, d.notchMode)
+        swapWithSystemDock = c.value(.swapWithSystemDock, d.swapWithSystemDock)
     }
 
     /// Orientation of the item row.
     var isVertical: Bool {
         placement == .edge ? edge.isVertical : floatVertical
+    }
+
+    /// v1.2: swap mode only applies to bottom-edge docks.
+    var swapsWithSystemDock: Bool {
+        swapWithSystemDock && placement == .edge && edge == .bottom
     }
 }
 

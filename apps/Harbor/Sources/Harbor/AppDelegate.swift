@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PresetManager.shared.ensureBackup()
 
         menuBar = MenuBarController()
+        SystemDockSwap.shared.recoverOnLaunch()
         DockManager.shared.start()
         BadgeService.shared.start()
         ClipboardStore.shared.start()
@@ -42,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        SystemDockSwap.shared.restoreForQuit()
         HarborStore.shared.saveNow()
     }
 

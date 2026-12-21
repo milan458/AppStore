@@ -18,7 +18,7 @@ struct DockRootView: View {
             }
             dockBody(m)
                 .opacity(model.collapsed ? 0 : 1)
-                .scaleEffect(model.collapsed ? 0.92 : 1, anchor: collapseAnchor(m.anchor))
+                .offset(model.collapsed ? DockSlide.collapseOffset(m) : .zero) // v1.2: slide in from the edge
                 .allowsHitTesting(!model.collapsed)
         }
         .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
@@ -39,9 +39,7 @@ struct DockRootView: View {
     private func dockBody(_ m: DockMetrics) -> some View {
         ZStack(alignment: .topLeading) {
             Color.clear
-            DockBackgroundView(config: model.config, targeted: model.dropTargeted)
-                .frame(width: m.bandRect.width, height: m.bandRect.height)
-                .offset(x: m.bandRect.minX, y: m.bandRect.minY)
+            DockBandBackground(config: model.config, targeted: model.dropTargeted, metrics: m) // v1.2: notch hang
                 .gesture(
                     DragGesture(minimumDistance: 2, coordinateSpace: .global)
                         .onChanged { _ in
@@ -65,6 +63,7 @@ struct DockRootView: View {
                     }
                     return true
                 }
+            ZStack(alignment: .topLeading) { // v1.2 scrolling wide dock: tiles clipped to the band
             ForEach(model.items) { display in
                 if let rect = m.itemRects[display.id] {
                     DockTileView(display: display, model: model)
@@ -73,6 +72,9 @@ struct DockRootView: View {
                         .zIndex(model.hoveredID == display.id ? 10 : 0)
                 }
             }
+            }
+            .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
+            .mask(alignment: .topLeading) { DockScrollMask(metrics: m) } // v1.2 end
         }
         .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
     }
