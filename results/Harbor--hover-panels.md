@@ -1,12 +1,10 @@
 # Harbor--hover-panels: PASSED
 branch: app/Harbor--hover-panels
-commit: e6b07c7240451a8ed1d583a1fe914df3160353c8
-date: 2026-12-22T12:29:44Z
+commit: 676399e71df1afd09e9cad9d637c5f572bf8ece4
+date: 2026-12-22T13:24:12Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:95:83: warning: main actor-isolated property 'page' can not be referenced from a nonisolated context
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:95:96: warning: main actor-isolated property 'page' can not be referenced from a nonisolated context
 
 ## Log tail
 0%: Compute target dependency graph
@@ -14,13 +12,13 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: a5a9fd4b2d60553c81e83144906f9c40
+Build description signature: cf0497a0aa08f231f9cf2f429ea6c4b4
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/a5a9fd4b2d60553c81e83144906f9c40.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/cf0497a0aa08f231f9cf2f429ea6c4b4.xcbuilddata
 
-0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
+0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
@@ -38,37 +36,7 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write Harbor.DependencyMetadataFileList
 51%: Planning Swift module Harbor (x86_64)
 51%: Planning Swift module Harbor (arm64)
-main actor-isolated property 'page' can not be referenced from a nonisolated context
-main actor-isolated property 'page' can not be referenced from a nonisolated context
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:95:83: warning: main actor-isolated property 'page' can not be referenced from a nonisolated context
-    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.page.id == b.page.id }
-                                                                                  ^
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:93:9: note: property declared here
-    let page: DockFlyoutModel.Page
-        ^
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:95:96: warning: main actor-isolated property 'page' can not be referenced from a nonisolated context
-    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.page.id == b.page.id }
-                                                                                               ^
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:93:9: note: property declared here
-    let page: DockFlyoutModel.Page
-        ^
-
 92%: Link Harbor (x86_64)
-main actor-isolated property 'page' can not be referenced from a nonisolated context
-main actor-isolated property 'page' can not be referenced from a nonisolated context
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:95:83: warning: main actor-isolated property 'page' can not be referenced from a nonisolated context
-    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.page.id == b.page.id }
-                                                                                  ^
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:93:9: note: property declared here
-    let page: DockFlyoutModel.Page
-        ^
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:95:96: warning: main actor-isolated property 'page' can not be referenced from a nonisolated context
-    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.page.id == b.page.id }
-                                                                                               ^
-/Users/runner/work/AppStore/AppStore/apps/Harbor/Sources/Harbor/Dock/DockFlyout.swift:93:9: note: property declared here
-    let page: DockFlyoutModel.Page
-        ^
-
 95%: Link Harbor (arm64)
 98%: Create universal binary Harbor
 98%: Generate Harbor.dSYM for Harbor
