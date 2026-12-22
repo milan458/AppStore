@@ -126,12 +126,12 @@ struct LiquidState: Equatable {
         return CGRect(x: x0, y: y0, width: ((x1 - x0) / c).rounded(.up) * c, height: ((y1 - y0) / c).rounded(.up) * c)
     }
 
-    /// What may be painted: beside the band, plus the one-point rim that carries the outline on.
+    /// What may be painted: beside the band, plus a two-point rim that hides the dock's own border.
     /// The tiles are in the dock's own window underneath, so the band itself has to stay clear.
     func paintable(in region: CGRect) -> Path {
         let inner = Path(region.insetBy(dx: LiquidState.cell * 2, dy: LiquidState.cell * 2))
         guard let band = band else { return Path(region) }
-        let hole = RoundedRectangle(cornerRadius: max(0, bandRadius - 1), style: .continuous).path(in: band.insetBy(dx: 1, dy: 1))
+        let hole = RoundedRectangle(cornerRadius: max(0, bandRadius - 2), style: .continuous).path(in: band.insetBy(dx: 2, dy: 2))
         return inner.subtracting(hole)
     }
 
@@ -271,14 +271,10 @@ struct LiquidSurface: View {
     var body: some View {
         let shift = CGAffineTransform(translationX: -region.minX, y: -region.minY)
         let outline = path.applying(shift)
-        let f = state.frame
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: state.radius, style: .continuous)
-                .fill(HarborTheme.panelBackground(theme))
-                .shadow(color: .black.opacity(0.32), radius: 13, y: 4)
-                .frame(width: max(1, f.width), height: max(1, f.height))
-                .offset(x: f.minX - region.minX, y: f.minY - region.minY)
+            // The shadow comes from the outline itself, so it bends with it.
             outline.fill(HarborTheme.panelBackground(theme))
+                .shadow(color: .black.opacity(0.32), radius: 13, y: 4)
             outline.stroke(HarborTheme.panelBorder(theme), lineWidth: 1)
         }
         .frame(width: region.width, height: region.height, alignment: .topLeading)
