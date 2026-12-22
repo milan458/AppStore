@@ -78,6 +78,32 @@ jobs:
           ./scripts/bundle-app.sh "${{ matrix.app }}" 2>&1 | tee -a build.log
         continue-on-error: true
 
+      # Apps with a debug-only snapshot renderer: images of every theme in light and dark mode.
+      - name: Render UI snapshots
+        if: steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[snapshots]')
+        timeout-minutes: 15
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          [ -f "Sources/${{ matrix.app }}/Debug/SnapshotRenderer.swift" ] || exit 0
+          swift build 2>&1 | tail -20
+          export HARBOR_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" HARBOR_DATA_DIR="$RUNNER_TEMP/snapshot-data"
+          "$(swift build --show-bin-path)/${{ matrix.app }}" &
+          pid=$!
+          for i in $(seq 1 80); do kill -0 $pid 2>/dev/null || break; sleep 5; done
+          kill $pid 2>/dev/null || true
+          sw_vers; ls "$HARBOR_SNAPSHOT_DIR" | wc -l
+        continue-on-error: true
+
+      - name: Upload UI snapshots
+        if: contains(github.event.head_commit.message, '[snapshots]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots-${{ matrix.app }}
+          path: ${{ runner.temp }}/snapshots/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+        continue-on-error: true
+
       - name: Publish prerelease
         if: steps.bundle.outcome == 'success'
         env:

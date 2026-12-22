@@ -5,6 +5,13 @@ enum Persistence {
     static let bundleID = "com.inertiaprojects.harbor"
 
     static var directory: URL {
+        #if DEBUG
+        // Snapshot runs use throwaway sample data instead of the user's files.
+        if let path = ProcessInfo.processInfo.environment["HARBOR_DATA_DIR"], !path.isEmpty {
+            try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        #endif
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         let dir = base.appendingPathComponent(bundleID, isDirectory: true)

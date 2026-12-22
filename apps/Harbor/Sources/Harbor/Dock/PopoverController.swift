@@ -22,15 +22,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         // v1.3: popovers use the theme's panel colour (#16171B on Dark Glass) with a 1 px
         // hairline, tabular digits throughout, and the theme's light or dark appearance.
         let theme = HarborStore.shared.state.widgets.theme
-        let root = view
-            .monospacedDigit()
-            .frame(width: size.width, height: size.height)
-            .background(HarborTheme.panelBackground(theme))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1)
-                .allowsHitTesting(false))
-            .environment(\.colorScheme, HarborTheme.colorScheme(theme))
-        let host = NSHostingController(rootView: root)
+        let host = NSHostingController(rootView: PopoverController.themed(view, size: size, theme: theme))
         p.appearance = HarborTheme.appearance(theme)
         p.contentViewController = host
         p.contentSize = NSSize(width: size.width, height: size.height)
@@ -56,6 +48,18 @@ final class PopoverController: NSObject, NSPopoverDelegate {
                 PopoverController.shared.close()
             }
         }
+    }
+
+    /// The panel every popover's content sits on.
+    static func themed<V: View>(_ view: V, size: CGSize, theme: HarborThemeID) -> some View {
+        view
+            .monospacedDigit()
+            .frame(width: size.width, height: size.height)
+            .background(HarborTheme.panelBackground(theme))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1)
+                .allowsHitTesting(false))
+            .environment(\.colorScheme, HarborTheme.colorScheme(theme))
     }
 
     /// v1.2: keeps the open popover above a dock that sits above the menu bar.
