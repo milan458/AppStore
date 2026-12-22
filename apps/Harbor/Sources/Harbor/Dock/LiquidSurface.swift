@@ -34,6 +34,27 @@ struct LiquidSpring {
     var settled: Bool { abs(value - target) < 0.1 && abs(velocity) < 2 }
 }
 
+/// A pair of small swells running along the dock's surface, away from where a panel broke
+/// through it or sank back in.
+struct LiquidRipple: Equatable {
+    /// Where on the band it starts, along the dock.
+    var origin: CGFloat
+    /// Half the width of whatever disturbed the surface.
+    var start: CGFloat
+    var age: CGFloat = 0
+
+    static let life: CGFloat = 0.8
+
+    var reach: CGFloat { start + 300 * max(0, age) }
+
+    func height(at along: CGFloat) -> CGFloat {
+        guard age > 0 else { return 0 }
+        let x = (abs(along - origin) - reach) / 20
+        guard abs(x) < 3 else { return 0 }
+        return 9 * exp(-age / 0.3) * min(1, age / 0.06) * exp(-x * x)
+    }
+}
+
 /// Everything needed to draw the surface. Rects have their origin at the display's top-left corner.
 struct LiquidState: Equatable {
     /// The panel's own rect: what its content is laid out in.
@@ -47,6 +68,13 @@ struct LiquidState: Equatable {
     var pull: CGFloat = 32
     /// Rounding of the panel's far corners: fast liquid has a domed front.
     var radius: CGFloat = 20
+    /// How far the panel's far end trails behind its base when it moves along the dock.
+    var lean: CGFloat = 0
+    /// The wave across the far end: one side up, the other down.
+    var slosh: CGFloat = 0
+    /// How far the sides bulge. The far end sinks as they do, so the liquid keeps its volume.
+    var belly: CGFloat = 0
+    var ripples: [LiquidRipple] = []
 
     static let cell: CGFloat = 4
     private static let overlap: CGFloat = 16
@@ -69,8 +97,8 @@ struct LiquidState: Equatable {
     var region: CGRect {
         let b = body
         var x0 = b.minX, x1 = b.maxX, y0 = b.minY, y1 = b.maxY
-        let along = pull + 24
-        let out: CGFloat = 36
+        let along = pull + 28 + abs(lean) + abs(belly)
+        let out = 36 + abs(slosh) + abs(belly)
         if let band = band {
             switch side {
             case .bottom: (y0, y1) = (min(y0, band.minY) - out, band.minY + 20)
@@ -79,6 +107,16 @@ struct LiquidState: Equatable {
             case .right: (x0, x1) = (min(x0, band.minX) - out, band.minX + 20)
             }
             if side.isVertical { y0 -= along; y1 += along } else { x0 -= along; x1 += along }
+            for r in ripples where r.age > 0 {
+                let low = r.origin - r.reach - 64, high = r.origin + r.reach + 64
+                if side.isVertical {
+                    y0 = min(y0, max(low, band.minY - 16))
+                    y1 = max(y1, min(high, band.maxY + 16))
+                } else {
+                    x0 = min(x0, max(low, band.minX - 16))
+                    x1 = max(x1, min(high, band.maxX + 16))
+                }
+            }
         } else {
             x0 -= out; x1 += out; y0 -= out; y1 += out
         }
@@ -108,6 +146,46 @@ struct LiquidState: Equatable {
         return min(max(qx, qy), 0) + (ox * ox + oy * oy).squareRoot() - c
     }
 
+    /// Where a point would be if the panel weren't wobbling: the field is bent instead of the shape.
+    private func unbent(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        guard let band = band else { return CGPoint(x: x, y: y) }
+        // `out` runs from the dock's surface to the panel's far end, `along` along the dock.
+        let out: CGFloat, depth: CGFloat
+        switch side {
+        case .bottom: (out, depth) = (band.minY - y, band.minY - frame.minY)
+        case .top: (out, depth) = (y - band.maxY, frame.maxY - band.maxY)
+        case .left: (out, depth) = (x - band.maxX, frame.maxX - band.maxX)
+        case .right: (out, depth) = (band.minX - x, band.minX - frame.minX)
+        }
+        guard out > 0, depth > 1 else { return CGPoint(x: x, y: y) }
+        let along = side.isVertical ? y : x
+        let mid = side.isVertical ? frame.midY : frame.midX
+        let half = max(8, (side.isVertical ? frame.height : frame.width) / 2)
+        // A low swell has nothing to wobble yet.
+        let strength = min(1, depth / 140)
+        let v = min(1, out / depth)
+        let u = min(1.2, max(-1.2, (along - mid) / half))
+        let rise = strength * v * (slosh * sin(2.2 * u) - 0.9 * belly * (1 - u * u))
+        let wide = max(4, half + strength * belly * sin(.pi * v))
+        let a = mid + (along - mid - strength * lean * v * v) * half / wide
+        switch side {
+        case .bottom: return CGPoint(x: a, y: y + rise)
+        case .top: return CGPoint(x: a, y: y - rise)
+        case .left: return CGPoint(x: x - rise, y: a)
+        case .right: return CGPoint(x: x + rise, y: a)
+        }
+    }
+
+    /// How much the ripples lift the dock's surface at a point; nothing at its rounded ends.
+    private func swell(_ x: CGFloat, _ y: CGFloat, _ band: CGRect) -> CGFloat {
+        if ripples.isEmpty { return 0 }
+        let along = side.isVertical ? y : x
+        let end = side.isVertical ? min(y - band.minY, band.maxY - y) : min(x - band.minX, band.maxX - x)
+        let room = min(1, max(0, (end - bandRadius) / 30))
+        if room == 0 { return 0 }
+        return room * ripples.reduce(0) { $0 + $1.height(at: along) }
+    }
+
     /// The zero line of the joined field (marching squares).
     func outline(in region: CGRect) -> Path {
         let c = LiquidState.cell
@@ -116,15 +194,17 @@ struct LiquidState: Equatable {
         let w = nx + 1
         let panel = body
         let k = max(1, pull)
+        let wobbling = band != nil && abs(lean) + abs(slosh) + abs(belly) > 0.05
         var field = [CGFloat](repeating: 1, count: w * (ny + 1))
         // The outermost points stay "outside", so every line closes.
         for j in 1..<ny {
             let y = region.minY + CGFloat(j) * c
             for i in 1..<nx {
                 let x = region.minX + CGFloat(i) * c
-                var d = LiquidState.distance(x, y, panel, radius)
+                let p = wobbling ? unbent(x, y) : CGPoint(x: x, y: y)
+                var d = LiquidState.distance(p.x, p.y, panel, radius)
                 if let band = band {
-                    let e = LiquidState.distance(x, y, band, bandRadius)
+                    let e = LiquidState.distance(x, y, band, bandRadius) - swell(x, y, band)
                     let h = max(k - abs(d - e), 0) / k
                     d = min(d, e) - h * h * k / 4
                 }
@@ -184,11 +264,13 @@ struct LiquidState: Equatable {
 struct LiquidSurface: View {
     let state: LiquidState
     let theme: HarborThemeID
+    /// `state.outline(in: region)`, worked out once per frame and shared with the content's mask.
+    let region: CGRect
+    let path: Path
 
     var body: some View {
-        let region = state.region
         let shift = CGAffineTransform(translationX: -region.minX, y: -region.minY)
-        let outline = state.outline(in: region).applying(shift)
+        let outline = path.applying(shift)
         let f = state.frame
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: state.radius, style: .continuous)

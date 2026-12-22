@@ -4,7 +4,7 @@ Extra docks on every display, a library of live widgets (all local, except the o
 
 - **Product spec, research and scope:** [SPEC.md](SPEC.md)
 - **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
-- **Version:** 1.7.0 (build 8). v1.7 liquid panels: [SPEC.md §14](SPEC.md#14-v17-liquid-panels-version-170-build-8). v1.6 hover panels and Quick Add: [SPEC.md §13](SPEC.md#13-v16-hover-panels-and-quick-add-version-160-build-7). v1.5 widgets and icons: [SPEC.md §12](SPEC.md#12-v15-more-widgets-themed-with-harbors-own-icons-version-150-build-6). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
+- **Version:** 1.7.1 (build 9). v1.7 liquid panels: [SPEC.md §14](SPEC.md#14-v17-liquid-panels-version-170-build-8). v1.6 hover panels and Quick Add: [SPEC.md §13](SPEC.md#13-v16-hover-panels-and-quick-add-version-160-build-7). v1.5 widgets and icons: [SPEC.md §12](SPEC.md#12-v15-more-widgets-themed-with-harbors-own-icons-version-150-build-6). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
 - **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`; v1.4 adds `github-cache.json` and `github-avatar.png`, never the token). Voice memos go to `~/Music/Harbor Memos/`.
 
 ## Build
@@ -151,6 +151,7 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 
 - [ ] Point at a widget: the dock's surface swells, rises as a rounded drop and settles into the panel. The panel's base curves into the dock with no gap or line between them.
 - [ ] Move along the dock: the panel stretches towards the next widget and its far side follows. Move away, or away and quickly back: it is drawn into the dock, or turns round without jumping.
+- [ ] It wobbles: the top overshoots and settles, the sides bulge and draw in, the panel leans and sloshes when it moves sideways, and small ripples run along the dock when a panel rises or sinks.
 - [ ] Tiles stay visible and clickable while a panel is open, on every theme and on bottom, left, right and top docks.
 - [ ] With **Reduce Motion** on, panels fade in place. With an invisible dock background they float beside the dock.
 

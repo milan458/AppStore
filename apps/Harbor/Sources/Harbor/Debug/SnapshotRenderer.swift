@@ -246,7 +246,7 @@ enum SnapshotRenderer {
         guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { return }
         let film = Process()
         film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        film.arguments = ["-x", "-V", "28", folder.appendingPathComponent("liquid.mov").path]
+        film.arguments = ["-x", "-V", "30", folder.appendingPathComponent("liquid.mov").path]
         try? film.run()
         await wait(2)
         for speed in [1.0, 0.25] {
@@ -258,7 +258,7 @@ enum SnapshotRenderer {
                 await wait(hold)
             }
             DockManager.debugMouse = away
-            await wait(speed == 1 ? 1.3 : 2.5)
+            await wait(speed == 1 ? 1.6 : 4)
         }
         film.waitUntilExit()
         HarborMotion.speed = 1

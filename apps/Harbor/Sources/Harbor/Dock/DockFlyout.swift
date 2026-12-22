@@ -52,9 +52,11 @@ struct DockFlyoutView: View {
 
     var body: some View {
         let f = model.surface.frame
+        let region = model.surface.region
+        let outline = model.surface.outline(in: region)
         ZStack(alignment: .topLeading) {
             Color.clear
-            LiquidSurface(state: model.surface, theme: model.theme)
+            LiquidSurface(state: model.surface, theme: model.theme, region: region, path: outline)
                 .opacity(model.visible || !model.surfaceFades ? 1 : 0)
             // The content rides on the panel's far edge, so it rises out of the dock with it.
             ZStack(alignment: farEdge) {
@@ -69,13 +71,23 @@ struct DockFlyoutView: View {
                 }
             }
             .frame(width: max(1, f.width), height: max(1, f.height), alignment: farEdge)
-            .clipShape(RoundedRectangle(cornerRadius: max(HarborTheme.tileRadius, model.surface.radius - 4), style: .continuous))
+            // Swaying content stays inside the liquid, whatever shape that has right now.
+            .offset(drift)
+            .mask(alignment: .topLeading) {
+                outline.applying(CGAffineTransform(translationX: -f.minX, y: -f.minY)).fill(Color.black)
+            }
             .opacity(model.visible ? 1 : 0)
             .offset(x: f.minX, y: f.minY)
         }
         .monospacedDigit()
         .environment(\.colorScheme, HarborTheme.colorScheme(model.theme))
         .ignoresSafeArea()
+    }
+
+    /// The content follows the liquid's sway, but less than its far end does.
+    private var drift: CGSize {
+        let sway = model.surface.lean * 0.5
+        return model.surface.side.isVertical ? CGSize(width: 0, height: sway) : CGSize(width: sway, height: 0)
     }
 
     private var farEdge: Alignment {
@@ -163,6 +175,9 @@ final class DockFlyout {
     /// The dock whose surface the panel is part of; nil while it floats.
     private weak var joinedDock: DockViewModel?
     private var minX = LiquidSpring(), maxX = LiquidSpring(), minY = LiquidSpring(), maxY = LiquidSpring()
+    /// Loose springs that trail the panel's movement and ring on after it stops.
+    private var lean = LiquidSpring(), slosh = LiquidSpring(), belly = LiquidSpring()
+    private var ripples: [LiquidRipple] = []
     private lazy var ticker = FrameTicker { [weak self] dt in self?.advance(dt) }
     private var lastInside = Date()
     private var monitors: [Any] = []
@@ -313,6 +328,10 @@ final class DockFlyout {
         maxX.jump(to: r.maxX)
         minY.jump(to: r.minY)
         maxY.jump(to: r.maxY)
+        lean.jump(to: 0)
+        slosh.jump(to: 0)
+        belly.jump(to: 0)
+        ripples = []
         ticker.stop()
         publish()
     }
@@ -327,33 +346,54 @@ final class DockFlyout {
         // Along the dock: rising, the column spreads after it has broken out; moving sideways,
         // the leading side runs ahead and the other one is dragged after it.
         let ahead = vertical ? r.midY > (minY.value + maxY.value) / 2 : r.midX > (minX.value + maxX.value) / 2
-        let low: CGFloat = opening ? 0.44 : (ahead ? 0.46 : 0.30)
-        let high: CGFloat = opening ? 0.44 : (ahead ? 0.30 : 0.46)
-        let away: CGFloat = 0.36
+        let low: CGFloat = opening ? 0.50 : (ahead ? 0.52 : 0.32)
+        let high: CGFloat = opening ? 0.50 : (ahead ? 0.32 : 0.52)
+        let away: CGFloat = 0.42
+        // The surface is disturbed a moment later, once the panel has broken through it.
+        if opening { ripple(delay: 0.05) }
         if vertical {
-            minY.aim(at: r.minY, response: low, damping: 0.78)
-            maxY.aim(at: r.maxY, response: high, damping: 0.78)
-            minX.aim(at: r.minX, response: away, damping: model.surface.side == .left ? 1 : 0.7)
-            maxX.aim(at: r.maxX, response: away, damping: model.surface.side == .left ? 0.7 : 1)
+            minY.aim(at: r.minY, response: low, damping: 0.68)
+            maxY.aim(at: r.maxY, response: high, damping: 0.68)
+            minX.aim(at: r.minX, response: away, damping: model.surface.side == .left ? 1 : 0.62)
+            maxX.aim(at: r.maxX, response: away, damping: model.surface.side == .left ? 0.62 : 1)
         } else {
-            minX.aim(at: r.minX, response: low, damping: 0.78)
-            maxX.aim(at: r.maxX, response: high, damping: 0.78)
-            minY.aim(at: r.minY, response: away, damping: model.surface.side == .bottom ? 0.7 : 1)
-            maxY.aim(at: r.maxY, response: away, damping: model.surface.side == .bottom ? 1 : 0.7)
+            minX.aim(at: r.minX, response: low, damping: 0.68)
+            maxX.aim(at: r.maxX, response: high, damping: 0.68)
+            minY.aim(at: r.minY, response: away, damping: model.surface.side == .bottom ? 0.62 : 1)
+            maxY.aim(at: r.maxY, response: away, damping: model.surface.side == .bottom ? 1 : 0.62)
         }
         if let view = panel?.contentView { ticker.start(in: view) }
     }
 
     private func drain(to rect: NSRect) {
         let r = local(rect)
-        minX.aim(at: r.minX, response: 0.26, damping: 1)
-        maxX.aim(at: r.maxX, response: 0.26, damping: 1)
-        minY.aim(at: r.minY, response: 0.24, damping: 1)
-        maxY.aim(at: r.maxY, response: 0.24, damping: 1)
+        minX.aim(at: r.minX, response: 0.28, damping: 1)
+        maxX.aim(at: r.maxX, response: 0.28, damping: 1)
+        minY.aim(at: r.minY, response: 0.28, damping: 1)
+        maxY.aim(at: r.maxY, response: 0.28, damping: 1)
+        ripple(delay: 0.17)
         if let view = panel?.contentView { ticker.start(in: view) }
     }
 
+    private func ripple(delay: CGFloat) {
+        guard joinedDock != nil else { return }
+        let r = local(tileRect)
+        let vertical = model.surface.side.isVertical
+        ripples.append(LiquidRipple(origin: vertical ? r.midY : r.midX, start: (vertical ? r.height : r.width) * 0.3, age: -delay))
+    }
+
+    /// How fast the panel moves along the dock, and away from it.
+    private var flowSpeed: (along: CGFloat, away: CGFloat) {
+        switch model.surface.side {
+        case .bottom: return ((minX.velocity + maxX.velocity) / 2, -minY.velocity)
+        case .top: return ((minX.velocity + maxX.velocity) / 2, maxY.velocity)
+        case .left: return ((minY.velocity + maxY.velocity) / 2, maxX.velocity)
+        case .right: return ((minY.velocity + maxY.velocity) / 2, -minX.velocity)
+        }
+    }
+
     private func advance(_ dt: CGFloat) {
+        let joined = joinedDock != nil
         var left = dt * CGFloat(HarborMotion.speed)
         while left > 0 {
             let step = min(left, 1 / 240)
@@ -361,9 +401,24 @@ final class DockFlyout {
             maxX.step(step)
             minY.step(step)
             maxY.step(step)
+            if joined {
+                let speed = flowSpeed
+                lean.aim(at: min(24, max(-24, -speed.along * 0.026)), response: 0.44, damping: 0.22)
+                slosh.aim(at: min(18, max(-18, -speed.along * 0.020)), response: 0.56, damping: 0.18)
+                belly.aim(at: min(20, max(-12, -speed.away * 0.009)), response: 0.38, damping: 0.2)
+                lean.step(step)
+                slosh.step(step)
+                belly.step(step)
+                for i in ripples.indices { ripples[i].age += step }
+            }
             left -= step
         }
-        if minX.settled && maxX.settled && minY.settled && maxY.settled {
+        ripples.removeAll { $0.age > LiquidRipple.life }
+        if minX.settled && maxX.settled && minY.settled && maxY.settled
+            && lean.settled && slosh.settled && belly.settled && ripples.isEmpty {
+            lean.jump(to: 0)
+            slosh.jump(to: 0)
+            belly.jump(to: 0)
             minX.jump(to: minX.target)
             maxX.jump(to: maxX.target)
             minY.jump(to: minY.target)
@@ -377,14 +432,12 @@ final class DockFlyout {
         var s = model.surface
         s.frame = CGRect(x: minX.value, y: minY.value, width: max(1, maxX.value - minX.value), height: max(1, maxY.value - minY.value))
         // Fast liquid clings to the dock more than still liquid does.
-        let speed: CGFloat
-        switch s.side {
-        case .bottom: speed = abs(minY.velocity)
-        case .top: speed = abs(maxY.velocity)
-        case .left: speed = abs(maxX.velocity)
-        case .right: speed = abs(minX.velocity)
-        }
-        s.pull = restingPull + min(26, speed * 0.014)
+        let speed = abs(flowSpeed.away)
+        s.lean = lean.value
+        s.slosh = slosh.value
+        s.belly = belly.value
+        s.ripples = ripples
+        s.pull = restingPull + min(34, speed * 0.014)
         // Its front is a dome that flattens out as it comes to rest.
         s.radius = 20 + (s.band == nil ? 0 : min(110, speed * 0.045))
         if s != model.surface { model.surface = s }
@@ -484,7 +537,7 @@ final class DockFlyout {
         let calm = HarborMotion.reduced
         withAnimation(HarborMotion.ease(model.surfaceFades ? 0.18 : 0.08)) { model.visible = false }
         if !calm { drain(to: seed(tileRect, side: model.surface.side)) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (model.surfaceFades ? 0.2 : 0.32) / HarborMotion.speed) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (model.surfaceFades ? 0.2 : 0.95) / HarborMotion.speed) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self = self, self.generation == current else { return }
                 self.ticker.stop()
