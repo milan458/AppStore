@@ -198,6 +198,7 @@ final class DockManager {
         for controller in controllers.values {
             controller.setFullscreenHidden(fullscreen.contains(controller.screenID))
         }
+        BigWindows.update(Array(controllers.values), fullscreen: fullscreen)
     }
 
     /// v1.2: real full-screen detection lives in `FullScreenDetector` (DockBehavior.swift).

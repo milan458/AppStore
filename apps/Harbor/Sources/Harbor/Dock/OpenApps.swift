@@ -191,6 +191,9 @@ final class MinimizedWindows: ObservableObject {
     /// Called once a second while a dock shows minimised windows. Asking every app can be slow,
     /// so it happens off the main thread.
     func refresh() {
+        #if DEBUG
+        if debugFixed { return }
+        #endif
         guard WindowAX.isTrusted else {
             if !entries.isEmpty { entries = [] }
             return
@@ -250,7 +253,12 @@ final class MinimizedWindows: ObservableObject {
     }
 
     #if DEBUG
-    func debugSet(_ list: [Entry]) { entries = list }
+    /// Sample windows for the snapshot run; an empty list goes back to real ones.
+    private var debugFixed = false
+    func debugSet(_ list: [Entry]) {
+        debugFixed = !list.isEmpty
+        entries = list
+    }
     #endif
 }
 

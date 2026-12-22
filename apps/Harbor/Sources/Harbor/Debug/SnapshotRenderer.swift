@@ -21,13 +21,14 @@ enum SnapshotRenderer {
             await wait(3)
             quickAddChecks()
             await hoverPanels()
+            await dockChecks()
             await run()
             NSApp.terminate(nil)
         }
         return true
     }
 
-    private static func wait(_ seconds: Double) async {
+    static func wait(_ seconds: Double) async {
         try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
 
@@ -218,7 +219,7 @@ enum SnapshotRenderer {
     }
 
     /// A colourful wallpaper, so the outline of dark panels can be seen.
-    private static func makeBackdrop(_ screen: NSScreen) -> NSWindow {
+    static func makeBackdrop(_ screen: NSScreen) -> NSWindow {
         let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.level = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
         window.isReleasedWhenClosed = false
@@ -277,7 +278,7 @@ enum SnapshotRenderer {
         return false
     }
 
-    private static func shootScreen(_ name: String) async {
+    static func shootScreen(_ name: String) async {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         process.arguments = ["-x", folder.appendingPathComponent(name + ".png").path]
@@ -287,7 +288,7 @@ enum SnapshotRenderer {
 
     // MARK: Capture
 
-    private static func shoot<V: View>(_ name: String, _ view: V, look: NSAppearance?) async {
+    static func shoot<V: View>(_ name: String, _ view: V, look: NSAppearance?) async {
         let host = NSHostingView(rootView: view.fixedSize())
         let size = host.fittingSize
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],

@@ -51,6 +51,8 @@ enum DockActions {
             }
             controller?.showPopover(WidgetDetailView(kind: kind), size: kind.popoverSize,
                                     forItem: display.id, activate: true, key: "detail")
+        case .toolbar:
+            HarborStore.shared.state.settings.toolbarOpen.toggle()
         case .separator, .spacer:
             break
         }

@@ -1,0 +1,403 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+
+/// Debug builds only: checks and pictures for the v1.8 features, run by `SnapshotRenderer`.
+extension SnapshotRenderer {
+    static func dockChecks() async {
+        var failures = 0
+        func check(_ name: String, _ ok: Bool) {
+            print("dock-check \(ok ? "ok  " : "FAIL") \(name)")
+            if !ok { failures += 1 }
+        }
+        trashChecks(check)
+        colourChecks(check)
+        windowChecks(check)
+        check("keys: t, [ and right are found", KeySender.keyCode("t") == 17 && KeySender.keyCode("[") == 33 && KeySender.keyCode("right") == 124)
+        SystemControls.shared.refresh(devices: true)
+        print("dock-check info controls here: " + SystemControls.shared.available.map { $0.rawValue }.joined(separator: " "))
+        await liveChecks(check)
+        await sheets()
+        print("dock-check failures: \(failures)")
+    }
+
+    // MARK: Trash
+
+    /// A record the way Finder writes it.
+    private static func record(_ file: String, _ code: String, _ value: String) -> Data {
+        func number(_ n: Int) -> Data { Data([UInt8(n >> 24 & 255), UInt8(n >> 16 & 255), UInt8(n >> 8 & 255), UInt8(n & 255)]) }
+        func text(_ s: String) -> Data { Data(s.utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 255)] }) }
+        return number(file.utf16.count) + text(file) + Data(code.utf8) + Data("ustr".utf8) + number(value.utf16.count) + text(value)
+    }
+
+    private static func trashChecks(_ check: (String, Bool) -> Void) {
+        let files = FileManager.default
+        let base = files.temporaryDirectory.appendingPathComponent("harbor-trash-\(ProcessInfo.processInfo.processIdentifier)")
+        let bin = base.appendingPathComponent("bin", isDirectory: true)
+        let home = base.appendingPathComponent("home", isDirectory: true)
+        try? files.createDirectory(at: bin, withIntermediateDirectories: true)
+        try? files.createDirectory(at: home, withIntermediateDirectories: true)
+        setenv("HARBOR_TRASH_DIR", bin.path, 1)
+        let store = TrashStore.shared
+        store.checkFull()
+        check("trash: an empty folder reads as empty", !store.isFull)
+        try? Data("one".utf8).write(to: bin.appendingPathComponent("Plan 2.txt"))
+        try? Data("two".utf8).write(to: bin.appendingPathComponent("Loose.txt"))
+        let folder = String(home.path.dropFirst()) + "/"
+        var ds = Data(repeating: 0, count: 40)
+        ds += record("Plan 2.txt", "ptbL", folder) + record("Plan 2.txt", "ptbN", "Plan.txt") + Data(repeating: 0, count: 9)
+        ds += record("Größe.txt", "ptbL", "Users/me/Desktop/")
+        try? ds.write(to: bin.appendingPathComponent(".DS_Store"))
+        let parsed = TrashRecords.parse(ds)
+        check("trash: reads Finder's records", parsed.count == 2 && parsed["Plan 2.txt"]?.name == "Plan.txt" && parsed["Größe.txt"]?.folder == "Users/me/Desktop/")
+        store.checkFull()
+        check("trash: a full folder reads as full", store.isFull)
+        store.reload()
+        check("trash: lists both files", store.entries.count == 2)
+        try? Data("in the way".utf8).write(to: home.appendingPathComponent("Plan.txt"))
+        let entry = store.entries.first { $0.url.lastPathComponent == "Plan 2.txt" }
+        let back = entry.flatMap { store.putBack($0) }
+        check("trash: puts back without overwriting", back?.lastPathComponent == "Plan 2.txt" && files.fileExists(atPath: home.appendingPathComponent("Plan 2.txt").path)
+              && (try? String(contentsOf: home.appendingPathComponent("Plan.txt"), encoding: .utf8)) == "in the way")
+        check("trash: no Put Back when the place is unknown", store.entries.count == 1 && store.entries.first?.origin == nil)
+        try? files.removeItem(at: bin.appendingPathComponent("Loose.txt"))
+        store.checkFull()
+        check("trash: empty again, .DS_Store doesn't count", !store.isFull)
+
+        // What this Mac's own Trash does (information only: it depends on the runner's permissions).
+        unsetenv("HARBOR_TRASH_DIR")
+        let real = home.appendingPathComponent("Harbor sample.txt")
+        try? Data("x".utf8).write(to: real)
+        let failed = store.add([real])
+        store.reload()
+        let found = store.entries.first { $0.url.lastPathComponent.hasPrefix("Harbor sample") }
+        print("dock-check info real trash: failed \(failed), denied \(store.denied), full \(store.isFull), origin known \(found?.origin != nil)")
+        if let found = found {
+            let returned = store.putBack(found)
+            print("dock-check info real trash: put back \(returned != nil)")
+        }
+        try? files.removeItem(at: base)
+    }
+
+    // MARK: Colours
+
+    private static func colourChecks(_ check: (String, Bool) -> Void) {
+        func worst(_ p: Palette) -> Double {
+            let colors = [RGB(hex: p.tile), RGB(hex: p.tile2)]
+            let text = RGB.prefersDarkText(colors) ? RGB.ink : RGB.white
+            return colors.map { RGB.contrast($0, text) }.min() ?? 0
+        }
+        check("colours: text is readable on every palette", Palette.all.allSatisfy { worst($0) >= 4.5 })
+        var ok = true
+        for h in stride(from: 0.0, to: 1.0, by: 0.05) {
+            for s in [0.0, 0.3, 0.7, 1.0] {
+                for v in [0.05, 0.4, 0.75, 1.0] {
+                    let made = PaletteMaker.palettes(RGB.hsb(h, s, v), RGB.hsb(h + 0.4, s, v))
+                    if made.count != 4 || made.contains(where: { worst($0) < 4.5 }) { ok = false }
+                }
+            }
+        }
+        check("colours: text is readable on palettes from any picture", ok)
+        if let image = picture() {
+            let main = PaletteMaker.mainColors(image)
+            print("dock-check info picture colours: " + main.map { $0.hex }.joined(separator: " "))
+            check("colours: finds the orange and the blue", main.count == 2 && main.contains { $0.hsb.h < 0.12 } && main.contains { $0.hsb.h > 0.55 && $0.hsb.h < 0.7 })
+        }
+        print("dock-check info wallpaper readable: \(PaletteMaker.wallpaper(for: NSScreen.main) != nil)")
+
+        var dock = DockConfig()
+        dock.items = [.app(url: URL(fileURLWithPath: "/System/Applications/Calculator.app")), DockItem(kind: .separator), .widget(.clock)]
+        DockSetup.all[0].apply(to: &dock)
+        DockSetup.all[1].apply(to: &dock)
+        let widgets = dock.items.filter { $0.kind == .widget }.map { $0.widget }
+        check("setups: swap the widgets and keep the apps", dock.items.first?.kind == .app && widgets == DockSetup.all[1].widgets.map { $0.0 }
+              && dock.items.filter { $0.kind == .separator }.count == 1)
+        dock.bigWindows = .shrinkWindow
+        dock.imagePath = "/a.jpg"
+        let copy = (try? JSONEncoder().encode(dock)).flatMap { try? JSONDecoder().decode(DockConfig.self, from: $0) }
+        check("settings: new fields survive saving", copy == dock)
+    }
+
+    /// Two thirds orange, one third blue.
+    private static func picture() -> CGImage? {
+        let image = NSImage(size: NSSize(width: 300, height: 200), flipped: false) { rect in
+            NSColor(srgbRed: 0.93, green: 0.45, blue: 0.12, alpha: 1).setFill()
+            rect.fill()
+            NSColor(srgbRed: 0.12, green: 0.32, blue: 0.85, alpha: 1).setFill()
+            NSRect(x: 0, y: 0, width: 300, height: 66).fill()
+            return true
+        }
+        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
+    // MARK: Big windows
+
+    private static func windowChecks(_ check: (String, Bool) -> Void) {
+        let area = CGRect(x: 0, y: 25, width: 1440, height: 875)
+        check("windows: a filled window counts, a half one doesn't",
+              BigWindows.fills(CGRect(x: 8, y: 33, width: 1424, height: 859), area) && !BigWindows.fills(CGRect(x: 0, y: 25, width: 720, height: 875), area))
+        let bottom = BigWindows.fitted(area, band: CGRect(x: 400, y: 830, width: 600, height: 66), side: .bottom)
+        let left = BigWindows.fitted(area, band: CGRect(x: 4, y: 200, width: 66, height: 500), side: .left)
+        check("windows: end 6 pt before the dock", bottom == CGRect(x: 0, y: 25, width: 1440, height: 799) && left == CGRect(x: 76, y: 25, width: 1364, height: 875))
+        check("windows: one that already fits is left alone", BigWindows.fitted(CGRect(x: 0, y: 25, width: 1440, height: 700), band: CGRect(x: 400, y: 830, width: 600, height: 66), side: .bottom) == nil)
+    }
+
+    // MARK: A real dock
+
+    private static func liveChecks(_ check: (String, Bool) -> Void) async {
+        let store = HarborStore.shared
+        guard let screen = NSScreen.screens.first else { return }
+        store.state.settings.widgetHoverPanels = true
+        let backdrop = makeBackdrop(screen)
+        let apps = ["Calculator", "Notes", "Music", "Maps", "Mail"].map { URL(fileURLWithPath: "/System/Applications/\($0).app") }
+        let sample = [("Budget 2026", "Notes"), ("Trip photos", "Maps")].map { title, app -> MinimizedWindows.Entry in
+            var item = DockItem(kind: .window)
+            item.path = "/System/Applications/\(app).app"
+            item.title = title
+            return MinimizedWindows.Entry(pid: 0, title: title, frame: .zero,
+                                          display: DisplayItem(id: "window-\(title)", item: item, isRunningExtra: true, isPlaceholder: false))
+        }
+        let looks: [(String, DockEdge, HarborThemeID, (inout DockConfig) -> Void)] = [
+            ("theme", .bottom, .darkGlass, { _ in }),
+            ("deepsea", .bottom, .darkGlass, { Palette.named("Deep Sea").apply(to: &$0) }),
+            ("peach", .bottom, .clearGlass, { Palette.named("Peach").apply(to: &$0) }),
+            ("picture", .bottom, .darkGlass, { config in
+                config.background = .image
+                config.imagePath = picturePath()
+                config.plate.mode = .image
+                config.plate.image = picturePath()
+            }),
+            ("left", .left, .frostedBlue, { Palette.named("Lilac").apply(to: &$0) })
+        ]
+        for (name, edge, theme, style) in looks {
+            store.state.widgets.theme = theme
+            store.state.settings.toolbarOpen = false
+            var dock = DockConfig()
+            dock.name = "Checks"
+            dock.edge = edge
+            dock.alignment = .center
+            dock.tileSize = 52
+            dock.magnification = false
+            dock.showRunningApps = true
+            dock.runningAppsFolder = true
+            dock.showMinimized = true
+            var group = DockItem(kind: .group)
+            group.title = "Studio"
+            group.children = apps.map { DockItem.app(url: $0) }
+            var folder = DockItem(kind: .folder)
+            folder.path = "/System/Library/Desktop Pictures"
+            dock.items = [.app(url: apps[0]), group, folder, .widget(.clock), .widget(.weather), .widget(.battery), DockItem(kind: .trash), DockItem(kind: .toolbar)]
+            style(&dock)
+            store.state.docks = [dock]
+            let away = NSPoint(x: screen.frame.midX + (edge == .left ? 500 : 0), y: screen.frame.maxY - 60)
+            DockManager.debugMouse = away
+            await wait(1.2)
+            MinimizedWindows.shared.debugSet(sample)
+            await wait(0.6)
+            guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else {
+                check("\(name): dock exists", false)
+                continue
+            }
+            func display(_ kind: DockItemKind) -> DisplayItem? { controller.model.items.first { $0.item.kind == kind } }
+            await shootScreen("dock-\(name)")
+            store.state.settings.toolbarOpen = true
+            await wait(0.8)
+            let band = controller.bandOnScreen
+            if let strip = controller.debugStrip {
+                check("\(name): toolbar is on the display and clear of the dock", screen.frame.contains(strip) && !strip.intersects(band))
+            } else {
+                check("\(name): toolbar opens", false)
+            }
+            await shootScreen("dock-\(name)-toolbar")
+            store.state.settings.toolbarOpen = false
+            await wait(0.4)
+            check("\(name): toolbar closes", controller.debugStrip == nil)
+            guard name == "theme" || name == "peach" else { continue }
+
+            for kind in [DockItemKind.openApps, .folder, .group] {
+                guard let tile = display(kind) else {
+                    check("\(name): \(kind.rawValue) is in the dock", false)
+                    continue
+                }
+                DockActions.primaryClick(tile, controller: controller)
+                await wait(1.1)
+                check("\(name): \(kind.rawValue) opens", DockFlyout.shared.isShowing(tile.id, for: controller))
+                await shootScreen("dock-\(name)-\(kind.rawValue)")
+                PopoverController.shared.close()
+                await wait(1)
+            }
+            if let tile = display(.group) {
+                let r = controller.screenRect(forItem: tile.id) ?? .zero
+                DockManager.debugMouse = NSPoint(x: r.midX, y: r.midY)
+                DockActions.springOpen(tile, controller: controller)
+                await wait(0.8)
+                check("\(name): a held file opens the group", DockFlyout.shared.isShowing(tile.id, for: controller) && !DockFlyout.shared.pinned)
+                DockManager.debugMouse = away
+                await wait(1.4)
+                check("\(name): it closes when the file leaves", !DockFlyout.shared.isOpen)
+                let extra = URL(fileURLWithPath: "/System/Applications/Chess.app")
+                DockActions.drop([extra], onGroup: tile, dockID: dock.id, controller: controller)
+                check("\(name): an app dropped on a group joins it", store.state.docks[0].items[1].children.count == 6)
+                DockActions.drop([URL(fileURLWithPath: "/tmp/Quarterly report.pdf")], onGroup: tile, dockID: dock.id, controller: controller)
+                await wait(1.1)
+                await shootScreen("dock-\(name)-openwith")
+                PopoverController.shared.close()
+                await wait(1)
+            }
+            if name == "theme" {
+                await trashPicture(controller, display(.trash))
+                await bigWindowCheck(check, controller, dock.id, screen)
+            }
+        }
+        MinimizedWindows.shared.debugSet([])
+        backdrop.orderOut(nil)
+        store.state.settings.widgetHoverPanels = false
+        store.state.docks = []
+        DockManager.debugMouse = nil
+    }
+
+    private static func trashPicture(_ controller: DockController, _ tile: DisplayItem?) async {
+        guard let tile = tile else { return }
+        let bin = FileManager.default.temporaryDirectory.appendingPathComponent("harbor-bin", isDirectory: true)
+        try? FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        var ds = Data(repeating: 0, count: 16)
+        for name in ["Invoice March.pdf", "Old logo.png", "Meeting notes.txt"] {
+            try? Data(name.utf8).write(to: bin.appendingPathComponent(name))
+            if name != "Old logo.png" { ds += record(name, "ptbL", String(NSHomeDirectory().dropFirst()) + "/Desktop/") }
+        }
+        try? ds.write(to: bin.appendingPathComponent(".DS_Store"))
+        setenv("HARBOR_TRASH_DIR", bin.path, 1)
+        DockActions.primaryClick(tile, controller: controller)
+        await wait(1.2)
+        await shootScreen("dock-theme-trash")
+        PopoverController.shared.close()
+        unsetenv("HARBOR_TRASH_DIR")
+        await wait(1)
+    }
+
+    private static func bigWindowCheck(_ check: (String, Bool) -> Void, _ controller: DockController, _ id: UUID, _ screen: NSScreen) async {
+        BigWindows.includeOwn = true
+        HarborStore.shared.updateDock(id) { $0.bigWindows = .hideDock }
+        let window = NSWindow(contentRect: screen.visibleFrame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = .windowBackgroundColor
+        window.setFrame(screen.visibleFrame, display: true)
+        window.orderFrontRegardless()
+        await wait(3)
+        check("windows: the dock hides behind a filled window", controller.isHidden)
+        let r = controller.bandOnScreen
+        let old = DockManager.debugMouse
+        DockManager.debugMouse = NSPoint(x: r.midX, y: screen.frame.minY + 1)
+        await wait(0.8)
+        check("windows: it comes back for the pointer", !controller.isHidden)
+        DockManager.debugMouse = old
+        await wait(1.5)
+        window.orderOut(nil)
+        await wait(2.2)
+        check("windows: it stays once the window is gone", !controller.isHidden)
+        HarborStore.shared.updateDock(id) { $0.bigWindows = .shrinkWindow }
+        print("dock-check info can resize windows here: \(WindowAX.isTrusted)")
+        BigWindows.includeOwn = false
+    }
+
+    private static func picturePath() -> String {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("harbor-picture.tiff")
+        if !FileManager.default.fileExists(atPath: url.path) {
+            let image = NSImage(size: NSSize(width: 1200, height: 500), flipped: false) { rect in
+                NSGradient(colors: [NSColor(srgbRed: 0.98, green: 0.62, blue: 0.35, alpha: 1), NSColor(srgbRed: 0.75, green: 0.25, blue: 0.45, alpha: 1),
+                                    NSColor(srgbRed: 0.15, green: 0.2, blue: 0.5, alpha: 1)])?.draw(in: rect, angle: -35)
+                NSColor(white: 1, alpha: 0.18).setFill()
+                for i in 0..<9 { NSBezierPath(ovalIn: NSRect(x: CGFloat(i) * 140, y: CGFloat(i % 3) * 120, width: 160, height: 160)).fill() }
+                return true
+            }
+            try? image.tiffRepresentation?.write(to: url)
+        }
+        return url.path
+    }
+
+    // MARK: Sheets
+
+    private static func sheets() async {
+        for dark in [false, true] {
+            NSApp.appearance = NSAppearance(named: dark ? NSAppearance.Name.darkAqua : NSAppearance.Name.aqua)
+            let mode = dark ? "sysdark" : "syslight"
+            HarborStore.shared.state.widgets.theme = .darkGlass
+            await shoot("looks-\(mode)", LookSheet().frame(width: 700, height: 2500), look: nil)
+            await shoot("editor-\(mode)", EditorSheet(), look: nil)
+        }
+        for name in ["Ember", "Sky"] {
+            var config = DockConfig()
+            Palette.named(name).apply(to: &config)
+            await shoot("plates-\(name.lowercased())", PlateSheet(config: config), look: nil)
+        }
+        var photo = DockConfig()
+        photo.background = .image
+        photo.imagePath = picturePath()
+        photo.plate.mode = .image
+        photo.plate.image = picturePath()
+        await shoot("plates-picture", PlateSheet(config: photo), look: nil)
+    }
+}
+
+private struct LookSheet: View {
+    @State private var dock: DockConfig = {
+        var c = DockConfig()
+        Palette.named("Rust").apply(to: &c)
+        return c
+    }()
+
+    var body: some View {
+        DockLooksEditor(dock: $dock).background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+private struct EditorSheet: View {
+    @State private var dock: DockConfig = {
+        var c = DockConfig()
+        Palette.named("Rust").apply(to: &c)
+        c.showRunningApps = true
+        c.showMinimized = true
+        c.bigWindows = .shrinkWindow
+        return c
+    }()
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            DockAppearanceEditor(dock: $dock).frame(width: 640, height: 1200)
+            DockBehaviorEditor(dock: $dock).frame(width: 640, height: 1200)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+/// Every widget over one dock's own colours.
+private struct PlateSheet: View {
+    let config: DockConfig
+
+    var body: some View {
+        let kinds = WidgetKind.allCases
+        let rows = (kinds.count + 6) / 7
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(0..<rows, id: \.self) { row in
+                HStack(spacing: 12) {
+                    ForEach(Array((row * 7)..<min(kinds.count, (row + 1) * 7)), id: \.self) { i in
+                        HStack(spacing: 6) {
+                            WidgetTile(kind: kinds[i], size: .small, tile: 60).frame(width: 60, height: 60)
+                            WidgetTile(kind: kinds[i], size: .medium, tile: 60).frame(width: 126, height: 60)
+                        }
+                    }
+                }
+            }
+        }
+        .environment(\.dockLook, config.look)
+        .padding(14)
+        .background {
+            if config.background == .image {
+                PictureFill(path: config.imagePath, dim: config.imageDim)
+            } else {
+                ColorFill(hex: config.tintHex, hex2: config.tintHex2)
+            }
+        }
+    }
+}
+#endif

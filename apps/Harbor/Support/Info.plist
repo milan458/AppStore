@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.7.1</string>
+	<string>1.8.0</string>
 	<key>CFBundleVersion</key>
-	<string>9</string>
+	<string>10</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -57,7 +57,7 @@
 		</dict>
 	</array>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Harbor talks to Music, Spotify and System Events to show what is playing and to run quick toggles such as Dark Mode.</string>
+	<string>Harbor talks to Music, Spotify, Finder and System Events to show what is playing, empty the Trash and run quick toggles such as Dark Mode.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Harbor shows your upcoming events and adds the ones you type.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>

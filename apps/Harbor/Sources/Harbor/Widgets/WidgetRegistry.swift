@@ -15,6 +15,7 @@ struct WidgetTile: View {
     var framed = true
     var themeOverride: HarborThemeID? = nil
     @ObservedObject private var store = HarborStore.shared
+    @Environment(\.dockLook) private var look
 
     init(kind: WidgetKind, size: WidgetSize, style: String = "", tile: CGFloat, vertical: Bool = false,
          itemID: UUID? = nil, isPreview: Bool = false, slot: Int = 0, framed: Bool = true,
@@ -46,7 +47,7 @@ struct WidgetTile: View {
         // Vertical docks give a widget a tall slot, so they always use the small layout.
         let ctx = TileContext(kind: kind, size: vertical ? .small : size, tile: tile, style: style,
                               theme: themeOverride ?? store.state.widgets.theme, slot: slot, framed: framed,
-                              itemID: itemID, isPreview: isPreview)
+                              itemID: itemID, isPreview: isPreview, look: look)
         TileChrome(ctx: ctx) {
             content(ctx)
         }

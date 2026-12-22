@@ -122,6 +122,12 @@ final class DockController {
                 }
             }
             .store(in: &cancellables)
+        HarborStore.shared.$state
+            .map { $0.settings.toolbarOpen }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.syncStrip() }
+            .store(in: &cancellables)
         MinimizedWindows.shared.$entries
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -164,7 +170,7 @@ final class DockController {
         } else {
             panel.collectionBehavior = [.stationary, .fullScreenAuxiliary, .ignoresCycle]
         }
-        if !config.autoHide || config.collapse || config.swapsWithSystemDock {
+        if !autoHideOn {
             revealed = true
         }
         relayout()
@@ -172,6 +178,7 @@ final class DockController {
 
     func close() {
         cancellables.removeAll()
+        strip.close()
         if PopoverController.shared.ownerDockID == dockID {
             PopoverController.shared.close()
         }
@@ -594,7 +601,49 @@ final class DockController {
     private var pressWasDown = false
     private var pressLocation = NSPoint.zero
     private var collapseOn: Bool { model.config.collapse && !model.config.swapsWithSystemDock }
-    private var autoHideOn: Bool { model.config.autoHide && !model.config.collapse && !model.config.swapsWithSystemDock }
+    private var autoHideOn: Bool {
+        (model.config.autoHide || bigWindowHidden) && !model.config.collapse && !model.config.swapsWithSystemDock
+    }
+
+    // MARK: Windows that fill the screen (v1.8)
+
+    /// The dock behaves as if it auto-hides while such a window is in front.
+    private var bigWindowHidden = false
+
+    /// Docks that already keep out of the way have nothing to do.
+    var bigWindowRule: BigWindowRule {
+        let c = model.config
+        guard c.placement == .edge, !c.desktopLevel, !c.autoHide, !c.collapse, !c.swapsWithSystemDock else { return .ignore }
+        return c.bigWindows
+    }
+
+    // MARK: Toolbar (v1.8)
+
+    private lazy var strip = ToolbarStrip(owner: self)
+
+    private func syncStrip() {
+        let c = model.config
+        let m = model.metrics
+        strip.sync(band: bandOnScreen, side: m.anchor, overflow: m.tile * (max(m.magnify, m.widgetMagnify) - 1) - m.padding,
+                   screen: screenFrame, visible: visibleFrame,
+                   wanted: HarborStore.shared.settings.toolbarOpen && c.items.contains { $0.kind == .toolbar }
+                       && !isHidden && !model.collapsed && shownFrame != .zero)
+    }
+
+    #if DEBUG
+    var debugStrip: NSRect? { strip.debugFrame }
+    #endif
+
+    var bandOnScreen: NSRect { screenRect(model.metrics.bandRect) }
+
+    func setBigWindowHidden(_ hidden: Bool) {
+        guard hidden != bigWindowHidden else { return }
+        bigWindowHidden = hidden
+        if !autoHideOn && !revealed {
+            revealed = true
+            updateVisibility(animated: true)
+        }
+    }
 
     func tick(mouse: NSPoint, now: Date) {
         let frame = trackingFrame
@@ -610,6 +659,7 @@ final class DockController {
             let visible = panel.alphaValue > 0.01 && panel.isVisible
             if overPill && visible && !DockManager.shared.menuOpen {
                 withAnimation(.easeOut(duration: 0.22)) { model.collapsed = false }
+                syncStrip()
                 lastInside = now
                 if panel.ignoresMouseEvents { panel.ignoresMouseEvents = false }
             } else if !panel.ignoresMouseEvents {
@@ -624,6 +674,7 @@ final class DockController {
             inside = true
         }
         if dragStartMouse != nil { inside = true }
+        if strip.contains(mouse) { lastInside = now }
         // v1.6: an open hover panel lies on top of the dock.
         if DockFlyout.shared.covers(mouse) && dragStartMouse == nil { inside = false }
 
@@ -717,6 +768,7 @@ final class DockController {
             if !inside && !popoverOpen && !previewOpen && !menuOpen && dragStartMouse == nil
                 && NSEvent.pressedMouseButtons == 0 && now.timeIntervalSince(lastInside) > 0.6 {
                 withAnimation(.easeIn(duration: 0.2)) { model.collapsed = true }
+                syncStrip()
             }
             return
         }
@@ -811,6 +863,7 @@ final class DockController {
     private func updateVisibility(animated: Bool) {
         let (hidden, slide) = desiredHidden()
         isHidden = hidden
+        syncStrip()
         if hidden {
             panel.ignoresMouseEvents = true
         }

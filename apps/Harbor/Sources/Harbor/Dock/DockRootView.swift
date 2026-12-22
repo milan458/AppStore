@@ -24,7 +24,8 @@ struct DockRootView: View {
         }
         .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
         // Labels, dots and separators follow the backdrop: dark, unless the dock matches a light theme.
-        .environment(\.colorScheme, model.config.background == .theme && store.state.widgets.theme.isLight ? .light : .dark)
+        .environment(\.colorScheme, model.config.colorScheme(store.state.widgets.theme))
+        .environment(\.dockLook, model.config.look)
     }
 
     private func collapseAnchor(_ a: AnchorSide) -> UnitPoint {
@@ -134,7 +135,9 @@ struct DockBackgroundView: View {
                     .clipShape(shape)
                 shape.fill(Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35))
             case .tinted:
-                shape.fill(Color(hex: config.tintHex).opacity(config.tintOpacity))
+                ColorFill(hex: config.tintHex, hex2: config.tintHex2).opacity(config.tintOpacity).clipShape(shape)
+            case .image:
+                PictureFill(path: config.imagePath, dim: config.imageDim).clipShape(shape)
             case .invisible:
                 // Nearly transparent so the band still receives drops and drags.
                 shape.fill(Color.black.opacity(0.001))
@@ -342,6 +345,8 @@ struct DockTileView: View {
                 OpenAppsTileIcon().brightness(dropTargeted ? -0.15 : 0)
             case .window:
                 MinimizedWindowIcon(item: item)
+            case .toolbar:
+                ToolbarTile(tile: m.tile, side: m.anchor)
             case .trash:
                 Image(nsImage: NSImage(named: trash.isFull ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage())
                     .resizable()
@@ -478,6 +483,10 @@ struct DockTileView: View {
             case .window:
                 Button("Bring Back") { MinimizedWindows.shared.restore(display.id) }
                 Button("Close Window") { MinimizedWindows.shared.close(display.id) }
+            case .toolbar:
+                Button(HarborStore.shared.settings.toolbarOpen ? "Close Toolbar" : "Open Toolbar") {
+                    DockActions.primaryClick(display, controller: model.controller)
+                }
             case .link:
                 Button("Open Link") { DockActions.primaryClick(display, controller: model.controller) }
             case .widget:

@@ -61,7 +61,9 @@ struct NotchHangBackground: View {
                             Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35)
                         }
                     case .tinted:
-                        Color(hex: config.tintHex).opacity(config.tintOpacity)
+                        ColorFill(hex: config.tintHex, hex2: config.tintHex2).opacity(config.tintOpacity)
+                    case .image:
+                        PictureFill(path: config.imagePath, dim: config.imageDim)
                     case .invisible:
                         Color.black.opacity(0.001)
                     }

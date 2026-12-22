@@ -192,7 +192,7 @@ struct DocksSettingsView: View {
 }
 
 enum DockEditorTab: String, CaseIterable, Identifiable {
-    case items, position, appearance, behavior
+    case items, looks, position, appearance, behavior
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 }
@@ -236,6 +236,7 @@ struct DockEditorView: View {
             Divider()
             switch tab {
             case .items: DockItemsEditor(dock: dock)
+            case .looks: DockLooksEditor(dock: dock)
             case .position: DockPositionEditor(dock: dock)
             case .appearance: DockAppearanceEditor(dock: dock)
             case .behavior: DockBehaviorEditor(dock: dock)
@@ -279,6 +280,8 @@ struct DockItemsEditor: View {
                     Button("Separator") { dock.items.append(DockItem(kind: .separator)) }
                     Button("Spacer") { dock.items.append(DockItem(kind: .spacer)) }
                     Button("Trash") { dock.items.append(DockItem(kind: .trash)) }
+                    Button("Toolbar") { dock.items.append(DockItem(kind: .toolbar)) }
+                        .disabled(dock.items.contains { $0.kind == .toolbar })
                     Divider()
                     Button("Copy Apps from macOS Dock") { importSystemDock() }
                 } label: {
@@ -445,6 +448,7 @@ struct DockItemRow: View {
         case .separator: Image(systemName: "poweron").resizable().aspectRatio(contentMode: .fit).foregroundStyle(.secondary)
         case .spacer: Image(systemName: "arrow.left.and.right").resizable().aspectRatio(contentMode: .fit).foregroundStyle(.secondary)
         case .trash: Image(nsImage: NSImage(named: NSImage.trashEmptyName) ?? NSImage()).resizable()
+        case .toolbar: Image(systemName: "slider.horizontal.3").resizable().aspectRatio(contentMode: .fit).foregroundStyle(Color.accentColor)
         case .openApps, .window: EmptyView()
         }
     }
@@ -455,7 +459,8 @@ struct DockItemRow: View {
         case .widget: return "Widget · \(item.widget.category)"
         case .separator: return "Thin divider"
         case .spacer: return "Empty gap"
-        case .trash: return "Drop files to move them to the Trash"
+        case .trash: return "Drop files on it, or click to put things back"
+        case .toolbar: return "Opens volume, brightness and commands for the app in front"
         default: return ""
         }
     }
@@ -627,11 +632,14 @@ struct DockAppearanceEditor: View {
                     Toggle("Border", isOn: $dock.showBorder)
                     Toggle("Shadow", isOn: $dock.showShadow)
                 } else if dock.background != .invisible {
-                    ColorPicker("Tint", selection: Binding(
-                        get: { Color(hex: dock.tintHex) },
-                        set: { dock.tintHex = NSColor($0).hexString }
-                    ), supportsOpacity: false)
-                    LabeledSlider(title: "Tint strength", value: $dock.tintOpacity, range: 0...1, unit: "%", percent: true)
+                    if dock.background == .image {
+                        PictureRow(path: $dock.imagePath)
+                        LabeledSlider(title: "Darken", value: $dock.imageDim, range: 0...0.8, unit: "%", percent: true)
+                    } else {
+                        HexPicker(title: dock.background == .tinted ? "Colour" : "Tint", hex: $dock.tintHex)
+                        if dock.background == .tinted { GradientRow(first: dock.tintHex, second: $dock.tintHex2) }
+                        LabeledSlider(title: "Strength", value: $dock.tintOpacity, range: 0...1, unit: "%", percent: true)
+                    }
                     LabeledSlider(title: "Corner radius", value: $dock.cornerRadius, range: 0...40, unit: "pt", step: 1)
                     Toggle("Border", isOn: $dock.showBorder)
                     Toggle("Shadow", isOn: $dock.showShadow)
@@ -639,15 +647,24 @@ struct DockAppearanceEditor: View {
                     Text("Invisible docks show only their icons, with no background.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                HStack {
-                    Text("Presets")
-                    Spacer()
-                    Button("Midnight") { style("#101014", 0.75, .tinted) }
-                    Button("Frost") { style("#FFFFFF", 0.25, .glass) }
-                    Button("Ocean") { style("#0B4F8A", 0.6, .tinted) }
-                    Button("Sunset") { style("#C2410C", 0.55, .tinted) }
+            }
+            Section("Widget background") {
+                Picker("Style", selection: $dock.plate.mode) {
+                    ForEach(PlateMode.allCases) { Text($0.title).tag($0) }
                 }
-                .controlSize(.small)
+                .pickerStyle(.segmented)
+                switch dock.plate.mode {
+                case .theme:
+                    Text("Widgets look the way the theme draws them. The Looks tab has ready-made colours.")
+                        .font(.caption).foregroundStyle(.secondary)
+                case .color:
+                    HexPicker(title: "Colour", hex: $dock.plate.hex)
+                    GradientRow(first: dock.plate.hex, second: $dock.plate.hex2)
+                    LabeledSlider(title: "Strength", value: $dock.plate.opacity, range: 0.4...1, unit: "%", percent: true)
+                case .image:
+                    PictureRow(path: $dock.plate.image)
+                    LabeledSlider(title: "Darken", value: $dock.plate.dim, range: 0.2...0.8, unit: "%", percent: true)
+                }
             }
             Section("Labels & indicators") {
                 Toggle("Show name on hover", isOn: $dock.showLabels)
@@ -663,11 +680,44 @@ struct DockAppearanceEditor: View {
         }
         .formStyle(.grouped)
     }
+}
 
-    private func style(_ hex: String, _ opacity: Double, _ bg: DockBackground) {
-        dock.tintHex = hex
-        dock.tintOpacity = opacity
-        dock.background = bg
+struct HexPicker: View {
+    let title: String
+    @Binding var hex: String
+
+    var body: some View {
+        ColorPicker(title, selection: Binding(get: { Color(hex: hex) }, set: { hex = NSColor($0).hexString }), supportsOpacity: false)
+    }
+}
+
+/// Turns a flat colour into a gradient.
+struct GradientRow: View {
+    let first: String
+    @Binding var second: String
+
+    var body: some View {
+        Toggle("Fade into a second colour", isOn: Binding(get: { !second.isEmpty }, set: { second = $0 ? first : "" }))
+        if !second.isEmpty { HexPicker(title: "Second colour", hex: $second) }
+    }
+}
+
+struct PictureRow: View {
+    @Binding var path: String
+
+    var body: some View {
+        LabeledContent("Picture") {
+            HStack {
+                if let image = BackgroundImages.image(path) {
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: 54, height: 32)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                Button(path.isEmpty ? "Choose…" : "Change…") {
+                    if let chosen = BackgroundImages.choose() { path = chosen }
+                }
+            }
+        }
     }
 }
 
@@ -704,6 +754,18 @@ struct DockBehaviorEditor: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Toggle("Hide when an app is full screen", isOn: $dock.hideInFullScreen)
+                if dock.placement == .edge && !dock.desktopLevel {
+                    Picker("When a window fills the screen", selection: $dock.bigWindows) {
+                        ForEach(BigWindowRule.allCases) { Text($0.title).tag($0) }
+                    }
+                    .disabled(dock.autoHide || dock.collapse || swapping)
+                    if dock.bigWindows == .shrinkWindow {
+                        Text(AXIsProcessTrusted()
+                             ? "If an app puts its window back to full size, the dock hides for that window instead."
+                             : "Harbor needs Accessibility permission to resize windows. Until then the dock hides instead.")
+                            .font(.caption).foregroundStyle(AXIsProcessTrusted() ? Color.secondary : HarborTheme.accentWarn)
+                    }
+                }
                 Toggle("Desktop widget mode (sit on the wallpaper, behind windows)", isOn: $dock.desktopLevel)
                 Toggle("Keep above other windows", isOn: $dock.alwaysOnTop)
                     .disabled(dock.desktopLevel)

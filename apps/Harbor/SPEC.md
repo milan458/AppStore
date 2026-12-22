@@ -529,3 +529,17 @@ Milan asked for the watery feel of the reel: the panel is part of the dock inste
 - While joined, the dock takes the panel's colour and outline (`DockViewModel.flyoutJoined`) and its tiles stop magnifying. The liquid leaves the band clear, because the tiles are in the dock's own window below it.
 - Panels float with a gap when the dock's background is invisible or there is no room against the band. Reduce Motion fades.
 - v1.7.1, "a bit stronger, more wobble": three loose springs follow the panel's speed and ring on after it stops. `lean` trails the far end, `slosh` tips a wave across it, `belly` bulges the sides while the far end sinks. They bend the coordinates the field is sampled at, so the outline stays one closed curve. `LiquidRipple` runs two swells along the band when a panel breaks out or sinks in. Content sways with half the lean and is masked by the outline.
+
+---
+
+## 15. v1.8 dock basics, colours and toolbar (version 1.8.0, build 10)
+
+- **Trash** (`Dock/TrashStore.swift`): lists `~/.Trash` (Full Disk Access). The original place comes from Finder's records in `.DS_Store` (`ptbL`/`ptbN`), else from what Harbor itself moved (`trash-origins.json`). Put Back picks a free name rather than overwrite. Emptying asks, then uses Finder.
+- **Running-apps folder and minimised windows** (`Dock/OpenApps.swift`): tiles made at run time, never saved. Minimised windows come from Accessibility once a second, off the main thread.
+- **Folder and group panels** (`Dock/FolderPanels.swift`): Quick Look, drop to copy, and a held file opens a group after 0.6 s so it can be dropped on an app inside.
+- **Big windows** (`Dock/BigWindows.swift`): once a second, the frontmost ordinary window per display. If it fills the visible frame (20 pt tolerance), the dock hides as if on auto-hide, or the window is cut to end 6 pt before the dock. An app that restores its size three times within 10 s is left alone and the dock hides. Edge docks only.
+- **Colours** (`Core/Palettes.swift`, `Settings/LooksEditor.swift`): dock background gains gradients and pictures; `TilePlate` gives each dock its own widget background (theme, colour, picture). It reaches the tiles through `\.dockLook`. Tiles on a plate use one ink, white or near-black, whichever contrasts more. 24 palettes, 4 more from any picture, 16 ready-made docks that swap widgets and keep everything else. Panels keep the theme's colours.
+- **Toolbar** (`Dock/ToolbarStrip.swift`, `Dock/SystemControls.swift`): a separate panel beside the dock that can never become key. Front-app commands are keyboard shortcuts posted to that app, with key codes looked up in the current layout.
+
+### Later
+- Trash on other volumes, choosing the display for the brightness slider, editing the toolbar's app commands.

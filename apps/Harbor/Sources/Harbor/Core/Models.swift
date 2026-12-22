@@ -7,6 +7,8 @@ enum DockItemKind: String, Codable, CaseIterable {
     case app, folder, file, link, group, separator, spacer, trash, widget
     /// v1.8, never saved: the folder of running apps, and a minimised window.
     case openApps, window
+    /// v1.8: opens the strip of controls beside the dock.
+    case toolbar
 }
 
 struct DockItem: Codable, Identifiable, Equatable, Hashable {
@@ -132,6 +134,8 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
             return "Running Apps"
         case .window:
             return "Window"
+        case .toolbar:
+            return "Toolbar"
         }
     }
 }
@@ -203,13 +207,14 @@ enum SpaceMode: String, Codable, CaseIterable, Identifiable {
 
 enum DockBackground: String, Codable, CaseIterable, Identifiable {
     /// v1.3: `theme` follows the widget theme (Dark Glass by default) and is the default.
-    case theme, glass, tinted, invisible
+    case theme, glass, tinted, image, invisible
     var id: String { rawValue }
     var title: String {
         switch self {
         case .theme: return "Match Theme"
         case .glass: return "Glass"
-        case .tinted: return "Tinted"
+        case .tinted: return "Colour"
+        case .image: return "Picture"
         case .invisible: return "Invisible"
         }
     }
@@ -283,6 +288,13 @@ struct DockConfig: Codable, Identifiable, Equatable {
     // v1.8
     /// Running apps that aren't pinned: one folder of all of them instead of a tile each.
     var runningAppsFolder = false
+    var bigWindows: BigWindowRule = .ignore
+    /// Second colour of a gradient; empty for a flat colour.
+    var tintHex2 = ""
+    var imagePath = ""
+    var imageDim: Double = 0.25
+    /// What this dock's widgets are drawn on.
+    var plate = TilePlate()
     var showMinimized = false
 
     init() {}
@@ -295,7 +307,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
         case notchMode, swapWithSystemDock, whenSystemDockVisible
-        case runningAppsFolder, showMinimized
+        case runningAppsFolder, showMinimized, bigWindows, tintHex2, imagePath, imageDim, plate
     }
 
     init(from decoder: Decoder) throws {
@@ -345,6 +357,11 @@ struct DockConfig: Codable, Identifiable, Equatable {
         whenSystemDockVisible = c.value(.whenSystemDockVisible, d.whenSystemDockVisible)
         runningAppsFolder = c.value(.runningAppsFolder, d.runningAppsFolder)
         showMinimized = c.value(.showMinimized, d.showMinimized)
+        bigWindows = c.value(.bigWindows, d.bigWindows)
+        tintHex2 = c.value(.tintHex2, d.tintHex2)
+        imagePath = c.value(.imagePath, d.imagePath)
+        imageDim = c.value(.imageDim, d.imageDim)
+        plate = c.value(.plate, d.plate)
     }
 
     /// Orientation of the item row.
@@ -411,6 +428,10 @@ struct AppSettings: Codable, Equatable {
     /// Widgets open their panel when the pointer rests on them (off: a click opens a popover).
     var widgetHoverPanels = true
     var widgetHoverDelay: Double = 0.3
+    // v1.8 toolbar
+    var toolbarOpen = false
+    /// Controls the user took off the toolbar (`SystemControl` raw values).
+    var toolbarHidden: [String] = []
 
     init() {}
 
@@ -418,7 +439,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden
     }
 
     init(from decoder: Decoder) throws {
@@ -441,6 +462,8 @@ struct AppSettings: Codable, Equatable {
         previewExcludedBundleIDs = c.value(.previewExcludedBundleIDs, d.previewExcludedBundleIDs)
         widgetHoverPanels = c.value(.widgetHoverPanels, d.widgetHoverPanels)
         widgetHoverDelay = c.value(.widgetHoverDelay, d.widgetHoverDelay)
+        toolbarOpen = c.value(.toolbarOpen, d.toolbarOpen)
+        toolbarHidden = c.value(.toolbarHidden, d.toolbarHidden)
     }
 }
 

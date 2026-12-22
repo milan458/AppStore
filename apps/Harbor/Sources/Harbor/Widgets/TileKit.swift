@@ -18,11 +18,17 @@ struct TileContext {
     var framed = true
     var itemID: UUID? = nil
     var isPreview = false
+    /// v1.8: the dock's own colours.
+    var look = DockLook()
 
     /// Colours and weights for this tile. Without a background the content sits on the dock,
     /// so light themes fall back to their dark-on-light ink.
     var ink: TileInk {
-        if framed { return theme.ink(slot: slot) }
+        if framed {
+            if look.plate.mode == .theme { return theme.ink(slot: slot) }
+            return look.plate.isLight ? .plateLight : .plateDark
+        }
+        if let light = look.lightBackdrop { return light ? .plateLight : .plateDark }
         switch theme {
         case .contrast: return .contrastWhite
         case .frostedBlue, .clearGlass: return .clearGlass
@@ -113,6 +119,15 @@ struct TileChrome<Content: View>: View {
     private func surface(_ shape: RoundedRectangle) -> some View {
         if !ctx.framed {
             Color.clear
+        } else if ctx.look.plate.mode != .theme {
+            ZStack {
+                if ctx.look.plate.mode == .image {
+                    PictureFill(path: ctx.look.plate.image, dim: ctx.look.plate.dim).clipShape(shape)
+                } else {
+                    ColorFill(hex: ctx.look.plate.hex, hex2: ctx.look.plate.hex2).opacity(ctx.look.plate.opacity).clipShape(shape)
+                }
+                shape.strokeBorder(ctx.look.plate.isLight ? Color.black.opacity(0.07) : Color.white.opacity(0.12), lineWidth: 1)
+            }
         } else {
             switch ctx.theme {
             case .darkGlass:
