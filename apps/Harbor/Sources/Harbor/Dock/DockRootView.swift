@@ -119,6 +119,7 @@ struct DockBackgroundView: View {
 
     var body: some View {
         let theme = store.state.widgets.theme
+        let skin = config.panelSkin(theme)
         let radius = config.effectiveCornerRadius(theme)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
@@ -144,8 +145,8 @@ struct DockBackgroundView: View {
             }
             if config.background != .invisible {
                 ZStack {
-                    shape.fill(HarborTheme.panelBackground(theme))
-                    shape.strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1)
+                    shape.fill(skin.background)
+                    shape.strokeBorder(skin.border, lineWidth: 1)
                 }
                 .opacity(joined ? 1 : 0)
                 .animation(.easeOut(duration: 0.14), value: joined)

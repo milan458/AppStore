@@ -43,8 +43,10 @@ struct FolderStackView: View {
                     }
                     .padding(12)
                 }
+                Divider()
                 Text("Space or the eye shows a preview · right-click for more")
                     .font(.caption2).foregroundStyle(.secondary)
+                    .padding(.top, 6)
                     .padding(.bottom, 8)
             }
         }

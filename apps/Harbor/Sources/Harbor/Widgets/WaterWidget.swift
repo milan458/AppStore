@@ -98,11 +98,12 @@ final class WaterStore: ObservableObject {
 struct WaterDetail: View {
     @ObservedObject private var water = WaterStore.shared
     @ObservedObject private var store = HarborStore.shared
+    @Environment(\.panelTheme) private var panelTheme
 
     private static let presets = [15, 20, 30, 45, 60]
 
     var body: some View {
-        let theme = store.state.widgets.theme
+        let theme = panelTheme ?? store.state.widgets.theme
         let minutes = store.state.widgets.waterReminderMinutes
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -183,7 +184,7 @@ struct WaterDetail: View {
 
     /// The big glass: the same liquid fill as the tile, on a plate that matches the panel.
     private var glass: some View {
-        let light = store.state.widgets.theme.isLight
+        let light = (panelTheme ?? store.state.widgets.theme).isLight
         let plate = light ? [Color.white, Color.white] : [HarborTheme.tileTop, HarborTheme.tileBottom]
         let shape = RoundedRectangle(cornerRadius: HarborTheme.tileRadius, style: .continuous)
         return ZStack {

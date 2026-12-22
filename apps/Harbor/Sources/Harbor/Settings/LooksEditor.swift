@@ -177,18 +177,21 @@ struct SetupCard: View {
         let spans = setup.widgets.reduce(0) { $0 + $1.0.span(for: $1.1) }
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { geo in
-                // As large as fits: the tiles, 4 pt between them, and 6 pt around.
-                let tile = min(34, (geo.size.width - 12 - CGFloat(max(0, spans - 1)) * 4) / CGFloat(max(1, spans)))
-                HStack(spacing: 4) {
+                // Drawn at a dock's real size and scaled to fit, so nothing in the tiles gets squeezed.
+                let tile: CGFloat = 48
+                let width = CGFloat(spans) * tile + CGFloat(max(0, spans - 1)) * 6 + 16
+                HStack(spacing: 6) {
                     ForEach(Array(setup.widgets.enumerated()), id: \.offset) { index, entry in
+                        let span = CGFloat(entry.0.span(for: entry.1))
                         WidgetTile(kind: entry.0, size: entry.1, tile: tile, isPreview: true, slot: index)
-                            .frame(width: tile * CGFloat(entry.0.span(for: entry.1)) + 4 * CGFloat(entry.0.span(for: entry.1) - 1), height: tile)
+                            .frame(width: tile * span + 6 * (span - 1), height: tile)
                     }
                 }
                 .environment(\.dockLook, config.look)
                 .allowsHitTesting(false)
-                .padding(6)
-                .background(ColorFill(hex: palette.dock, hex2: palette.dock2).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)))
+                .frame(width: width, height: 64)
+                .background(ColorFill(hex: palette.dock, hex2: palette.dock2).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)))
+                .scaleEffect(min(0.75, geo.size.width / width))
                 .frame(width: geo.size.width, height: geo.size.height)
             }
             .frame(height: 48)

@@ -582,6 +582,12 @@ struct LabeledSlider: View {
     var percent: Bool = false
     var step: Double? = nil
 
+    private var label: String {
+        if percent { return "\(Int((value * 100).rounded()))\(unit)" }
+        if unit == "×" { return String(format: "%.2f×", value) }
+        return "\(Int(value))\(unit.isEmpty ? "" : " " + unit)"
+    }
+
     var body: some View {
         LabeledContent(title) {
             HStack {
@@ -590,7 +596,7 @@ struct LabeledSlider: View {
                 } else {
                     Slider(value: $value, in: range)
                 }
-                Text(percent ? "\(Int(value * 100))\(unit)" : "\(Int(value))\(unit.isEmpty ? "" : " " + unit)")
+                Text(label)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(width: 56, alignment: .trailing)

@@ -37,6 +37,10 @@ struct RGB: Equatable {
         return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
     }
 
+    static func mix(_ a: RGB, _ b: RGB, _ amount: Double = 0.5) -> RGB {
+        RGB(r: a.r + (b.r - a.r) * amount, g: a.g + (b.g - a.g) * amount, b: a.b + (b.b - a.b) * amount)
+    }
+
     static let white = RGB(r: 1, g: 1, b: 1)
     static let ink = RGB(hex: "14161A")
 
@@ -137,11 +141,32 @@ struct DockLook: Equatable {
     var lightBackdrop: Bool?
 }
 
+/// How a panel joined to a dock is drawn: a theme's own surface, or a plain colour with that
+/// theme's chips and text on it.
+struct PanelSkin: Equatable {
+    var theme: HarborThemeID
+    var hex: String?
+
+    var background: Color { hex.map { Color(hex: $0) } ?? HarborTheme.panelBackground(theme) }
+    var border: Color { HarborTheme.panelBorder(theme) }
+    var colorScheme: ColorScheme { HarborTheme.colorScheme(theme) }
+}
+
+private struct PanelThemeKey: EnvironmentKey {
+    static let defaultValue: HarborThemeID? = nil
+}
+
 private struct DockLookKey: EnvironmentKey {
     static let defaultValue = DockLook()
 }
 
 extension EnvironmentValues {
+    /// Set inside a panel that has a dock's colour; nil means the theme in use.
+    var panelTheme: HarborThemeID? {
+        get { self[PanelThemeKey.self] }
+        set { self[PanelThemeKey.self] = newValue }
+    }
+
     var dockLook: DockLook {
         get { self[DockLookKey.self] }
         set { self[DockLookKey.self] = newValue }
@@ -155,6 +180,26 @@ extension DockConfig {
         case .tinted: return tintOpacity > 0.45 && RGB.prefersDarkText([RGB(hex: tintHex), RGB(hex: tintHex2.isEmpty ? tintHex : tintHex2)])
         case .image: return false
         case .theme, .glass, .invisible: return nil
+        }
+    }
+
+    /// The one colour of panels that grow out of this dock, and of its toolbar.
+    @MainActor
+    func panelSkin(_ theme: HarborThemeID) -> PanelSkin {
+        switch background {
+        case .theme, .invisible:
+            return PanelSkin(theme: theme)
+        case .glass:
+            // The blur is always dark.
+            return PanelSkin(theme: theme.isLight ? .darkGlass : theme)
+        case .tinted:
+            let light = lightBackdrop ?? false
+            let mix = RGB.mix(RGB(hex: tintHex), RGB(hex: tintHex2.isEmpty ? tintHex : tintHex2))
+            return PanelSkin(theme: light ? .contrast : .darkGlass, hex: PaletteMaker.readable(mix, dark: !light, ratio: 8).hex)
+        case .image:
+            let average = BackgroundImages.average(imagePath) ?? RGB(hex: "#1C1C1E")
+            let dimmed = RGB.mix(average, RGB(r: 0, g: 0, b: 0), imageDim)
+            return PanelSkin(theme: .darkGlass, hex: PaletteMaker.readable(dimmed, dark: true, ratio: 8).hex)
         }
     }
 
@@ -227,6 +272,27 @@ enum BackgroundImages {
         guard let image = NSImage(contentsOfFile: path) else { return nil }
         cache[path] = image
         return image
+    }
+
+    private static var averages: [String: RGB] = [:]
+
+    /// The colour a picture has when it is shrunk to one pixel.
+    static func average(_ path: String) -> RGB? {
+        if let known = averages[path] { return known }
+        guard let picture = BackgroundImages.image(path)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        guard drawn else { return nil }
+        let color = RGB(r: Double(pixel[0]) / 255, g: Double(pixel[1]) / 255, b: Double(pixel[2]) / 255)
+        averages[path] = color
+        return color
     }
 
     static func pickFile(prompt: String) -> URL? {
@@ -366,11 +432,11 @@ enum PaletteMaker {
         ]
     }
 
-    /// Darkens (or lightens) a tile colour until small text on it passes 5:1.
-    static func readable(_ color: RGB, dark: Bool) -> RGB {
+    /// Darkens (or lightens) a colour until small text on it passes 5:1, or `ratio`.
+    static func readable(_ color: RGB, dark: Bool, ratio: Double = 5) -> RGB {
         var c = color
         for _ in 0..<40 {
-            if RGB.contrast(c, dark ? .white : .ink) >= 5 { return c }
+            if RGB.contrast(c, dark ? .white : .ink) >= ratio { return c }
             c = dark ? RGB(r: c.r * 0.94, g: c.g * 0.94, b: c.b * 0.94)
                      : RGB(r: 1 - (1 - c.r) * 0.9, g: 1 - (1 - c.g) * 0.9, b: 1 - (1 - c.b) * 0.9)
         }

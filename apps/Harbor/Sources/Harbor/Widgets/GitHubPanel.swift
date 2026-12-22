@@ -53,12 +53,14 @@ struct GitHubDetail: View {
         .onAppear { service.refreshIfStale() }
     }
 
-    private var tint: Color { GitHubPalette.panelTint(store.state.widgets.theme) }
+    @Environment(\.panelTheme) private var panelTheme
+    private var theme: HarborThemeID { panelTheme ?? store.state.widgets.theme }
+    private var tint: Color { GitHubPalette.panelTint(theme) }
 
     private var colors: [Color] {
         let track = Color.primary.opacity(0.09)
         if store.state.widgets.githubGreen {
-            return GitHubPalette.green(track: track, onLight: store.state.widgets.theme.isLight)
+            return GitHubPalette.green(track: track, onLight: theme.isLight)
         }
         return GitHubPalette.levels(tint: tint, track: track)
     }

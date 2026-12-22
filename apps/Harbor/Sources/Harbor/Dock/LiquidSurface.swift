@@ -266,7 +266,7 @@ struct LiquidState: Equatable {
 
 struct LiquidSurface: View {
     let state: LiquidState
-    let theme: HarborThemeID
+    let skin: PanelSkin
     /// `state.outline(in: region)`, worked out once per frame and shared with the content's mask.
     let region: CGRect
     let path: Path
@@ -276,9 +276,9 @@ struct LiquidSurface: View {
         let outline = path.applying(shift)
         ZStack(alignment: .topLeading) {
             // The shadow comes from the outline itself, so it bends with it.
-            outline.fill(HarborTheme.panelBackground(theme))
+            outline.fill(skin.background)
                 .shadow(color: .black.opacity(0.32), radius: 13, y: 4)
-            outline.stroke(HarborTheme.panelBorder(theme), lineWidth: 1)
+            outline.stroke(skin.border, lineWidth: 1)
         }
         .frame(width: region.width, height: region.height, alignment: .topLeading)
         .mask(alignment: .topLeading) { state.paintable(in: region).applying(shift).fill(Color.black) }

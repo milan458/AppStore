@@ -87,6 +87,12 @@ extension SnapshotRenderer {
             let text = RGB.prefersDarkText(colors) ? RGB.ink : RGB.white
             return colors.map { RGB.contrast($0, text) }.min() ?? 0
         }
+        check("colours: text is readable on every palette's panels", Palette.all.allSatisfy { palette in
+            var dock = DockConfig()
+            palette.apply(to: &dock)
+            let skin = dock.panelSkin(.clearGlass)
+            return skin.hex.map { RGB.contrast(RGB(hex: $0), skin.theme.isLight ? .ink : .white) >= 7.5 } ?? false
+        })
         check("colours: text is readable on every palette", Palette.all.allSatisfy { worst($0) >= 4.5 })
         var ok = true
         for h in stride(from: 0.0, to: 1.0, by: 0.05) {

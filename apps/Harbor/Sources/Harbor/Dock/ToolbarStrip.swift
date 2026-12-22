@@ -168,6 +168,9 @@ final class ToolbarStrip {
     /// Between the dock and the strip; more where magnified icons need the room.
     private var gap: CGFloat = 8
 
+    /// How long the buttons are together. The strip is that long where the display has the room.
+    private var length: CGFloat = 720
+
     static let thickness: CGFloat = 66
     static let margin: CGFloat = 16
 
@@ -191,10 +194,10 @@ final class ToolbarStrip {
         if panel.collectionBehavior != dock.collectionBehavior { panel.collectionBehavior = dock.collectionBehavior }
         if vertical != side.isVertical {
             vertical = side.isVertical
-            (panel.contentView as? FirstMouseHostingView<ToolbarView>)?.rootView = ToolbarView(vertical: side.isVertical)
+            (panel.contentView as? FirstMouseHostingView<ToolbarView>)?.rootView = view(vertical: side.isVertical)
         }
         gap = max(8, overflow + 6)
-        let frame = ToolbarStrip.place(band: band, side: side, gap: gap, screen: screen, visible: visible)
+        let frame = ToolbarStrip.place(band: band, side: side, length: length, gap: gap, screen: screen, visible: visible)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         guard !shown else { return }
         shown = true
@@ -240,9 +243,20 @@ final class ToolbarStrip {
     var debugFrame: NSRect? { shown ? panel?.frame.insetBy(dx: ToolbarStrip.margin, dy: ToolbarStrip.margin) : nil }
     #endif
 
+    private func view(vertical: Bool) -> ToolbarView {
+        ToolbarView(vertical: vertical, dockID: owner?.dockID) { [weak self] length in
+            guard let self = self, abs(length - self.length) > 0.5 else { return }
+            self.length = length
+            // Not while SwiftUI is laying out.
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated { self?.owner?.syncStrip() }
+            }
+        }
+    }
+
     private func make(vertical: Bool) -> ToolbarPanel {
         let p = ToolbarPanel()
-        let host = FirstMouseHostingView(rootView: ToolbarView(vertical: vertical))
+        let host = FirstMouseHostingView(rootView: view(vertical: vertical))
         host.sizingOptions = []
         p.contentView = host
         return p
@@ -260,16 +274,16 @@ final class ToolbarStrip {
         timer = t
     }
 
-    /// Beside the dock, centred on it and at least as long as is useful. Includes the shadow's margin.
-    static func place(band: NSRect, side: AnchorSide, gap: CGFloat, screen: NSRect, visible: NSRect) -> NSRect {
+    /// Beside the dock, centred on it and as long as its buttons. Includes the shadow's margin.
+    static func place(band: NSRect, side: AnchorSide, length: CGFloat, gap: CGFloat, screen: NSRect, visible: NSRect) -> NSRect {
         let area = NSRect(x: screen.minX + 8, y: screen.minY + 8, width: screen.width - 16, height: visible.maxY - screen.minY - 16)
         var r: NSRect
         if side.isVertical {
-            let h = min(area.height, min(720, max(560, band.height)))
+            let h = min(area.height, max(thickness, length))
             r = NSRect(x: side == .left ? band.maxX + gap : band.minX - gap - thickness, y: band.midY - h / 2, width: thickness, height: h)
             r.origin.y = min(max(r.minY, area.minY), area.maxY - h)
         } else {
-            let w = min(area.width, min(920, max(720, band.width)))
+            let w = min(area.width, max(thickness, length))
             r = NSRect(x: band.midX - w / 2, y: side == .bottom ? band.maxY + gap : band.minY - gap - thickness, width: w, height: thickness)
             r.origin.x = min(max(r.minX, area.minX), area.maxX - w)
         }
@@ -281,6 +295,9 @@ final class ToolbarStrip {
 
 struct ToolbarView: View {
     let vertical: Bool
+    let dockID: UUID?
+    let onLength: (CGFloat) -> Void
+    @State private var length: CGFloat = 0
     @ObservedObject private var controls = SystemControls.shared
     @ObservedObject private var running = RunningAppsMonitor.shared
     @ObservedObject private var store = HarborStore.shared
@@ -295,6 +312,7 @@ struct ToolbarView: View {
 
     var body: some View {
         let theme = store.state.widgets.theme
+        let skin = store.state.docks.first { $0.id == dockID }?.panelSkin(theme) ?? PanelSkin(theme: theme)
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         let stack = vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
         ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
@@ -328,17 +346,43 @@ struct ToolbarView: View {
             }
             .padding(vertical ? .vertical : .horizontal, 12)
             .frame(minWidth: vertical ? ToolbarStrip.thickness : nil, minHeight: vertical ? nil : ToolbarStrip.thickness)
+            .fixedSize(horizontal: !vertical, vertical: vertical)
+            .background {
+                GeometryReader { geo in
+                    let now = vertical ? geo.size.height : geo.size.width
+                    Color.clear
+                        .onAppear { measured(now) }
+                        .onChange(of: now) { _, new in measured(new) }
+                }
+            }
         }
+        .mask { GeometryReader { geo in fade(over: vertical ? geo.size.height : geo.size.width) } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(shape.fill(HarborTheme.panelBackground(theme)))
+        .background(shape.fill(skin.background))
         .overlay {
-            if !controls.notice.isEmpty { noticeView(shape, theme) }
+            if !controls.notice.isEmpty { noticeView(shape, skin) }
         }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1))
+        .overlay(shape.strokeBorder(skin.border, lineWidth: 1))
         .shadow(color: .black.opacity(0.28), radius: 8, y: 2)
         .padding(ToolbarStrip.margin)
-        .environment(\.colorScheme, HarborTheme.colorScheme(theme))
+        .environment(\.colorScheme, skin.colorScheme)
+        .environment(\.panelTheme, skin.theme)
+    }
+
+    private func measured(_ now: CGFloat) {
+        length = now
+        onLength(now)
+    }
+
+    /// Where the display is too short for every button, the far end fades: there is more to scroll to.
+    private func fade(over space: CGFloat) -> LinearGradient {
+        let cut = length > space + 1
+        return LinearGradient(stops: [
+            Gradient.Stop(color: .black, location: 0),
+            Gradient.Stop(color: .black, location: cut ? max(0.5, 1 - 34 / max(1, space)) : 1),
+            Gradient.Stop(color: cut ? .clear : .black, location: 1)
+        ], startPoint: vertical ? .top : .leading, endPoint: vertical ? .bottom : .trailing)
     }
 
     private var mediaKeys: some View {
@@ -388,9 +432,9 @@ struct ToolbarView: View {
         .buttonStyle(TilePressStyle())
     }
 
-    private func noticeView(_ shape: RoundedRectangle, _ theme: HarborThemeID) -> some View {
+    private func noticeView(_ shape: RoundedRectangle, _ skin: PanelSkin) -> some View {
         ZStack {
-            shape.fill(HarborTheme.panelBackground(theme))
+            shape.fill(skin.background)
             let stack = vertical ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
             stack {
                 if !vertical { Text(controls.notice).font(.system(size: 12)) }
@@ -412,9 +456,10 @@ private struct ToolButton: View {
     let help: String
     let action: () -> Void
     @State private var hover = false
+    @Environment(\.panelTheme) private var panelTheme
 
     var body: some View {
-        let theme = HarborStore.shared.state.widgets.theme
+        let theme = panelTheme ?? HarborStore.shared.state.widgets.theme
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(height: 20)

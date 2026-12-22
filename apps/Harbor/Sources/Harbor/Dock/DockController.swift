@@ -621,7 +621,7 @@ final class DockController {
 
     private lazy var strip = ToolbarStrip(owner: self)
 
-    private func syncStrip() {
+    func syncStrip() {
         let c = model.config
         let m = model.metrics
         strip.sync(band: bandOnScreen, side: m.anchor, overflow: m.tile * (max(m.magnify, m.widgetMagnify) - 1) - m.padding,

@@ -44,7 +44,7 @@ final class DockFlyoutModel: ObservableObject {
     @Published var visible = false
     /// The surface fades too, instead of only its content: panels that float, and Reduce Motion.
     @Published var surfaceFades = true
-    @Published var theme: HarborThemeID = .darkGlass
+    @Published var skin = PanelSkin(theme: .darkGlass)
 }
 
 struct DockFlyoutView: View {
@@ -56,7 +56,7 @@ struct DockFlyoutView: View {
         let outline = model.surface.outline(in: region)
         ZStack(alignment: .topLeading) {
             Color.clear
-            LiquidSurface(state: model.surface, theme: model.theme, region: region, path: outline)
+            LiquidSurface(state: model.surface, skin: model.skin, region: region, path: outline)
                 .opacity(model.visible || !model.surfaceFades ? 1 : 0)
             // The content rides on the panel's far edge, so it rises out of the dock with it.
             ZStack(alignment: farEdge) {
@@ -80,7 +80,8 @@ struct DockFlyoutView: View {
             .offset(x: f.minX, y: f.minY)
         }
         .monospacedDigit()
-        .environment(\.colorScheme, HarborTheme.colorScheme(model.theme))
+        .environment(\.colorScheme, model.skin.colorScheme)
+        .environment(\.panelTheme, model.skin.theme)
         .ignoresSafeArea()
     }
 
@@ -221,7 +222,7 @@ final class DockFlyout {
             return
         }
 
-        let theme = HarborStore.shared.state.widgets.theme
+        let skin = controller.model.config.panelSkin(HarborStore.shared.state.widgets.theme)
         generation += 1
         let current = generation
         pageCount += 1
@@ -255,7 +256,7 @@ final class DockFlyout {
 
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        panel.appearance = HarborTheme.appearance(theme)
+        panel.appearance = HarborTheme.appearance(skin.theme)
         panel.collectionBehavior = controller.panel.collectionBehavior
         let level = max(controller.panel.level.rawValue, NSWindow.Level.floating.rawValue) + 1
         panel.level = NSWindow.Level(rawValue: level)
@@ -263,7 +264,7 @@ final class DockFlyout {
 
         let page = DockFlyoutModel.Page(id: pageCount, size: target.size, view: AnyView(view))
         let calm = HarborMotion.reduced
-        model.theme = theme
+        model.skin = skin
 
         join(joins ? controller.model : nil)
         model.surfaceFades = calm || !joins
