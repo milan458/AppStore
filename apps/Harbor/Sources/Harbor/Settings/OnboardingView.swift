@@ -90,7 +90,7 @@ struct PermissionRow: View {
             }
             Spacer()
             if state == .granted {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(HarborTheme.accentOK).font(.title3)
             } else {
                 VStack(alignment: .trailing, spacing: 4) {
                     Button("Allow…") { permissions.request(kind) }

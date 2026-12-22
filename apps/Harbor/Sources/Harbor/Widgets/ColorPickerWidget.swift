@@ -79,7 +79,7 @@ struct ColorPickerDetail: View {
     @ObservedObject private var store = ColorStore.shared
     @State private var selected: String?
 
-    private let columns = Array(repeating: GridItem(.fixed(30), spacing: 6), count: 8)
+    private let columns = Array(repeating: GridItem(.fixed(30), spacing: 6), count: 7)
 
     var body: some View {
         let current = selected ?? store.colors.first
@@ -108,7 +108,7 @@ struct ColorPickerDetail: View {
                                     Text(pair.label).font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).frame(width: 46, alignment: .leading)
                                     Text(pair.value).font(.system(size: 11, design: .monospaced)).lineLimit(1)
                                     if store.lastCopied == pair.value {
-                                        Image(systemName: "checkmark").font(.system(size: 9)).foregroundStyle(.green)
+                                        Image(systemName: "checkmark").font(.system(size: 9)).foregroundStyle(HarborTheme.accentOK)
                                     }
                                 }
                             }

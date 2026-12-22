@@ -218,7 +218,7 @@ struct NowPlayingDetail: View {
                 Text(error.contains("-1743") || error.lowercased().contains("not authorized")
                      ? "Allow Harbor to control \(service.player) in System Settings › Privacy & Security › Automation."
                      : error)
-                    .font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                    .font(.caption).foregroundStyle(HarborTheme.accentWarn).multilineTextAlignment(.center)
             }
         }
         .padding(16)

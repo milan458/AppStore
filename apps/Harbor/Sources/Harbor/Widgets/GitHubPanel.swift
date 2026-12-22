@@ -297,7 +297,7 @@ struct GitHubAccountView: View {
                 Text("Disconnect deletes the token from the Keychain and removes the cached GitHub data.")
                     .font(.caption).foregroundStyle(.secondary)
                 if let problem = service.problemText {
-                    Text(problem).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    Text(problem).font(.caption).foregroundStyle(HarborTheme.accentWarn).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 if !service.login.isEmpty {
@@ -309,7 +309,7 @@ struct GitHubAccountView: View {
                         Text(service.updatedText).font(.caption).foregroundStyle(.secondary)
                     }
                     if let problem = service.problemText {
-                        Text(problem).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        Text(problem).font(.caption).foregroundStyle(HarborTheme.accentWarn).fixedSize(horizontal: false, vertical: true)
                     }
                     Text(GitHubAccountView.tokenAdds)
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

@@ -54,6 +54,22 @@ enum HarborTheme {
         Color(.sRGB, red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255, opacity: a)
     }
 
+    /// A colour with a bright value for dark surfaces and a deep one for light surfaces, picked
+    /// from the colour scheme of whatever it is drawn on. Popovers and the widget browser take
+    /// their scheme from the theme, tiles from their ink, and Settings from macOS.
+    static func adaptive(dark: Int, light: Int) -> Color {
+        let darkNS = nsColor(dark)
+        let lightNS = nsColor(light)
+        return Color(nsColor: NSColor(name: nil, dynamicProvider: { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? darkNS : lightNS
+        }))
+    }
+
+    private static func nsColor(_ hex: Int) -> NSColor {
+        NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+
     // MARK: Spec tokens (Dark Glass)
 
     /// `--dock-bg`: rgba(18, 19, 23, 0.78) over a behind-window blur.
@@ -76,30 +92,34 @@ enum HarborTheme {
     /// `--text-secondary`
     static let textSecondary = rgb(0x9C, 0xA3, 0xAF)
     /// `--accent-water` and its set.
-    static let accentWater = rgb(0x0E, 0xA5, 0xE9)
+    static let accentWater = adaptive(dark: 0x0EA5E9, light: 0x0369A1)
     static let waterFill = rgb(0x03, 0x69, 0xA1)
+    /// A paler water for light tiles, so the navy label stays readable over it.
+    static let waterFillOnLight = rgb(0x38, 0xBD, 0xF8)
+    static let waterCrestOnLight = rgb(0x02, 0x84, 0xC7)
     /// Back wave 40%, front wave 55% (the spec's 40–55% range).
     static let waterFillBackOpacity: Double = 0.40
     static let waterFillFrontOpacity: Double = 0.55
     static let waterCrest = rgb(0x7D, 0xD3, 0xFC)
     static let waterLabel = rgb(0xE0, 0xF2, 0xFE)
-    /// Label over the fill on light tiles. #E0F2FE is only about 3:1 on water over white;
-    /// this navy is about 5:1 on the fill and far more on the bare tile.
+    /// Label over the pale fill on light tiles.
     static let waterLabelOnLight = rgb(0x04, 0x1A, 0x2B)
     /// `--accent-ok`, `--accent-warn`, `--accent-danger`
-    static let accentOK = rgb(0x22, 0xC5, 0x5E)
-    static let accentWarn = rgb(0xF5, 0x9E, 0x0B)
-    static let accentDanger = rgb(0xEF, 0x44, 0x44)
+    static let accentOK = adaptive(dark: 0x22C55E, light: 0x166534)
+    static let accentWarn = adaptive(dark: 0xF59E0B, light: 0xA84606)
+    static let accentDanger = adaptive(dark: 0xEF4444, light: 0xB91C1C)
+    /// Text or a glyph on top of an accent fill.
+    static let onAccent = adaptive(dark: 0x16171B, light: 0xFFFFFF)
 
     /// Extra hues for per-widget accents on Dark Glass (one accent per widget, used sparingly).
     enum Hue {
-        static let blue = HarborTheme.rgb(0x60, 0xA5, 0xFA)
-        static let indigo = HarborTheme.rgb(0x81, 0x8C, 0xF8)
-        static let violet = HarborTheme.rgb(0xA7, 0x8B, 0xFA)
-        static let pink = HarborTheme.rgb(0xF4, 0x72, 0xB6)
-        static let teal = HarborTheme.rgb(0x2D, 0xD4, 0xBF)
-        static let yellow = HarborTheme.rgb(0xFA, 0xCC, 0x15)
-        static let slate = HarborTheme.rgb(0x94, 0xA3, 0xB8)
+        static let blue = HarborTheme.adaptive(dark: 0x60A5FA, light: 0x1D4ED8)
+        static let indigo = HarborTheme.adaptive(dark: 0x818CF8, light: 0x4338CA)
+        static let violet = HarborTheme.adaptive(dark: 0xA78BFA, light: 0x6D28D9)
+        static let pink = HarborTheme.adaptive(dark: 0xF472B6, light: 0xBE185D)
+        static let teal = HarborTheme.adaptive(dark: 0x2DD4BF, light: 0x0F766E)
+        static let yellow = HarborTheme.adaptive(dark: 0xFACC15, light: 0x7A5B00)
+        static let slate = HarborTheme.adaptive(dark: 0x94A3B8, light: 0x475569)
     }
 
     // MARK: Motion
@@ -304,7 +324,7 @@ struct TileInk {
         secondary: HarborTheme.rgb(0x46, 0x52, 0x5F),
         tertiary: HarborTheme.rgb(0x46, 0x52, 0x5F).opacity(0.8),
         track: HarborTheme.rgb(27, 37, 48, 0.12),
-        well: Color.white.opacity(0.9),
+        well: HarborTheme.rgb(27, 37, 48, 0.07),
         divider: HarborTheme.rgb(27, 37, 48, 0.14),
         line: HarborTheme.rgb(0x1B, 0x25, 0x30), fill: HarborTheme.rgb(0xC5, 0xEE, 0x4F), onFill: HarborTheme.rgb(0x1B, 0x25, 0x30),
         ok: HarborTheme.rgb(0x1B, 0x25, 0x30), warn: HarborTheme.rgb(0x9A, 0x4A, 0x06), danger: HarborTheme.rgb(0xB4, 0x23, 0x18),
@@ -327,8 +347,8 @@ struct TileInk {
     /// v1.1 gradients: everything white.
     static let colorful = TileInk(
         primary: Color.white.opacity(0.96),
-        secondary: Color.white.opacity(0.72),
-        tertiary: Color.white.opacity(0.5),
+        secondary: Color.white.opacity(0.88),
+        tertiary: Color.white.opacity(0.72),
         track: Color.white.opacity(0.22),
         well: Color.white.opacity(0.16),
         divider: Color.white.opacity(0.16),

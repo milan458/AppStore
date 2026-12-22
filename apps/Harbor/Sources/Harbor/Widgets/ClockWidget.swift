@@ -146,7 +146,7 @@ struct ProgressDetail: View {
             item("This week", ProgressMath.fraction(of: .weekOfYear, at: now))
             item("This month", ProgressMath.fraction(of: .month, at: now))
             item("This year", ProgressMath.fraction(of: .year, at: now))
-            Text("\(ProgressMath.daysLeftInYear(now)) days left in \(Calendar.current.component(.year, from: now))")
+            Text("\(ProgressMath.daysLeftInYear(now)) days left in \(String(Calendar.current.component(.year, from: now)))")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer()

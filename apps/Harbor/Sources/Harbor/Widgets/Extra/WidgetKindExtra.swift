@@ -124,8 +124,8 @@ extension WidgetKind {
 /// Glyph, one value and a label. Each size has its own layout; `progress` turns the small one into a ring.
 struct SimpleTile: View {
     let ctx: TileContext
-    /// Only for a glyph that carries data (the moon's phase); otherwise the widget's own icon.
-    var symbol: String? = nil
+    /// Tonight's moon (0 new, 0.5 full), drawn in place of the widget's own icon.
+    var moon: Double? = nil
     let value: String
     let label: String
     var detail: String = ""
@@ -144,18 +144,18 @@ struct SimpleTile: View {
                 }
                 .tileFill()
             } else {
-                CountGlyph(symbol: symbol, count: value, label: label, ctx: ctx)
+                CountGlyph(moon: moon, count: value, label: label, ctx: ctx)
             }
         case .medium:
             HStack(spacing: ctx.pad) {
-                GlyphWell(kind: symbol == nil ? ctx.kind : nil, symbol: symbol ?? "", tint: ctx.accent, side: ctx.inner * 0.62)
+                glyph
                 valueBlock
                 Spacer(minLength: 0)
             }
         case .wide:
             HStack(spacing: ctx.pad) {
-                GlyphWell(kind: symbol == nil ? ctx.kind : nil, symbol: symbol ?? "", tint: ctx.accent, side: ctx.inner * 0.62)
-                valueBlock
+                glyph
+                valueBlock.layoutPriority(1)
                 TileDivider()
                 Text(detail.isEmpty ? ctx.kind.blurb : detail)
                     .font(ctx.caption)
@@ -163,6 +163,15 @@ struct SimpleTile: View {
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
+        if let moon = moon {
+            MoonDisc(phase: moon, ctx: ctx).frame(width: ctx.inner * 0.6, height: ctx.inner * 0.6)
+        } else {
+            GlyphWell(kind: ctx.kind, tint: ctx.accent, side: ctx.inner * 0.62)
         }
     }
 

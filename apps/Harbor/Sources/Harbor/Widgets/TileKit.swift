@@ -103,6 +103,9 @@ struct TileChrome<Content: View>: View {
             .clipShape(shape)
             .contentShape(shape)
             .environment(\.tileInk, ink)
+            // Glass, system colours and accents inside a tile follow the tile, never macOS or
+            // the dock around it. Without this, Clear Glass turned grey in Dark Mode.
+            .environment(\.colorScheme, ink.isLight ? .light : .dark)
             .padding(1)
     }
 

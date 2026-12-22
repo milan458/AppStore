@@ -52,13 +52,13 @@ struct EmojiDetail: View {
     @State private var query = ""
     @State private var copied = ""
 
-    private let columns = Array(repeating: GridItem(.fixed(36), spacing: 4), count: 9)
+    private let columns = Array(repeating: GridItem(.fixed(34), spacing: 3), count: 9)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             WidgetHeader(kind: .emoji) {
                 if !copied.isEmpty {
-                    Text("Copied \(copied)").font(.caption).foregroundStyle(.green)
+                    Text("Copied \(copied)").font(.caption).foregroundStyle(HarborTheme.accentOK)
                 }
             }
             TextField("Search emoji (e.g. heart, rocket, smile)", text: $query)
@@ -99,7 +99,7 @@ struct EmojiDetail: View {
     private func cell(_ emoji: String, name: String) -> some View {
         Text(emoji)
             .font(.system(size: 24))
-            .frame(width: 36, height: 36)
+            .frame(width: 34, height: 34)
             .background(RoundedRectangle(cornerRadius: 6).fill(copied == emoji ? Color.accentColor.opacity(0.2) : Color.clear))
             .contentShape(Rectangle())
             .onTapGesture {

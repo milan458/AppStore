@@ -21,7 +21,7 @@ struct PresetsSettingsView: View {
                             }
                             Spacer()
                             if manager.activePresetID == preset.id {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(HarborTheme.accentOK)
                             }
                         }
                         .tag(preset.id)
@@ -145,7 +145,7 @@ struct PresetEditorView: View {
                                 Text(tile.label.isEmpty ? tile.path : tile.label)
                                 Spacer()
                                 if tile.kind == .app && !FileManager.default.fileExists(atPath: tile.path) {
-                                    Text("Missing").font(.caption).foregroundStyle(.orange)
+                                    Text("Missing").font(.caption).foregroundStyle(HarborTheme.accentWarn)
                                 }
                                 Button {
                                     let id = tile.id

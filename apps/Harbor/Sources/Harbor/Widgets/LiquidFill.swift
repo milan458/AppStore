@@ -14,16 +14,19 @@ struct LiquidFill: View {
     var animated = true
     /// When the last glass was logged; gives the surface a short extra swell.
     var splashAt = Date.distantPast
+    /// Paler water with a darker crest, for light tiles.
+    var onLight = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var fromLevel: Double
     @State private var toLevel: Double
     @State private var changedAt = Date.distantPast
 
-    init(level: Double, animated: Bool = true, splashAt: Date = Date.distantPast) {
+    init(level: Double, animated: Bool = true, splashAt: Date = Date.distantPast, onLight: Bool = false) {
         self.level = level
         self.animated = animated
         self.splashAt = splashAt
+        self.onLight = onLight
         _fromLevel = State(initialValue: level)
         _toLevel = State(initialValue: level)
     }
@@ -35,16 +38,18 @@ struct LiquidFill: View {
                     let now = timeline.date
                     let shown = currentLevel(at: now)
                     let splash = splashAt
+                    let light = onLight
                     Canvas { context, size in
                         LiquidFill.draw(&context, size: size, level: shown,
                                         time: now.timeIntervalSinceReferenceDate,
-                                        sinceSplash: now.timeIntervalSince(splash), moving: true)
+                                        sinceSplash: now.timeIntervalSince(splash), moving: true, onLight: light)
                     }
                 }
             } else {
                 let shown = level
+                let light = onLight
                 Canvas { context, size in
-                    LiquidFill.draw(&context, size: size, level: shown, time: 0, sinceSplash: 100, moving: false)
+                    LiquidFill.draw(&context, size: size, level: shown, time: 0, sinceSplash: 100, moving: false, onLight: light)
                 }
             }
         }
@@ -69,7 +74,10 @@ struct LiquidFill: View {
     }
 
     static func draw(_ context: inout GraphicsContext, size: CGSize, level: Double, time: Double,
-                     sinceSplash: Double, moving: Bool) {
+                     sinceSplash: Double, moving: Bool, onLight: Bool) {
+        let fill = onLight ? HarborTheme.waterFillOnLight : HarborTheme.waterFill
+        let crest = onLight ? HarborTheme.waterCrestOnLight : HarborTheme.waterCrest
+        let bubble = onLight ? Color.white : HarborTheme.waterLabel
         let w = size.width
         let h = size.height
         let clamped = max(0, min(1, level))
@@ -117,12 +125,12 @@ struct LiquidFill: View {
         // Back layer: longer, slower. Front layer: shorter, faster (parallax).
         let back = wave(length: span * 1.15, speed: 0.9, scale: 0.8, offset: 1.7)
         let front = wave(length: span * 0.72, speed: 1.6, scale: 1.0, offset: 0)
-        context.fill(closed(back), with: .color(HarborTheme.waterFill.opacity(HarborTheme.waterFillBackOpacity)))
-        context.fill(closed(front), with: .color(HarborTheme.waterFill.opacity(HarborTheme.waterFillFrontOpacity)))
+        context.fill(closed(back), with: .color(fill.opacity(HarborTheme.waterFillBackOpacity)))
+        context.fill(closed(front), with: .color(fill.opacity(HarborTheme.waterFillFrontOpacity)))
 
         // Meniscus: a soft glow under a thin crest line.
-        context.stroke(front, with: .color(HarborTheme.waterCrest.opacity(0.16)), lineWidth: 3)
-        context.stroke(front, with: .color(HarborTheme.waterCrest.opacity(0.7)), lineWidth: 1)
+        context.stroke(front, with: .color(crest.opacity(0.16)), lineWidth: 3)
+        context.stroke(front, with: .color(crest.opacity(0.7)), lineWidth: 1)
 
         // Micro-bubbles rising from the bottom to the surface.
         guard moving else { return }
@@ -138,7 +146,7 @@ struct LiquidFill: View {
             guard y > surface + radius + 1 else { continue }
             let alpha = 0.5 * sin(Double.pi * phase)
             let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-            context.fill(Path(ellipseIn: rect), with: .color(HarborTheme.waterLabel.opacity(alpha)))
+            context.fill(Path(ellipseIn: rect), with: .color(bubble.opacity(alpha)))
         }
     }
 }

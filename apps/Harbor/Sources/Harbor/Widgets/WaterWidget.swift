@@ -123,7 +123,8 @@ struct WaterDetail: View {
                             store.state.widgets.waterGoalGlasses = min(20, store.state.widgets.waterGoalGlasses + 1)
                         }
                     }
-                    Text("Click the tile to log a glass").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("Click the glass to log one").font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 6) {
                         Button("− Glass") { water.add(-1) }.disabled(water.today == 0)
                         Button("+ Glass") { water.add(1) }
@@ -180,22 +181,24 @@ struct WaterDetail: View {
         .padding(16)
     }
 
-    /// The big glass: the same liquid fill as the tile, on a Dark Glass plate.
+    /// The big glass: the same liquid fill as the tile, on a plate that matches the panel.
     private var glass: some View {
+        let light = store.state.widgets.theme.isLight
+        let plate = light ? [Color.white, Color.white] : [HarborTheme.tileTop, HarborTheme.tileBottom]
         let shape = RoundedRectangle(cornerRadius: HarborTheme.tileRadius, style: .continuous)
         return ZStack {
-            shape.fill(LinearGradient(colors: [HarborTheme.tileTop, HarborTheme.tileBottom], startPoint: .top, endPoint: .bottom))
-            LiquidFill(level: min(1, water.progress), splashAt: water.lastLogged)
+            shape.fill(LinearGradient(colors: plate, startPoint: .top, endPoint: .bottom))
+            LiquidFill(level: min(1, water.progress), splashAt: water.lastLogged, onLight: light)
             VStack(spacing: 3) {
                 Text("\(water.today)/\(water.goal)").font(.system(size: 30, weight: .bold))
                 Text("glasses").font(.system(size: 12, weight: .medium))
             }
-            .foregroundStyle(HarborTheme.waterLabel)
-            .shadow(color: Color.black.opacity(0.55), radius: 1.5, y: 1)
+            .foregroundStyle(light ? HarborTheme.waterLabelOnLight : HarborTheme.waterLabel)
+            .shadow(color: light ? Color.clear : Color.black.opacity(0.55), radius: 1.5, y: 1)
         }
         .frame(width: 120, height: 120)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(HarborTheme.tileBorder, lineWidth: 1))
+        .overlay(shape.strokeBorder(light ? Color.black.opacity(0.10) : HarborTheme.tileBorder, lineWidth: 1))
         .contentShape(shape)
         .onTapGesture { water.add(1) }
         .help("Click to log a glass")

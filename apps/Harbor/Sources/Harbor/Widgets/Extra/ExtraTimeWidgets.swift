@@ -337,9 +337,6 @@ enum Moon {
     static let synodic = 29.530588853
     static let names = ["New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
                         "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"]
-    static let symbols = ["moonphase.new.moon", "moonphase.waxing.crescent", "moonphase.first.quarter",
-                          "moonphase.waxing.gibbous", "moonphase.full.moon", "moonphase.waning.gibbous",
-                          "moonphase.last.quarter", "moonphase.waning.crescent"]
 
     /// Days since the last new moon (reference new moon: 6 Jan 2000, 18:14 UTC).
     static func age(_ date: Date) -> Double {
@@ -367,6 +364,53 @@ enum Moon {
     }
 }
 
+/// Tonight's moon, drawn rather than taken from SF Symbols: a single-colour symbol turns the
+/// lit side dark on a light panel. Northern hemisphere, so the right side lights up first.
+struct MoonDisc: View {
+    /// 0 is new, 0.5 is full, 1 is new again.
+    let phase: Double
+    let lit: Color
+    let shade: Color
+    let edge: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let r = min(size.width, size.height) / 2 - 1
+            guard r > 1 else { return }
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+            context.fill(disc, with: .color(shade))
+            let side: CGFloat = phase < 0.5 ? 1 : -1
+            let terminator = CGFloat(cos(phase * 2 * Double.pi)) * side
+            let steps = 48
+            var path = Path()
+            for i in 0...steps {
+                let a = Double.pi * Double(i) / Double(steps) - Double.pi / 2
+                let p = CGPoint(x: c.x + r * CGFloat(cos(a)) * side, y: c.y + r * CGFloat(sin(a)))
+                if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+            }
+            for i in 0...steps {
+                let a = Double.pi / 2 - Double.pi * Double(i) / Double(steps)
+                path.addLine(to: CGPoint(x: c.x + r * CGFloat(cos(a)) * terminator, y: c.y + r * CGFloat(sin(a))))
+            }
+            path.closeSubpath()
+            context.fill(path, with: .color(lit))
+            context.stroke(disc, with: .color(edge), lineWidth: 1)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension MoonDisc {
+    /// On a tile: the theme's accent for the lit side on dark tiles, white on light ones.
+    init(phase: Double, ctx: TileContext) {
+        let ink = ctx.ink
+        self.init(phase: phase, lit: ink.isLight ? Color.white : ctx.accent,
+                  shade: ink.isLight ? ink.primary : ink.track,
+                  edge: ink.isLight ? ink.primary : Color.clear)
+    }
+}
+
 struct MoonTile: View {
     let ctx: TileContext
     @ObservedObject private var ticker = Ticker.shared
@@ -375,7 +419,7 @@ struct MoonTile: View {
         let now = ticker.now
         let i = Moon.index(now)
         let full = Moon.next(0.5, after: now)
-        SimpleTile(ctx: ctx, symbol: Moon.symbols[i], value: "\(Int((Moon.illumination(now) * 100).rounded()))%",
+        SimpleTile(ctx: ctx, moon: Moon.age(now) / Moon.synodic, value: "\(Int((Moon.illumination(now) * 100).rounded()))%",
                    label: ctx.size == .small ? "lit" : Moon.names[i],
                    detail: "Full moon \(full.formatted(date: .abbreviated, time: .omitted))")
     }
@@ -387,9 +431,9 @@ struct MoonDetail: View {
         let i = Moon.index(now)
         VStack(spacing: 12) {
             WidgetHeader(kind: .moonPhase)
-            Image(systemName: Moon.symbols[i])
-                .font(.system(size: 72))
-                .symbolRenderingMode(.hierarchical)
+            MoonDisc(phase: Moon.age(now) / Moon.synodic, lit: HarborTheme.rgb(0xF4, 0xF1, 0xE6),
+                     shade: HarborTheme.rgb(0x3A, 0x40, 0x4E), edge: Color.primary.opacity(0.25))
+                .frame(width: 84, height: 84)
             Text(Moon.names[i]).font(.title3.weight(.semibold))
             Text("\(Int((Moon.illumination(now) * 100).rounded()))% illuminated · day \(Int(Moon.age(now)) + 1) of the cycle")
                 .font(.callout).foregroundStyle(.secondary)

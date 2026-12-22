@@ -187,11 +187,19 @@ enum AppleScriptRunner {
 
 enum Format {
     static func bytes(_ value: Double) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .file)
+        size(value)
     }
 
     static func rate(_ bytesPerSecond: Double) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytesPerSecond), countStyle: .file) + "/s"
+        size(bytesPerSecond) + "/s"
+    }
+
+    /// Like ByteCountFormatter.string, but "0 KB" instead of "Zero KB".
+    private static func size(_ value: Double) -> String {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowsNonnumericFormatting = false
+        return f.string(fromByteCount: Int64(value))
     }
 
     static func duration(_ seconds: Int) -> String {

@@ -183,7 +183,7 @@ struct CurrencyDetail: View {
                     Text(service.loading ? "Loading exchange rates…" : "No exchange rates yet")
                         .foregroundStyle(.secondary)
                     if let error = service.lastError {
-                        Text(error).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                        Text(error).font(.caption).foregroundStyle(HarborTheme.accentWarn).multilineTextAlignment(.center)
                     }
                     Button("Try Again") { service.refresh() }.disabled(service.loading)
                 }
@@ -246,7 +246,7 @@ struct CurrencyDetail: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("ECB reference rates via Frankfurter\(service.rates.date.isEmpty ? "" : " · " + service.rates.date)")
             if service.lastError != nil {
-                Text("Offline: showing the last saved rates.").foregroundStyle(.orange)
+                Text("Offline: showing the last saved rates.").foregroundStyle(HarborTheme.accentWarn)
             }
         }
         .font(.caption2)

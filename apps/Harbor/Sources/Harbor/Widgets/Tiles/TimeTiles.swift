@@ -143,7 +143,7 @@ struct ClockTile: View {
             Text(ClockFormat.time(now, zone: zone, h24: h24, seconds: false))
                 .font(ctx.number(0.3))
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.4)
             Text(local ? ClockFormat.shortDate(now) : ClockFormat.offsetText(for: zone, at: now))
                 .font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
         }
@@ -224,8 +224,10 @@ struct ProgressTile: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(period.label(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                     Text("\(Int(period.fraction(at: now) * 100))%").font(ctx.number(0.34)).foregroundStyle(ctx.accent)
+                        .lineLimit(1).minimumScaleFactor(0.5)
                     Text(period.remaining(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                 }
+                .layoutPriority(1)
                 Spacer(minLength: 0)
             }
         case .wide:

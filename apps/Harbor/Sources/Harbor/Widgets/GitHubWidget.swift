@@ -110,7 +110,7 @@ struct GitHubTile: View {
         let data: GitHubSnapshot? = showSample ? GitHubSnapshot.sample : service.snapshot
         Group {
             if !showSample && !service.isConfigured {
-                message(ctx.size == .small ? "Connect" : "Click to connect", symbol: WidgetKind.github.symbol, tint: ctx.accent)
+                message(ctx.size == .small ? "Connect" : "Click to connect", tint: ctx.accent)
             } else if !showSample && service.status == .badToken {
                 message("Token invalid", symbol: "exclamationmark.triangle.fill", tint: ctx.ink.danger)
             } else if let data = data {
@@ -123,7 +123,7 @@ struct GitHubTile: View {
                         }
                     }
             } else {
-                message(service.shortProblem ?? "Loading…", symbol: WidgetKind.github.symbol, tint: ctx.ink.secondary)
+                message(service.shortProblem ?? "Loading…", tint: ctx.ink.secondary)
             }
         }
         .onAppear {
@@ -131,9 +131,13 @@ struct GitHubTile: View {
         }
     }
 
-    private func message(_ text: String, symbol: String, tint: Color) -> some View {
+    private func message(_ text: String, symbol: String? = nil, tint: Color) -> some View {
         VStack(spacing: 2) {
-            Image(systemName: symbol).font(ctx.symbol(0.24)).foregroundStyle(tint)
+            if let symbol = symbol {
+                Image(systemName: symbol).font(ctx.symbol(0.24)).foregroundStyle(tint)
+            } else {
+                HarborIcon(kind: .github, side: ctx.tile * 0.34).foregroundStyle(tint)
+            }
             Text(text).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.6)
         }
         .tileFill()

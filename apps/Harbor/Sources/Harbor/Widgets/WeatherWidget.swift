@@ -299,7 +299,7 @@ struct WeatherDetail: View {
             } else if service.loading {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = service.error {
-                Text(error).font(.caption).foregroundStyle(.orange)
+                Text(error).font(.caption).foregroundStyle(HarborTheme.accentWarn)
                 Button("Retry") { service.refresh() }
             }
         }

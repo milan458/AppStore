@@ -522,7 +522,7 @@ struct DockPositionEditor: View {
                         Toggle("Sit right beside the macOS Dock", isOn: $dock.besideSystemDock)
                         if dock.besideSystemDock && !AXIsProcessTrusted() {
                             Text("Needs Accessibility to find the macOS Dock; until then the alignment above is used.")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                         }
                     }
                 } else {
@@ -656,7 +656,7 @@ struct DockAppearanceEditor: View {
                 Toggle("Show notification badges", isOn: $dock.showBadges)
                 if dock.showBadges && !AXIsProcessTrusted() {
                     Text("Badges are read from the macOS Dock and need Accessibility permission.")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                 }
             }
         }
@@ -686,7 +686,7 @@ struct DockBehaviorEditor: View {
                             .font(.caption).foregroundStyle(.secondary)
                         if SystemDock.orientation != "bottom" {
                             Text("Your macOS Dock is on the \(SystemDock.orientation) edge. Move it to the bottom (System Settings › Desktop & Dock) for the swap to work.")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                         }
                     }
                 }
@@ -716,7 +716,7 @@ struct DockBehaviorEditor: View {
                 Toggle("Window previews on hover", isOn: $dock.windowPreviews)
                 if dock.windowPreviews && !CGPreflightScreenCaptureAccess() {
                     Text("Thumbnails need Screen Recording permission. Without it Harbor lists window titles (with Accessibility).")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                 }
             }
         }

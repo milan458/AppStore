@@ -253,7 +253,7 @@ struct JournalDetail: View {
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
-            Text("\(store.entries.count) entries, stored only on this Mac.").font(.caption).foregroundStyle(.secondary)
+            Text("\(store.entries.count) \(store.entries.count == 1 ? "entry" : "entries"), stored only on this Mac.").font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
     }

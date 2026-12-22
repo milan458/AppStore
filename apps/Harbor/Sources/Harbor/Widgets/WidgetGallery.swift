@@ -318,7 +318,7 @@ struct GalleryRow: View {
                     Text(kind.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 }
                 Text(kind.blurb).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
-                Text(kind.galleryCategory.rawValue).font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
+                Text(kind.galleryCategory.rawValue).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
             }
             .frame(width: 190, alignment: .leading)
             HStack(alignment: .bottom, spacing: 14) {

@@ -17,7 +17,7 @@ struct GeneralSettingsView: View {
                     }
                 if LoginItem.needsApproval {
                     Text("Approve Harbor in System Settings › General › Login Items.")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                 }
                 if let error = loginError {
                     Text(error).font(.caption).foregroundStyle(.red)
@@ -65,7 +65,7 @@ struct GeneralSettingsView: View {
                         TextField("Name", text: profileName(profile.id)).textFieldStyle(.plain)
                         Text("\(profile.enabledDockIDs.count) docks").foregroundStyle(.secondary).font(.caption)
                         if store.state.activeProfileID == profile.id {
-                            Text("Active").font(.caption).foregroundStyle(.green)
+                            Text("Active").font(.caption).foregroundStyle(HarborTheme.accentOK)
                         }
                         Button("Apply") { store.applyProfile(profile.id) }.controlSize(.small)
                         Button("Update") { updateProfile(profile.id) }.controlSize(.small)

@@ -54,7 +54,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     static func themed<V: View>(_ view: V, size: CGSize, theme: HarborThemeID) -> some View {
         view
             .monospacedDigit()
-            .frame(width: size.width, height: size.height)
+            .frame(width: size.width, height: size.height, alignment: .top)
             .background(HarborTheme.panelBackground(theme))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1)

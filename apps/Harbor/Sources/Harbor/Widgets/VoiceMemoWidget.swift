@@ -270,7 +270,7 @@ struct VoiceMemoDetail: View {
                     .monospacedDigit()
                     .foregroundStyle(store.isRecording ? Color.primary : Color.secondary)
                 if let error = store.errorText {
-                    Text(error).font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center)
+                    Text(error).font(.caption).foregroundStyle(HarborTheme.accentWarn).multilineTextAlignment(.center)
                     if store.micStatus == .denied || store.micStatus == .restricted {
                         Button("Open Microphone Settings") { PermissionCenter.shared.open(.microphone) }
                             .controlSize(.small)

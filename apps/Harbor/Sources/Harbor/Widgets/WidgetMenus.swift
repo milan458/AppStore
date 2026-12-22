@@ -468,7 +468,7 @@ struct ChipRow: View {
                         .lineLimit(1)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.8))
+                        .foregroundStyle(selected ? HarborTheme.onAccent : Color.primary.opacity(0.8))
                         .background(Capsule().fill(selected ? tint : Color.primary.opacity(0.08)))
                         .contentShape(Capsule())
                 }

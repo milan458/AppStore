@@ -49,13 +49,14 @@ enum SnapshotRenderer {
             }
             await shoot("menu-icons-\(mode)", MenuIconSheet(), look: nil)
             // The system appearance opposes the theme here, which is where a mismatch would show.
-            let theme: HarborThemeID = dark ? .clearGlass : .darkGlass
-            HarborStore.shared.state.widgets.theme = theme
             let kinds = WidgetKind.allCases.filter { !skippedDetails.contains($0) }
-            for start in stride(from: 0, to: kinds.count, by: 8) {
-                let page = Array(kinds[start..<min(kinds.count, start + 8)])
-                await shoot("popovers-\(theme.rawValue)-\(mode)-\(start / 8)", PopoverSheet(kinds: page, theme: theme),
-                            look: HarborTheme.appearance(theme))
+            for theme in HarborThemeID.allCases where theme.isLight == dark {
+                HarborStore.shared.state.widgets.theme = theme
+                for start in stride(from: 0, to: kinds.count, by: 8) {
+                    let page = Array(kinds[start..<min(kinds.count, start + 8)])
+                    await shoot("popovers-\(theme.rawValue)-\(mode)-\(start / 8)", PopoverSheet(kinds: page, theme: theme),
+                                look: HarborTheme.appearance(theme))
+                }
             }
         }
     }
@@ -168,7 +169,6 @@ private struct TileSheet: View {
         .background(LinearGradient(colors: dark ? [Color(white: 0.10), Color(red: 0.15, green: 0.16, blue: 0.32)]
                                                 : [Color(red: 0.75, green: 0.86, blue: 0.98), Color(red: 0.98, green: 0.90, blue: 0.80)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing))
-        .environment(\.colorScheme, HarborTheme.colorScheme(theme))
     }
 
     private func tile(_ kind: WidgetKind, _ size: WidgetSize, slot: Int) -> some View {

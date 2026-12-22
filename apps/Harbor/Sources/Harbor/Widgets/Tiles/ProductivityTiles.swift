@@ -25,9 +25,10 @@ struct PomodoroTile: View {
             HStack(spacing: ctx.pad) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(phaseLine).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
-                    Text(Format.duration(timer.remaining)).font(ctx.number(0.38)).lineLimit(1)
+                    Text(Format.duration(timer.remaining)).font(ctx.number(0.38)).lineLimit(1).minimumScaleFactor(0.5)
                     ThinBar(value: timer.progress, tint: tint, height: max(2, ctx.tile * 0.045))
                 }
+                .layoutPriority(1)
                 Spacer(minLength: 0)
                 IconToggleButton(symbol: timer.isRunning ? "pause.fill" : "play.fill", isOn: true, tint: tint,
                                  diameter: ctx.inner * 0.66, help: timer.isRunning ? "Pause" : "Start") {
@@ -41,21 +42,23 @@ struct PomodoroTile: View {
                         .font(ctx.symbol(0.17))
                         .foregroundStyle(tint)
                 }
+                .frame(width: ctx.inner * 0.8)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(timer.phase.title).font(ctx.caption).foregroundStyle(tint).lineLimit(1)
-                    Text(Format.duration(timer.remaining)).font(ctx.number(0.32)).lineLimit(1)
+                    Text(Format.duration(timer.remaining)).font(ctx.number(0.32)).lineLimit(1).minimumScaleFactor(0.5)
                     roundDots
                 }
+                .layoutPriority(1)
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    IconToggleButton(symbol: "arrow.counterclockwise", tint: tint, diameter: ctx.inner * 0.5, help: "Reset") {
+                HStack(spacing: 3) {
+                    IconToggleButton(symbol: "arrow.counterclockwise", tint: tint, diameter: ctx.inner * 0.42, help: "Reset") {
                         timer.reset()
                     }
                     IconToggleButton(symbol: timer.isRunning ? "pause.fill" : "play.fill", isOn: true, tint: tint,
-                                     diameter: ctx.inner * 0.66, help: timer.isRunning ? "Pause" : "Start") {
+                                     diameter: ctx.inner * 0.58, help: timer.isRunning ? "Pause" : "Start") {
                         timer.toggle()
                     }
-                    IconToggleButton(symbol: "forward.end.fill", tint: tint, diameter: ctx.inner * 0.5, help: "Skip") {
+                    IconToggleButton(symbol: "forward.end.fill", tint: tint, diameter: ctx.inner * 0.42, help: "Skip") {
                         timer.skip()
                     }
                 }
@@ -154,14 +157,14 @@ struct WaterTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bump = false
 
-    /// Label colour over the fill. #E0F2FE on water over a dark tile is about 7:1; on a light
-    /// tile it drops to about 3:1, so light tiles use a navy that is about 5:1 on the water.
+    /// Pale blue on dark tiles; navy over paler water on light ones.
     private var label: Color { ctx.ink.isLight ? HarborTheme.waterLabelOnLight : HarborTheme.waterLabel }
-    private var halo: Color { ctx.ink.isLight ? Color.white.opacity(0.6) : Color.black.opacity(0.55) }
+    private var halo: Color { ctx.ink.isLight ? Color.clear : Color.black.opacity(0.55) }
 
     var body: some View {
         ZStack {
-            LiquidFill(level: min(1, water.progress), animated: !ctx.isPreview, splashAt: water.lastLogged)
+            LiquidFill(level: min(1, water.progress), animated: !ctx.isPreview, splashAt: water.lastLogged,
+                       onLight: ctx.ink.isLight)
                 .padding(-ctx.pad)
             content
                 .foregroundStyle(label)

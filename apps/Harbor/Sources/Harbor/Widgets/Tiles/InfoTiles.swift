@@ -203,9 +203,10 @@ struct CurrencyTile: View {
                 Text("1 \(from) =").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(rate(from, to)).font(ctx.number(0.3)).lineLimit(1).minimumScaleFactor(0.5)
-                    Text(to).font(ctx.caption).foregroundStyle(ctx.accent)
+                    Text(to).font(ctx.caption).foregroundStyle(ctx.accent).fixedSize()
                 }
             }
+            .layoutPriority(1)
             Spacer(minLength: 0)
             Button {
                 store.state.widgets.currencyFrom = to
@@ -278,6 +279,9 @@ struct ColorPickerTile: View {
                     }
                     .buttonStyle(TilePressStyle())
                     .help("Copy \(hex)")
+                }
+                if store.colors.isEmpty {
+                    Text("No colours yet").font(ctx.body).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }

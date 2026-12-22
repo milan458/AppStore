@@ -162,7 +162,7 @@ struct TogglesDetail: View {
             }
             .controlSize(.small)
             if !service.message.isEmpty {
-                Text(service.message).font(.caption).foregroundStyle(.orange)
+                Text(service.message).font(.caption).foregroundStyle(HarborTheme.accentWarn)
             }
             Text("Hidden Files and Desktop Icons restart Finder. Hide Dock restarts the Dock.")
                 .font(.caption2).foregroundStyle(.secondary)

@@ -29,13 +29,13 @@ enum WidgetStyle {
         case "Mac Controls":
             colors = [Color(red: 0.22, green: 0.24, blue: 0.30), Color(red: 0.12, green: 0.13, blue: 0.17)]
         case "Focus & Health":
-            colors = [Color(red: 0.95, green: 0.42, blue: 0.36), Color(red: 0.78, green: 0.25, blue: 0.30)]
+            colors = [Color(red: 0.82, green: 0.29, blue: 0.26), Color(red: 0.66, green: 0.18, blue: 0.24)]
         case "Files & Clipboard":
-            colors = [Color(red: 0.20, green: 0.66, blue: 0.62), Color(red: 0.10, green: 0.45, blue: 0.48)]
+            colors = [Color(red: 0.08, green: 0.49, blue: 0.47), Color(red: 0.05, green: 0.35, blue: 0.38)]
         case "Developer":
-            colors = [Color(red: 0.96, green: 0.58, blue: 0.20), Color(red: 0.80, green: 0.36, blue: 0.12)]
+            colors = [Color(red: 0.76, green: 0.37, blue: 0.06), Color(red: 0.60, green: 0.25, blue: 0.05)]
         default:
-            colors = [Color(red: 0.62, green: 0.38, blue: 0.95), Color(red: 0.42, green: 0.22, blue: 0.78)]
+            colors = [Color(red: 0.54, green: 0.32, blue: 0.88), Color(red: 0.42, green: 0.22, blue: 0.78)]
         }
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }

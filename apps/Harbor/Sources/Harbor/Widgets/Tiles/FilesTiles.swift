@@ -3,16 +3,16 @@ import SwiftUI
 
 /// Small "big number over a word" layout used by several small tiles.
 struct CountGlyph: View {
-    /// An SF Symbol to use instead of the widget's own icon.
-    var symbol: String? = nil
+    /// Tonight's moon (0 new, 0.5 full) instead of the widget's own icon.
+    var moon: Double? = nil
     let count: String
     let label: String
     let ctx: TileContext
 
     var body: some View {
         VStack(spacing: 0) {
-            if let symbol = symbol {
-                Image(systemName: symbol).font(ctx.symbol(0.2)).foregroundStyle(ctx.accent)
+            if let moon = moon {
+                MoonDisc(phase: moon, ctx: ctx).frame(width: ctx.tile * 0.28, height: ctx.tile * 0.28)
             } else {
                 HarborIcon(kind: ctx.kind, side: ctx.tile * 0.3).foregroundStyle(ctx.accent)
             }
