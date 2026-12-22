@@ -5,6 +5,8 @@ import CoreGraphics
 
 enum DockItemKind: String, Codable, CaseIterable {
     case app, folder, file, link, group, separator, spacer, trash, widget
+    /// v1.8, never saved: the folder of running apps, and a minimised window.
+    case openApps, window
 }
 
 struct DockItem: Codable, Identifiable, Equatable, Hashable {
@@ -126,6 +128,10 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
             return "Trash"
         case .widget:
             return widget.title
+        case .openApps:
+            return "Running Apps"
+        case .window:
+            return "Window"
         }
     }
 }
@@ -274,6 +280,10 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var swapWithSystemDock = false
     /// v1.3: never draw under a visible macOS Dock unless the user allows it.
     var whenSystemDockVisible: SystemDockClash = .above
+    // v1.8
+    /// Running apps that aren't pinned: one folder of all of them instead of a tile each.
+    var runningAppsFolder = false
+    var showMinimized = false
 
     init() {}
 
@@ -285,6 +295,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
         case notchMode, swapWithSystemDock, whenSystemDockVisible
+        case runningAppsFolder, showMinimized
     }
 
     init(from decoder: Decoder) throws {
@@ -332,6 +343,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
         notchMode = c.value(.notchMode, d.notchMode)
         swapWithSystemDock = c.value(.swapWithSystemDock, d.swapWithSystemDock)
         whenSystemDockVisible = c.value(.whenSystemDockVisible, d.whenSystemDockVisible)
+        runningAppsFolder = c.value(.runningAppsFolder, d.runningAppsFolder)
+        showMinimized = c.value(.showMinimized, d.showMinimized)
     }
 
     /// Orientation of the item row.

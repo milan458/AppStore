@@ -122,6 +122,13 @@ final class DockController {
                 }
             }
             .store(in: &cancellables)
+        MinimizedWindows.shared.$entries
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self = self, self.model.config.showMinimized else { return }
+                self.relayout()
+            }
+            .store(in: &cancellables)
 
         apply(config: config)
         panel.orderFrontRegardless()
@@ -180,7 +187,15 @@ final class DockController {
         var result: [DisplayItem] = config.items.map {
             DisplayItem(id: $0.id.uuidString, item: $0, isRunningExtra: false, isPlaceholder: false)
         }
-        if config.showRunningApps {
+        let separator = { (id: String) -> DisplayItem in
+            var item = DockItem(kind: .separator)
+            item.title = "running-separator"
+            return DisplayItem(id: id, item: item, isRunningExtra: true, isPlaceholder: false)
+        }
+        if config.showRunningApps && config.runningAppsFolder {
+            if !result.isEmpty { result.append(separator("run-separator")) }
+            result.append(.openAppsTile())
+        } else if config.showRunningApps {
             let pinnedIDs = Set(config.items.filter { $0.kind == .app }.map { $0.bundleID }.filter { !$0.isEmpty })
             let pinnedPaths = Set(config.items.filter { $0.kind == .app }.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
             var extras: [DisplayItem] = []
@@ -194,12 +209,15 @@ final class DockController {
                 extras.append(DisplayItem(id: "run-\(app.processIdentifier)", item: item, isRunningExtra: true, isPlaceholder: false))
             }
             if !extras.isEmpty {
-                if !result.isEmpty {
-                    var sep = DockItem(kind: .separator)
-                    sep.title = "running-separator"
-                    result.append(DisplayItem(id: "run-separator", item: sep, isRunningExtra: true, isPlaceholder: false))
-                }
+                if !result.isEmpty { result.append(separator("run-separator")) }
                 result.append(contentsOf: extras)
+            }
+        }
+        if config.showMinimized {
+            let windows = MinimizedWindows.shared.entries.map { $0.display }
+            if !windows.isEmpty {
+                if !result.isEmpty { result.append(separator("window-separator")) }
+                result.append(contentsOf: windows)
             }
         }
         // v1.2 widgets hook: "+" tile that opens the widget gallery.
@@ -489,12 +507,12 @@ final class DockController {
         WindowPreviewController.shared.hide(ifOwner: self)
     }
 
-    func showPopover<V: View>(_ view: V, size: CGSize, forItem id: String, activate: Bool, key: String = "other") {
+    func showPopover<V: View>(_ view: V, size: CGSize, forItem id: String, activate: Bool, key: String = "other", pin: Bool = true) {
         guard let r = model.metrics.itemRects[id] else { return }
         previewSuppressedID = id
         WindowPreviewController.shared.hide(ifOwner: self)
         if HarborStore.shared.settings.widgetHoverPanels {
-            openFlyout(view, size: size, forItem: id, key: key, pin: true, activate: activate)
+            openFlyout(view, size: size, forItem: id, key: key, pin: pin, activate: activate)
             return
         }
         PopoverController.shared.show(view, size: size, relativeTo: containerRect(for: r), of: container,

@@ -445,6 +445,7 @@ struct DockItemRow: View {
         case .separator: Image(systemName: "poweron").resizable().aspectRatio(contentMode: .fit).foregroundStyle(.secondary)
         case .spacer: Image(systemName: "arrow.left.and.right").resizable().aspectRatio(contentMode: .fit).foregroundStyle(.secondary)
         case .trash: Image(nsImage: NSImage(named: NSImage.trashEmptyName) ?? NSImage()).resizable()
+        case .openApps, .window: EmptyView()
         }
     }
 
@@ -712,7 +713,22 @@ struct DockBehaviorEditor: View {
                 }
             }
             Section("Apps") {
-                Toggle("Show running apps that aren't pinned", isOn: $dock.showRunningApps)
+                Picker("Running apps", selection: Binding(
+                    get: { dock.showRunningApps ? (dock.runningAppsFolder ? 2 : 1) : 0 },
+                    set: { value in
+                        dock.showRunningApps = value > 0
+                        dock.runningAppsFolder = value == 2
+                    }
+                )) {
+                    Text("Only the ones I pinned").tag(0)
+                    Text("Add the others to the dock").tag(1)
+                    Text("Keep them all in one folder").tag(2)
+                }
+                Toggle("Show minimised windows", isOn: $dock.showMinimized)
+                if dock.showMinimized && !AXIsProcessTrusted() {
+                    Text("Harbor needs Accessibility permission to find minimised windows.")
+                        .font(.caption).foregroundStyle(HarborTheme.accentWarn)
+                }
                 Toggle("Window previews on hover", isOn: $dock.windowPreviews)
                 if dock.windowPreviews && !CGPreflightScreenCaptureAccess() {
                     Text("Thumbnails need Screen Recording permission. Without it Harbor lists window titles (with Accessibility).")

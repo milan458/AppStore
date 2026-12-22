@@ -209,7 +209,9 @@ struct DockTileView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var running = RunningAppsMonitor.shared
     @ObservedObject private var badges = BadgeService.shared
+    @ObservedObject private var trash = TrashStore.shared
     @State private var dropTargeted = false
+    @State private var spring: DispatchWorkItem?
 
     private var item: DockItem { display.item }
 
@@ -278,6 +280,7 @@ struct DockTileView: View {
                 if DockDrag.handle(providers, toDock: model.config.id, near: nil) { return true }
                 return handleDrop(providers)
             }
+            .onChange(of: dropTargeted) { _, inside in armSpring(inside) }
             .onDrag {
                 if display.isRunningExtra || display.isPlaceholder {
                     return NSItemProvider()
@@ -331,12 +334,16 @@ struct DockTileView: View {
                 }
             case .group:
                 if item.customIcon.isEmpty {
-                    GroupTileIcon(item: item)
+                    IconStack(paths: item.children.map { $0.path }).brightness(dropTargeted ? -0.15 : 0)
                 } else {
                     CustomIconView(value: item.customIcon, tint: item.iconTint)
                 }
+            case .openApps:
+                OpenAppsTileIcon().brightness(dropTargeted ? -0.15 : 0)
+            case .window:
+                MinimizedWindowIcon(item: item)
             case .trash:
-                Image(nsImage: NSImage(named: NSImage.trashEmptyName) ?? NSImage())
+                Image(nsImage: NSImage(named: trash.isFull ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage())
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .brightness(dropTargeted ? -0.2 : 0)
@@ -370,9 +377,39 @@ struct DockTileView: View {
 
     // MARK: Drops
 
+    /// A file held over a folder, group or the running apps opens it after a moment.
+    private func armSpring(_ inside: Bool) {
+        spring?.cancel()
+        spring = nil
+        guard inside, [.folder, .group, .openApps].contains(item.kind) else { return }
+        let display = self.display
+        let controller = model.controller
+        let work = DispatchWorkItem {
+            MainActor.assumeIsolated { DockActions.springOpen(display, controller: controller) }
+        }
+        spring = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
         let item = self.item
+        let display = self.display
+        let controller = model.controller
         switch item.kind {
+        case .group:
+            let dockID = model.config.id
+            DropLoader.loadFileURLs(providers) { urls in
+                DockActions.drop(urls, onGroup: display, dockID: dockID, controller: controller)
+            }
+            return true
+        case .openApps:
+            DropLoader.loadFileURLs(providers) { urls in
+                controller?.showPopover(OpenAppsView(files: urls), size: DockActions.openAppsSize(),
+                                        forItem: display.id, activate: true, key: "open-with")
+            }
+            return true
+        case .window:
+            return false
         case .app:
             DropLoader.loadFileURLs(providers) { urls in DockActions.open(urls: urls, withApp: item) }
             return true
@@ -410,6 +447,7 @@ struct DockTileView: View {
                 if runningApp != nil {
                     Button("Hide") { DockActions.hide(item) }
                     Button("Quit") { DockActions.quit(item) }
+                    Button("Quit All Apps…") { DockActions.quitAll() }
                 }
                 Divider()
                 Button("Show in Finder") { DockActions.revealInFinder(item.path) }
@@ -424,10 +462,22 @@ struct DockTileView: View {
                     }
                 }
             case .folder, .file:
+                if item.kind == .file {
+                    Button("Quick Look") { QuickLook.shared.show([URL(fileURLWithPath: item.path)], index: 0) }
+                }
                 Button("Open") { NSWorkspace.shared.open(URL(fileURLWithPath: item.path)) }
                 Button("Show in Finder") { DockActions.revealInFinder(item.path) }
             case .trash:
-                Button("Open Trash") { DockActions.openTrash() }
+                Button("Show What's Inside") { DockActions.primaryClick(display, controller: model.controller) }
+                Button("Open in Finder") { DockActions.openTrash() }
+                Divider()
+                Button("Empty Trash…") { TrashStore.shared.empty() }
+                    .disabled(!trash.isFull)
+            case .openApps:
+                Button("Quit All Apps…") { DockActions.quitAll() }
+            case .window:
+                Button("Bring Back") { MinimizedWindows.shared.restore(display.id) }
+                Button("Close Window") { MinimizedWindows.shared.close(display.id) }
             case .link:
                 Button("Open Link") { DockActions.primaryClick(display, controller: model.controller) }
             case .widget:
@@ -583,28 +633,5 @@ struct LinkTileIcon: View {
             }
         }
         .padding(3)
-    }
-}
-
-struct GroupTileIcon: View {
-    let item: DockItem
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(.ultraThinMaterial)
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.2))
-            let kids = Array(item.children.prefix(4))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)], spacing: 2) {
-                ForEach(kids) { child in
-                    Image(nsImage: IconCache.icon(forPath: child.path))
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                }
-            }
-            .padding(5)
-        }
-        .padding(2)
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Combine
 
 /// Creates one DockController per (enabled dock × assigned screen) and drives mouse tracking.
@@ -17,6 +18,8 @@ final class DockManager {
     private(set) var menuOpen = false
 
     func start() {
+        // An app that has stopped answering must not hold Harbor up for the default six seconds.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
         HarborStore.shared.$state
             .map { state -> [DockConfig] in
                 state.settings.docksHidden ? [] : state.docks
@@ -188,6 +191,9 @@ final class DockManager {
                 }
             }
         }
+        let shown = controllers.values.map { $0.model.config }
+        if shown.contains(where: { $0.items.contains { $0.kind == .trash } }) { TrashStore.shared.checkFull() }
+        if shown.contains(where: { $0.showMinimized }) { MinimizedWindows.shared.refresh() }
         let fullscreen = FullScreenDetector.screenIDs()
         for controller in controllers.values {
             controller.setFullscreenHidden(fullscreen.contains(controller.screenID))
