@@ -35,6 +35,17 @@ struct GeneralSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            Section("Widget panels") {
+                Toggle("Open widgets when you point at them", isOn: $store.state.settings.widgetHoverPanels)
+                if store.state.settings.widgetHoverPanels {
+                    LabeledSlider(title: "Hover delay", value: $store.state.settings.widgetHoverDelay, range: 0.1...1.5, unit: "s")
+                }
+                Text(store.state.settings.widgetHoverPanels
+                     ? "The panel grows out of the widget and closes when you move away. Click the widget to keep it open."
+                     : "Click a widget to open it.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             Section("Window previews") {
                 LabeledSlider(title: "Hover delay", value: $store.state.settings.previewHoverDelay, range: 0.1...1.5, unit: "s")
                 Picker("Layout", selection: $store.state.settings.previewLayout) {

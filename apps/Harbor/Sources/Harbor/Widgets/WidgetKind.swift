@@ -155,9 +155,9 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var popoverSize: CGSize {
         switch self {
         case .clock: return CGSize(width: 320, height: 360)
-        case .weather: return CGSize(width: 340, height: 400)
+        case .weather: return CGSize(width: 340, height: 480)
         case .systemStats: return CGSize(width: 320, height: 360)
-        case .nowPlaying: return CGSize(width: 320, height: 380)
+        case .nowPlaying: return CGSize(width: 320, height: 440)
         case .calendar: return CGSize(width: 340, height: 420)
         case .reminders: return CGSize(width: 340, height: 420)
         case .pomodoro: return CGSize(width: 300, height: 340)

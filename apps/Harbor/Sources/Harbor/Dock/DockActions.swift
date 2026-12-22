@@ -42,7 +42,7 @@ enum DockActions {
                 return
             }
             controller?.showPopover(WidgetDetailView(kind: kind), size: kind.popoverSize,
-                                    forItem: display.id, activate: true)
+                                    forItem: display.id, activate: true, key: "detail")
         case .separator, .spacer:
             break
         }
@@ -57,7 +57,7 @@ enum DockActions {
         }
         controller?.suppressPreview(for: display.id)
         controller?.showPopover(WidgetDetailView(kind: item.widget), size: item.widget.popoverSize,
-                                forItem: display.id, activate: true)
+                                forItem: display.id, activate: true, key: "detail")
     }
 
     static func openApp(_ item: DockItem) {

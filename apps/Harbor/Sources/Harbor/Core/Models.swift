@@ -394,6 +394,10 @@ struct AppSettings: Codable, Equatable {
     var previewShowMinimized = true
     var previewShowHiddenApps = true
     var previewExcludedBundleIDs: [String] = []
+    // v1.6 hover panels
+    /// Widgets open their panel when the pointer rests on them (off: a click opens a popover).
+    var widgetHoverPanels = true
+    var widgetHoverDelay: Double = 0.3
 
     init() {}
 
@@ -401,7 +405,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay
     }
 
     init(from decoder: Decoder) throws {
@@ -422,6 +426,8 @@ struct AppSettings: Codable, Equatable {
         previewShowMinimized = c.value(.previewShowMinimized, d.previewShowMinimized)
         previewShowHiddenApps = c.value(.previewShowHiddenApps, d.previewShowHiddenApps)
         previewExcludedBundleIDs = c.value(.previewExcludedBundleIDs, d.previewExcludedBundleIDs)
+        widgetHoverPanels = c.value(.widgetHoverPanels, d.widgetHoverPanels)
+        widgetHoverDelay = c.value(.widgetHoverDelay, d.widgetHoverDelay)
     }
 }
 

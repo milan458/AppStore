@@ -483,14 +483,64 @@ final class DockController {
         WindowPreviewController.shared.hide(ifOwner: self)
     }
 
-    func showPopover<V: View>(_ view: V, size: CGSize, forItem id: String, activate: Bool) {
+    func showPopover<V: View>(_ view: V, size: CGSize, forItem id: String, activate: Bool, key: String = "other") {
         guard let r = model.metrics.itemRects[id] else { return }
         previewSuppressedID = id
         WindowPreviewController.shared.hide(ifOwner: self)
+        if HarborStore.shared.settings.widgetHoverPanels {
+            openFlyout(view, size: size, forItem: id, key: key, pin: true, activate: activate)
+            return
+        }
         PopoverController.shared.show(view, size: size, relativeTo: containerRect(for: r), of: container,
                                       edge: popoverEdge, ownerDockID: dockID, activate: activate)
         // v1.2: a dock above the menu bar must not cover its own popover.
         PopoverController.shared.raise(above: panel.level)
+    }
+
+    // MARK: Hover panels (v1.6)
+
+    /// The hovered item, and whether its panel has been open since the pointer arrived. A panel
+    /// closed with Esc or a click stays closed until the pointer comes back.
+    private var flyoutHoverID: String?
+    private var flyoutSeen = false
+
+    private func openFlyout<V: View>(_ view: V, size: CGSize, forItem id: String, key: String, pin: Bool, activate: Bool) {
+        guard let tile = screenRect(forItem: id) else { return }
+        if PopoverController.shared.isPopoverShown { PopoverController.shared.close() }
+        let m = model.metrics
+        // Clear the band, and the hovered tile where magnification makes it taller than the band.
+        let overflow = max(m.padding, m.tile * (m.widgetMagnify - 1))
+        DockFlyout.shared.open(view, size: size, itemID: id, key: key, controller: self,
+                               screen: screenFrame, visible: visibleFrame, tile: tile, side: m.anchor,
+                               overflow: overflow, pin: pin, activate: activate)
+    }
+
+    private func tickHoverPanel(mouse: NSPoint, now: Date, visible: Bool, busy: Bool) {
+        let hovered = model.hoveredID
+        if hovered != flyoutHoverID {
+            flyoutHoverID = hovered
+            flyoutSeen = false
+        }
+        let settings = HarborStore.shared.settings
+        guard settings.widgetHoverPanels, let id = hovered else { return }
+        let flyout = DockFlyout.shared
+        if flyout.isShowing(id, for: self) {
+            flyoutSeen = true
+            return
+        }
+        guard visible, !busy, !flyoutSeen, NSEvent.pressedMouseButtons == 0,
+              !(flyout.isOpen && flyout.pinned), !PopoverController.shared.isPopoverShown, !WidgetGallery.shared.isShown,
+              let display = model.items.first(where: { $0.id == id }),
+              display.item.kind == .widget, !display.isPlaceholder, !display.isAddWidget else { return }
+        // Moving between widgets with a panel open is quicker than opening the first one.
+        let delay = flyout.isHoverOpen && flyout.owner === self ? 0.12 : settings.widgetHoverDelay
+        guard now.timeIntervalSince(hoverStart) >= delay else { return }
+        // A dock that sits behind other windows only reacts where it can be seen.
+        if panel.level.rawValue < NSWindow.Level.floating.rawValue,
+           NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0) != panel.windowNumber { return }
+        WindowPreviewController.shared.hide(ifOwner: self)
+        let kind = display.item.widget
+        openFlyout(WidgetDetailView(kind: kind), size: kind.popoverSize, forItem: id, key: "detail", pin: false, activate: false)
     }
 
     /// The frame the dock occupies while shown (the live frame while it is being dragged).
@@ -534,6 +584,8 @@ final class DockController {
             inside = true
         }
         if dragStartMouse != nil { inside = true }
+        // v1.6: an open hover panel lies on top of the dock.
+        if DockFlyout.shared.covers(mouse) && dragStartMouse == nil { inside = false }
 
         let visible = panel.alphaValue > 0.01 && panel.isVisible && !isHidden
         let popoverOpen = PopoverController.shared.isShown && PopoverController.shared.ownerDockID == dockID
@@ -541,7 +593,7 @@ final class DockController {
             lastInside = now
             let main = m.anchor.isVertical ? local.y : local.x
             // v1.2 scrolling wide dock: pan the row toward the pointer, eased.
-            if baseMetrics.scrollRange > 0 && !popoverOpen && dragStartMouse == nil {
+            if baseMetrics.scrollRange > 0 && (!popoverOpen || DockFlyout.shared.isHoverOpen) && dragStartMouse == nil {
                 let target = baseMetrics.scrollTarget(forMouseMain: main)
                 var next = scrollOffset + (target - scrollOffset) * 0.28
                 if abs(target - next) < 0.5 { next = target }
@@ -593,9 +645,11 @@ final class DockController {
         // v1.3 widget magnification: a held button that has moved is a drag.
         let dragging = dragStartMouse != nil
             || (buttonDown && (abs(mouse.x - pressLocation.x) > 4 || abs(mouse.y - pressLocation.y) > 4))
-        let magnify = !popoverOpen && !DockManager.shared.menuOpen && !dragging
+        let magnify = (!popoverOpen || DockFlyout.shared.isHoverOpen) && !DockManager.shared.menuOpen && !dragging
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if model.widgetMagnifyActive != magnify { model.widgetMagnifyActive = magnify }
+
+        tickHoverPanel(mouse: mouse, now: now, visible: visible, busy: DockManager.shared.menuOpen || dragging)
 
         // Window previews: never while a menu is open or a mouse button is down (dragging, clicking).
         let menuOpen = DockManager.shared.menuOpen

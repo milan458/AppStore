@@ -9,7 +9,7 @@ import SwiftUI
 enum SnapshotRenderer {
     private static var folder = URL(fileURLWithPath: "/tmp")
     /// These ask for permission or start hardware when opened.
-    private static let skippedDetails: Set<WidgetKind> = [.calendar, .reminders, .bluetooth, .voiceMemo, .nowPlaying]
+    private static let skippedDetails: Set<WidgetKind> = [.calendar, .reminders, .bluetooth, .voiceMemo]
 
     static func startIfRequested() -> Bool {
         guard let path = ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_DIR"], !path.isEmpty else { return false }
@@ -18,6 +18,7 @@ enum SnapshotRenderer {
         Task { @MainActor in
             seed()
             await wait(3)
+            await hoverPanels()
             await run()
             NSApp.terminate(nil)
         }
@@ -59,6 +60,109 @@ enum SnapshotRenderer {
                 }
             }
         }
+    }
+
+    // MARK: Hover panels, live
+
+    /// Drives a real dock with a scripted pointer, checks what opens and closes, and films it.
+    private static func hoverPanels() async {
+        let store = HarborStore.shared
+        store.state.settings.onboardingDone = true
+        for window in NSApp.windows where window.styleMask.contains(.titled) { window.orderOut(nil) }
+        DockManager.shared.start()
+        guard let screen = NSScreen.screens.first else { return }
+        var failures = 0
+        func check(_ name: String, _ ok: Bool) {
+            print("hover-check \(ok ? "ok  " : "FAIL") \(name)")
+            if !ok { failures += 1 }
+        }
+        let flyout = DockFlyout.shared
+        let film = Process()
+        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        film.arguments = ["-x", "-V", "24", folder.appendingPathComponent("hover.mov").path]
+
+        for (edge, theme) in [(DockEdge.bottom, HarborThemeID.darkGlass), (.left, .clearGlass), (.top, .frostedBlue)] {
+            store.state.widgets.theme = theme
+            var dock = DockConfig()
+            dock.name = "Test"
+            dock.edge = edge
+            dock.alignment = .center
+            dock.tileSize = 56
+            let kinds: [WidgetKind] = [.clock, .weather, .nowPlaying, .systemStats, .search, .moonPhase]
+            dock.items = kinds.map { DockItem.widget($0) }
+            store.state.docks = [dock]
+            DockManager.debugMouse = NSPoint(x: screen.frame.midX, y: screen.frame.midY)
+            await wait(1.5)
+            guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else {
+                check("\(edge.rawValue): dock exists", false)
+                continue
+            }
+            func center(_ i: Int) -> NSPoint {
+                let r = controller.screenRect(forItem: dock.items[i].id.uuidString) ?? .zero
+                return NSPoint(x: r.midX, y: r.midY)
+            }
+            func shows(_ i: Int) -> Bool { flyout.isShowing(dock.items[i].id.uuidString, for: controller) }
+            let away = NSPoint(x: screen.frame.midX + (edge == .left ? 500 : 0),
+                               y: edge == .top ? screen.frame.minY + 20 : screen.frame.maxY - 60)
+            let name = edge.rawValue
+            if edge == .bottom { try? film.run(); await wait(2) }
+
+            check("\(name): closed at rest", !flyout.isOpen)
+            DockManager.debugMouse = center(1)
+            await wait(0.15)
+            check("\(name): waits for the delay", !flyout.isOpen)
+            await wait(1)
+            check("\(name): opens the hovered widget", shows(1))
+            check("\(name): inside the display", screen.frame.contains(flyout.debugTarget))
+            let rects = dock.items.compactMap { controller.screenRect(forItem: $0.id.uuidString) }
+            check("\(name): covers no tile", !rects.contains { $0.intersects(flyout.debugTarget) })
+            await shootScreen("hover-\(name)-weather")
+            DockManager.debugMouse = center(2)
+            await wait(0.8)
+            check("\(name): switches to the next widget", shows(2))
+            await shootScreen("hover-\(name)-music")
+            // Tile, gap, panel: it must stay open all the way.
+            let from = center(2)
+            let to = NSPoint(x: flyout.debugTarget.midX, y: flyout.debugTarget.midY)
+            for step in 1...12 {
+                let t = CGFloat(step) / 12
+                DockManager.debugMouse = NSPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t)
+                await wait(0.05)
+            }
+            await wait(0.8)
+            check("\(name): stays open under the pointer", shows(2))
+            DockManager.debugMouse = away
+            await wait(0.8)
+            check("\(name): closes when the pointer leaves", !flyout.isOpen)
+            DockManager.debugMouse = center(3)
+            await wait(1)
+            PopoverController.shared.close()
+            await wait(1)
+            check("\(name): stays closed until the pointer returns", !flyout.isOpen)
+            DockManager.debugMouse = away
+            await wait(0.4)
+            if let display = controller.model.items.first(where: { $0.id == dock.items[4].id.uuidString }) {
+                DockActions.primaryClick(display, controller: controller)
+                await wait(1)
+                check("\(name): a click keeps it open", shows(4) && flyout.pinned)
+                DockActions.primaryClick(display, controller: controller)
+                await wait(0.4)
+                check("\(name): a second click closes it", !flyout.isOpen)
+            }
+        }
+        film.waitUntilExit()
+        store.state.settings.widgetHoverPanels = false
+        store.state.docks = []
+        DockManager.debugMouse = nil
+        print("hover-check failures: \(failures)")
+    }
+
+    private static func shootScreen(_ name: String) async {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", folder.appendingPathComponent(name + ".png").path]
+        try? process.run()
+        while process.isRunning { await wait(0.03) }
     }
 
     // MARK: Capture
@@ -131,6 +235,8 @@ enum SnapshotRenderer {
         StocksStore.shared.add(symbol: "AAPL")
         CountdownTimerModel.shared.toggle()
         WaterStore.shared.add(4)
+        NowPlayingService.shared.loadSample()
+        WeatherService.shared.loadSample()
     }
 }
 

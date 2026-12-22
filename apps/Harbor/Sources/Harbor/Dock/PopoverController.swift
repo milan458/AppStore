@@ -7,11 +7,15 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     static let shared = PopoverController()
 
     private var popover: NSPopover?
-    private(set) var ownerDockID: UUID?
+    private var popoverOwnerID: UUID?
+    /// The dock whose popover or hover panel is open.
+    var ownerDockID: UUID? { DockFlyout.shared.ownerDockID ?? popoverOwnerID }
     private var monitor: Any?
     private var keyMonitors: [Any] = []
 
-    var isShown: Bool { popover?.isShown ?? false }
+    /// True for a popover and for a hover panel (`DockFlyout`).
+    var isShown: Bool { isPopoverShown || DockFlyout.shared.isOpen }
+    var isPopoverShown: Bool { popover?.isShown ?? false }
 
     func show<V: View>(_ view: V, size: CGSize, relativeTo rect: NSRect, of anchor: NSView,
                        edge: NSRectEdge, ownerDockID: UUID?, activate: Bool) {
@@ -32,7 +36,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
         p.show(relativeTo: rect, of: anchor, preferredEdge: edge)
         popover = p
-        self.ownerDockID = ownerDockID
+        popoverOwnerID = ownerDockID
         // Colour the popover's own frame (and its arrow) to match the content.
         if let frameView = host.view.window?.contentView?.superview {
             let backdrop = NSView(frame: frameView.bounds)
@@ -73,7 +77,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     /// v1.3: Esc always closes the popover. The local monitor covers Harbor's own windows;
     /// the global one covers popovers opened without activating Harbor (it only receives
     /// keys when Accessibility is granted, and is harmless otherwise).
-    private func installEscapeMonitors() {
+    func installEscapeMonitors() {
         removeEscapeMonitors()
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { event in
             if event.keyCode == 53 {
@@ -114,7 +118,8 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         popover?.delegate = nil
         popover?.performClose(nil)
         popover = nil
-        ownerDockID = nil
+        popoverOwnerID = nil
+        DockFlyout.shared.dismiss()
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -125,6 +130,6 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             self.monitor = nil
         }
         popover = nil
-        ownerDockID = nil
+        popoverOwnerID = nil
     }
 }

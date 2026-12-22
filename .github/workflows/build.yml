@@ -151,7 +151,7 @@ jobs:
           for i in $(seq 1 120); do kill -0 $pid 2>/dev/null || break; sleep 2; done
           kill $pid 2>/dev/null || true
           sw_vers >> "$HARBOR_SNAPSHOT_DIR/log.txt"
-          cd "$RUNNER_TEMP" && zip -qj snapshots.zip snapshots/*.png snapshots/log.txt
+          cd "$RUNNER_TEMP" && zip -qj snapshots.zip snapshots/*.png snapshots/log.txt $(ls snapshots/*.mov 2>/dev/null)
           tag="snapshots-${{ matrix.app }}${{ needs.plan.outputs.suffix }}"
           cd "$GITHUB_WORKSPACE"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true

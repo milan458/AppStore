@@ -118,12 +118,22 @@ final class DockManager {
         Array(controllers.values)
     }
 
+    #if DEBUG
+    /// Stands in for the real pointer while snapshots are recorded.
+    static var debugMouse: NSPoint?
+    #endif
+
     private func tick() {
+        #if DEBUG
+        let mouse = DockManager.debugMouse ?? NSEvent.mouseLocation
+        #else
         let mouse = NSEvent.mouseLocation
+        #endif
         let now = Date()
         for controller in controllers.values {
             controller.tick(mouse: mouse, now: now)
         }
+        DockFlyout.shared.tick(mouse: mouse, now: now)
     }
 
     private var lastSystemDockFrame: NSRect?

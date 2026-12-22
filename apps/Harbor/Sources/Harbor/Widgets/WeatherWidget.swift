@@ -39,6 +39,7 @@ struct ForecastResponse: Decodable {
         let precipitation_probability_max: [Int?]?
         let sunrise: [String]?
         let sunset: [String]?
+        let uv_index_max: [Double?]?
     }
     let current: Current
     let hourly: Hourly?
@@ -117,7 +118,7 @@ final class WeatherService: ObservableObject {
             URLQueryItem(name: "longitude", value: String(format: "%.4f", w.weatherLongitude)),
             URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day"),
             URLQueryItem(name: "hourly", value: "temperature_2m,weather_code"),
-            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"),
+            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "6")
         ]
@@ -141,6 +142,30 @@ final class WeatherService: ObservableObject {
             self?.loading = false
         }
     }
+
+    #if DEBUG
+    func loadSample() {
+        let day = DateFormatter()
+        day.dateFormat = "yyyy-MM-dd"
+        let days = (0..<6).map { day.string(from: Date().addingTimeInterval(86400 * Double($0))) }
+        let hours = days.prefix(2).flatMap { d in (0..<24).map { "\(d)T" + String(format: "%02d:00", $0) } }
+        let json: [String: Any] = [
+            "current": ["temperature_2m": 2.4, "apparent_temperature": -1.2, "relative_humidity_2m": 89,
+                        "wind_speed_10m": 10.4, "weather_code": 2, "is_day": 1] as [String: Any],
+            "hourly": ["time": Array(hours), "temperature_2m": hours.indices.map { Double($0 % 9) - 2 },
+                       "weather_code": hours.indices.map { [0, 2, 3, 61][$0 / 3 % 4] }] as [String: Any],
+            "daily": ["time": days, "weather_code": [2, 3, 61, 71, 0, 1],
+                      "temperature_2m_max": [7, 5, 6, 1, 3, 8], "temperature_2m_min": [1, 0, 2, -4, -3, 0],
+                      "precipitation_probability_max": [10, 35, 80, 65, 0, 5], "uv_index_max": [1.4, 1, 0.5, 0.6, 1.8, 2],
+                      "sunrise": days.map { $0 + "T07:17" }, "sunset": days.map { $0 + "T16:32" }] as [String: Any],
+            "utc_offset_seconds": TimeZone.current.secondsFromGMT()
+        ]
+        HarborStore.shared.state.widgets.weatherCity = "New York"
+        guard let data = try? JSONSerialization.data(withJSONObject: json) else { return }
+        forecast = try? JSONDecoder().decode(ForecastResponse.self, from: data)
+        updated = Date()
+    }
+    #endif
 
     func searchCities(_ name: String) {
         let q = name.trimmingCharacters(in: .whitespaces)
@@ -239,19 +264,7 @@ struct WeatherDetail: View {
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                HStack(spacing: 14) {
-                    if let feels = f.current.apparent_temperature {
-                        Label("Feels \(Int(feels.rounded()))°", systemImage: "thermometer.medium")
-                    }
-                    if let hum = f.current.relative_humidity_2m {
-                        Label("\(Int(hum))%", systemImage: "humidity")
-                    }
-                    if let wind = f.current.wind_speed_10m {
-                        Label("\(Int(wind.rounded())) \(store.state.widgets.weatherFahrenheit ? "mph" : "km/h")", systemImage: "wind")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                factGrid(f)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(Array(service.upcomingHours.enumerated()), id: \.offset) { pair in
@@ -307,6 +320,48 @@ struct WeatherDetail: View {
         .onAppear {
             if service.forecast == nil { service.refresh() }
         }
+    }
+
+    /// Six facts about today, two rows of three.
+    private func factGrid(_ f: ForecastResponse) -> some View {
+        let c = f.current
+        let rain = f.daily?.precipitation_probability_max?.first ?? nil
+        let uv = f.daily?.uv_index_max?.first ?? nil
+        let windUnit = store.state.widgets.weatherFahrenheit ? "mph" : "km/h"
+        let sun = [f.daily?.sunrise?.first, f.daily?.sunset?.first].compactMap { $0 }.map(clock)
+        return VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                fact("Feels like", c.apparent_temperature.map { "\(Int($0.rounded()))°" })
+                fact("Humidity", c.relative_humidity_2m.map { "\(Int($0))%" })
+                fact("Chance of rain", rain.map { "\($0)%" })
+            }
+            HStack(spacing: 6) {
+                fact("Wind", c.wind_speed_10m.map { "\(Int($0.rounded())) \(windUnit)" })
+                fact("UV, peak", uv.map { "\(Int($0.rounded()))" })
+                fact("Sun up, down", sun.count == 2 ? sun.joined(separator: " – ") : nil)
+            }
+        }
+    }
+
+    private func fact(_ label: String, _ value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+            Text(value ?? "–").font(.system(size: 12, weight: .semibold)).minimumScaleFactor(0.75)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.06)))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "2026-12-22T07:17" (the city's own time) in the clock widget's 12 or 24-hour style.
+    private func clock(_ iso: String) -> String {
+        let parts = iso.suffix(5).split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return "–" }
+        let hour = store.state.widgets.clock24Hour ? parts[0] : (parts[0] % 12 == 0 ? 12 : parts[0] % 12)
+        return String(format: "%d:%02d", hour, parts[1])
     }
 
     private var citySearch: some View {
