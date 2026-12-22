@@ -23,7 +23,7 @@ struct SystemGaugeTile: View {
                 GaugeTile(ctx: ctx, label: stats.charging ? "Charging" : "Battery", value: level,
                           text: "\(Int(level * 100))%", detail: stats.charging ? "Plugged in" : "On battery")
             } else {
-                SimpleTile(ctx: ctx, symbol: "powerplug", value: "AC", label: "Power", detail: "This Mac has no battery")
+                SimpleTile(ctx: ctx, value: "AC", label: "Power", detail: "This Mac has no battery")
             }
         case .network:
             networkTile
@@ -70,9 +70,9 @@ struct BatteryDetail: View {
             WidgetHeader(kind: .battery)
             if let level = stats.battery {
                 ZStack {
-                    RingView(progress: level, lineWidth: 10, tint: level < 0.2 ? .red : .green)
+                    RingView(progress: level, lineWidth: 10, tint: level < 0.2 ? HarborTheme.accentDanger : HarborTheme.accentOK)
                     VStack(spacing: 0) {
-                        Text("\(Int(level * 100))%").font(.system(size: 30, weight: .bold, design: .rounded))
+                        Text("\(Int(level * 100))%").font(.system(size: 30, weight: .bold))
                         Text(stats.charging ? "Charging" : "On battery").font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -171,8 +171,7 @@ struct IPAddressTile: View {
 
     var body: some View {
         let last = model.primary.split(separator: ".").last.map(String.init) ?? model.primary
-        SimpleTile(ctx: ctx, symbol: "network",
-                   value: ctx.size == .small ? ".\(last)" : model.primary,
+        SimpleTile(ctx: ctx, value: ctx.size == .small ? ".\(last)" : model.primary,
                    label: ctx.size == .small ? "local IP" : "Local IP",
                    detail: model.publicIP.isEmpty ? "Open for the public IP" : "Public \(model.publicIP)")
     }
@@ -246,7 +245,7 @@ struct RunningAppsTile: View {
     var body: some View {
         switch ctx.size {
         case .small:
-            CountGlyph(symbol: "square.stack.3d.up", count: "\(model.apps.count)", label: "apps", ctx: ctx)
+            CountGlyph(count: "\(model.apps.count)", label: "apps", ctx: ctx)
         default:
             HStack(spacing: ctx.pad * 0.6) {
                 ForEach(Array(model.apps.prefix(ctx.size == .wide ? 6 : 3)), id: \.processIdentifier) { app in
@@ -257,11 +256,11 @@ struct RunningAppsTile: View {
                             .resizable()
                             .aspectRatio(contentMode: .fit)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TilePressStyle())
                     .help(app.localizedName ?? "App")
                 }
                 Spacer(minLength: 0)
-                Text("\(model.apps.count)").font(ctx.number(0.2)).foregroundStyle(Ink.secondary)
+                Text("\(model.apps.count)").font(ctx.number(0.2)).foregroundStyle(ctx.ink.secondary)
             }
         }
     }
@@ -319,14 +318,14 @@ struct KeepAwakeTile: View {
         let on = toggles.isOn(.keepAwake)
         switch ctx.size {
         case .small:
-            IconToggleButton(symbol: "cup.and.saucer.fill", isOn: on, tint: ctx.accent,
+            IconToggleButton(symbol: "cup.and.saucer.fill", icon: .keepAwake, isOn: on, tint: ctx.accent,
                              diameter: ctx.inner * 0.82, help: on ? "Let the display sleep" : "Keep the display awake") {
                 toggles.setAwake(!on)
             }
             .tileFill()
         default:
             HStack(spacing: ctx.pad) {
-                IconToggleButton(symbol: "cup.and.saucer.fill", isOn: on, tint: ctx.accent,
+                IconToggleButton(symbol: "cup.and.saucer.fill", icon: .keepAwake, isOn: on, tint: ctx.accent,
                                  diameter: ctx.inner * 0.72, help: on ? "Let the display sleep" : "Keep the display awake") {
                     toggles.setAwake(!on)
                 }
@@ -344,8 +343,7 @@ struct KeepAwakeDetail: View {
         let on = toggles.isOn(.keepAwake)
         VStack(spacing: 14) {
             WidgetHeader(kind: .keepAwake)
-            Image(systemName: on ? "cup.and.saucer.fill" : "moon.zzz")
-                .font(.system(size: 40))
+            HarborIcon(kind: .keepAwake, side: 52)
                 .foregroundStyle(on ? Color.accentColor : Color.secondary)
             Toggle("Keep the display awake", isOn: Binding(get: { toggles.isOn(.keepAwake) }, set: { toggles.setAwake($0) }))
                 .toggleStyle(.switch)

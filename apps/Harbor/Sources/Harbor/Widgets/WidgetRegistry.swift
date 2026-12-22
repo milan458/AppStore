@@ -9,10 +9,19 @@ struct WidgetTile: View {
     let vertical: Bool
     var itemID: UUID? = nil
     var isPreview = false
+    /// v1.3: position among the dock's widgets, the per-item background switch, and a
+    /// fixed theme for the previews in Settings.
+    var slot = 0
+    var framed = true
+    var themeOverride: HarborThemeID? = nil
     @ObservedObject private var store = HarborStore.shared
 
     init(kind: WidgetKind, size: WidgetSize, style: String = "", tile: CGFloat, vertical: Bool = false,
-         itemID: UUID? = nil, isPreview: Bool = false) {
+         itemID: UUID? = nil, isPreview: Bool = false, slot: Int = 0, framed: Bool = true,
+         themeOverride: HarborThemeID? = nil) {
+        self.slot = slot
+        self.framed = framed
+        self.themeOverride = themeOverride
         self.kind = kind
         self.size = size
         self.style = style
@@ -23,9 +32,9 @@ struct WidgetTile: View {
     }
 
     /// The usual call from a dock: everything comes from the item.
-    init(item: DockItem, tile: CGFloat, vertical: Bool) {
+    init(item: DockItem, tile: CGFloat, vertical: Bool, slot: Int = 0) {
         self.init(kind: item.widget, size: item.widgetSize, style: item.widgetStyle, tile: tile,
-                  vertical: vertical, itemID: item.id)
+                  vertical: vertical, itemID: item.id, slot: slot, framed: item.framed)
     }
 
     /// v1.1 call shape, kept so older call sites still compile.
@@ -36,7 +45,8 @@ struct WidgetTile: View {
     var body: some View {
         // Vertical docks give a widget a tall slot, so they always use the small layout.
         let ctx = TileContext(kind: kind, size: vertical ? .small : size, tile: tile, style: style,
-                              surface: store.state.widgets.tileSurface, itemID: itemID, isPreview: isPreview)
+                              theme: themeOverride ?? store.state.widgets.theme, slot: slot, framed: framed,
+                              itemID: itemID, isPreview: isPreview)
         TileChrome(ctx: ctx) {
             content(ctx)
         }
@@ -70,6 +80,9 @@ struct WidgetTile: View {
         case .currency: CurrencyTile(ctx: ctx)
         case .calculator: CalculatorTile(ctx: ctx)
         case .bluetooth: BluetoothTile(ctx: ctx)
+        case .stopwatch: StopwatchTile(ctx: ctx)
+        case .stocks: StocksTile(ctx: ctx)
+        case .github: GitHubTile(ctx: ctx)
         default: ExtraWidgetTile(ctx: ctx)
         }
     }
@@ -107,6 +120,9 @@ struct WidgetDetailView: View {
             case .currency: CurrencyDetail()
             case .calculator: CalculatorDetail()
             case .bluetooth: BluetoothDetail()
+            case .stopwatch: StopwatchDetail()
+            case .stocks: StocksDetail()
+            case .github: GitHubDetail()
             default: ExtraWidgetDetail(kind: kind)
             }
         }
@@ -120,8 +136,7 @@ struct GenericTile: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: tile * 0.36, weight: .semibold))
+            HarborIcon(kind: kind, side: tile * 0.5)
             if wide {
                 Text(kind.title).font(.system(size: 9, weight: .medium)).lineLimit(1)
             }

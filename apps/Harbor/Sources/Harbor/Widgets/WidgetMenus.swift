@@ -105,12 +105,12 @@ struct AddWidgetTile: View {
         let r = min(14, tile * 0.25)
         ZStack {
             RoundedRectangle(cornerRadius: r, style: .continuous)
-                .fill(Color.white.opacity(hover ? 0.14 : 0.06))
+                .fill(Color.primary.opacity(hover ? 0.14 : 0.06))
             RoundedRectangle(cornerRadius: r, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                .strokeBorder(Color.primary.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
             Image(systemName: "plus")
                 .font(.system(size: tile * 0.24, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(hover ? 0.95 : 0.6))
+                .foregroundStyle(Color.primary.opacity(hover ? 0.95 : 0.6))
         }
         .padding(vertical ? .horizontal : .vertical, tile * 0.12)
         .onHover { hover = $0 }
@@ -128,7 +128,9 @@ struct WidgetContextMenuItems: View {
     let controller: DockController?
 
     var body: some View {
-        Button("Open \(item.widget.title)") { DockActions.primaryClick(display, controller: controller) }
+        Button(item.widget == .water ? "Reminders & Goal…" : (item.widget == .github ? "Show GitHub Panel" : "Open \(item.widget.title)")) {
+            DockActions.openDetail(display, controller: controller)
+        }
         WidgetKindMenuItems(kind: item.widget, item: item, dockID: dockID, display: display, controller: controller)
         Divider()
         Menu("Size") {
@@ -149,8 +151,15 @@ struct WidgetContextMenuItems: View {
                 }
             }
         }
+        Toggle("Tile Background", isOn: Binding(
+            get: { item.framed },
+            set: { on in WidgetActions.update(item.id, inDock: dockID) { $0.framed = on } }
+        ))
         Button("Customize…") {
             WidgetActions.showQuickSettings(item: item, dockID: dockID, display: display, controller: controller)
+        }
+        if item.widget == .github {
+            Button("Account…") { GitHubActions.showAccount() }
         }
         Button("Widget Gallery…") {
             WidgetGallery.shared.show(dockID: dockID, controller: controller)
@@ -237,6 +246,7 @@ struct WidgetKindMenuItems: View {
         case .water:
             Button("Add a Glass") { WaterStore.shared.add(1) }
             Button("Remove a Glass") { WaterStore.shared.add(-1) }
+            Button("Reset Today") { WaterStore.shared.resetToday() }
             Toggle("Remind Me to Drink", isOn: $store.state.widgets.waterRemindersOn)
             Button("Set Interval…") {
                 WidgetActions.showQuickSettings(item: item, dockID: dockID, display: display, controller: controller)
@@ -278,6 +288,18 @@ struct WidgetKindMenuItems: View {
             Button("Clear History") { CalculatorModel.shared.clearHistory() }
         case .bluetooth:
             Button("Refresh Batteries") { BluetoothBatteryService.shared.refresh(full: true) }
+        case .stopwatch:
+            let watch = StopwatchModel.shared
+            Button(watch.isRunning ? "Stop" : "Start") { watch.toggle() }
+            Button("Lap") { watch.lap() }.disabled(!watch.isRunning)
+            Button("Reset") { watch.reset() }
+        case .stocks:
+            Button("Edit Watchlist…") { DockActions.openDetail(display, controller: controller) }
+        case .github:
+            Button("Open GitHub") { GitHubActions.open(GitHubService.shared.profileURL) }
+            Button("Open Notifications") { GitHubActions.open(GitHubService.shared.notificationsURL) }
+            Button("Refresh") { GitHubService.shared.refresh() }
+                .disabled(!GitHubService.shared.isConfigured)
         default:
             EmptyView()
         }
@@ -293,14 +315,15 @@ struct WidgetQuickSettings: View {
     @ObservedObject private var store = HarborStore.shared
 
     static func height(for kind: WidgetKind) -> CGFloat {
-        let base: CGFloat = 132
+        let base: CGFloat = 162
         var extra: CGFloat = kind.styleOptions.isEmpty ? 0 : 52
         switch kind {
-        case .water: extra += 150
+        case .water: extra += 220
         case .pomodoro: extra += 150
         case .clock: extra += 60
         case .weather: extra += 60
         case .calendar: extra += 44
+        case .github: extra += 64
         default: break
         }
         return base + extra
@@ -314,7 +337,7 @@ struct WidgetQuickSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             if let item = item {
                 HStack(spacing: 8) {
-                    GlyphWell(symbol: item.widget.symbol, tint: item.widget.accent, side: 24)
+                    GlyphWell(kind: item.widget, tint: item.widget.accent, side: 24)
                     Text(item.widget.title).font(.headline)
                     Spacer()
                 }
@@ -334,6 +357,10 @@ struct WidgetQuickSettings: View {
                         }
                     }
                 }
+                Toggle("Tile background", isOn: Binding(
+                    get: { item.framed },
+                    set: { on in WidgetActions.update(itemID, inDock: dockID) { $0.framed = on } }
+                ))
                 kindSettings(item.widget)
             } else {
                 Text("This widget was removed.").foregroundStyle(.secondary)
@@ -356,12 +383,18 @@ struct WidgetQuickSettings: View {
                     WaterStore.shared.resetReminder()
                 }
             }
+            Stepper("Every \(store.state.widgets.waterReminderMinutes) min",
+                    value: $store.state.widgets.waterReminderMinutes, in: 15...60, step: 5)
+                .font(.system(size: 12))
+                .monospacedDigit()
             Toggle("Reminders on", isOn: $store.state.widgets.waterRemindersOn)
             PlusMinusRow(title: "Daily goal", value: "\(store.state.widgets.waterGoalGlasses) glasses") {
                 store.state.widgets.waterGoalGlasses = max(1, store.state.widgets.waterGoalGlasses - 1)
             } plus: {
                 store.state.widgets.waterGoalGlasses = min(20, store.state.widgets.waterGoalGlasses + 1)
             }
+            Button("Reset Today") { WaterStore.shared.resetToday() }
+                .controlSize(.small)
         case .pomodoro:
             PlusMinusRow(title: "Focus", value: "\(Int(store.state.widgets.pomodoroWork)) min") {
                 store.state.widgets.pomodoroWork = max(1, store.state.widgets.pomodoroWork - 5)
@@ -398,6 +431,10 @@ struct WidgetQuickSettings: View {
                 store.state.widgets.calendarDaysAhead = min(14, store.state.widgets.calendarDaysAhead + 1)
                 CalendarService.shared.reload()
             }
+        case .github:
+            Toggle("GitHub green grid", isOn: $store.state.widgets.githubGreen)
+            Button("Account…") { GitHubActions.showAccount() }
+                .controlSize(.small)
         default:
             EmptyView()
         }

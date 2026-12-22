@@ -72,7 +72,7 @@ struct ShelfDetail: View {
             }
             if shelf.items.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "tray.and.arrow.down").font(.system(size: 34)).foregroundStyle(.secondary)
+                    HarborIcon(kind: .shelf, side: 44).foregroundStyle(.secondary)
                     Text("Drop files here or on the Shelf tile").foregroundStyle(.secondary)
                     Text("Drag them out again into any app or folder.").font(.caption).foregroundStyle(.tertiary)
                 }

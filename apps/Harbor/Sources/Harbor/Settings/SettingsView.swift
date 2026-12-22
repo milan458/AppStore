@@ -47,6 +47,8 @@ final class SettingsModel: ObservableObject {
     @Published var section: SettingsSection = .general
     @Published var selectedDockID: UUID?
     @Published var selectedPresetID: UUID?
+    /// v1.4: "github" puts the GitHub account section first in Widgets (right-click › Account…).
+    @Published var widgetsFocus = ""
 }
 
 struct SettingsView: View {
@@ -78,7 +80,7 @@ struct SettingsView: View {
                 switch model.section {
                 case .general: GeneralSettingsView()
                 case .docks: DocksSettingsView(model: model)
-                case .widgets: WidgetsSettingsView()
+                case .widgets: WidgetsSettingsView(model: model)
                 case .presets: PresetsSettingsView(model: model)
                 case .automation: AutomationSettingsView()
                 case .permissions: PermissionsSettingsView()
@@ -103,6 +105,8 @@ struct PermissionsSettingsView: View {
                 ForEach(PermissionKind.allCases) { kind in
                     PermissionRow(kind: kind)
                 }
+                Text("Accounts").font(.system(size: 13, weight: .semibold)).padding(.top, 6)
+                GitHubPermissionRow()
                 Text("After rebuilding or updating Harbor, macOS may ask again: unsigned test builds get a new identity each time. If a switch already looks on in System Settings but Harbor says it is missing, remove Harbor from the list with − and add it again.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

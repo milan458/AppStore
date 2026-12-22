@@ -17,12 +17,12 @@ struct NowPlayingTile: View {
                         service.command("playpause")
                     } label: {
                         Image(systemName: service.isPlaying ? "pause.fill" : "play.fill")
-                            .font(ctx.text(0.18, .bold))
-                            .foregroundStyle(.white)
+                            .font(ctx.symbol(0.18))
+                            .foregroundStyle(Color.white)
                             .frame(width: ctx.inner * 0.5, height: ctx.inner * 0.5)
                             .background(Circle().fill(Color.black.opacity(0.45)))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TilePressStyle())
                 }
             }
             .tileFill()
@@ -44,7 +44,7 @@ struct NowPlayingTile: View {
                         HStack(spacing: 3) {
                             Image(systemName: service.isPlaying ? "waveform" : "pause")
                                 .foregroundStyle(ctx.accent)
-                            Text(service.player).foregroundStyle(Ink.tertiary)
+                            Text(service.player).foregroundStyle(ctx.ink.tertiary)
                         }
                         .font(ctx.caption)
                     }
@@ -58,7 +58,7 @@ struct NowPlayingTile: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(service.hasPlayer ? service.title : "Nothing playing").font(ctx.body.weight(.semibold)).lineLimit(1)
-            Text(service.hasPlayer ? service.artist : "Music or Spotify").font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+            Text(service.hasPlayer ? service.artist : "Music or Spotify").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
         }
     }
 
@@ -89,9 +89,9 @@ struct NowPlayingTile: View {
         Button {
             service.command(verb)
         } label: {
-            Image(systemName: symbol).foregroundStyle(Ink.primary).contentShape(Rectangle())
+            Image(systemName: symbol).foregroundStyle(ctx.ink.primary).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TilePressStyle())
     }
 }
 
@@ -102,9 +102,11 @@ struct WaveformBars: View {
     let levels: [Double]
     var tint: Color
     var bars: Int = 24
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
-        Canvas { context, size in
+        let ink = self.ink
+        return Canvas { context, size in
             let slot = size.width / CGFloat(bars)
             let w = max(1.2, slot * 0.5)
             let recent = Array(levels.suffix(bars))
@@ -113,7 +115,7 @@ struct WaveformBars: View {
                 let v = i >= pad ? recent[i - pad] : 0
                 let h = max(w, size.height * CGFloat(0.12 + 0.88 * v))
                 let rect = CGRect(x: CGFloat(i) * slot + (slot - w) / 2, y: (size.height - h) / 2, width: w, height: h)
-                context.fill(Path(roundedRect: rect, cornerRadius: w / 2), with: .color(i >= pad ? tint : Ink.track))
+                context.fill(Path(roundedRect: rect, cornerRadius: w / 2), with: .color(i >= pad ? tint : ink.track))
             }
         }
     }
@@ -121,6 +123,7 @@ struct WaveformBars: View {
 
 struct VoiceMemoTile: View {
     let ctx: TileContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var store = VoiceMemoStore.shared
 
     var body: some View {
@@ -129,15 +132,15 @@ struct VoiceMemoTile: View {
             case .small:
                 VStack(spacing: 1) {
                     ZStack {
-                        Circle().fill(store.isRecording ? ctx.accent : Ink.well)
-                            .scaleEffect(store.isRecording ? 1 + store.level * 0.2 : 1)
+                        Circle().fill(store.isRecording ? ctx.fill : ctx.ink.well)
+                            .scaleEffect(store.isRecording && !reduceMotion ? 1 + store.level * 0.2 : 1)
                         Image(systemName: store.isRecording ? "stop.fill" : "mic.fill")
-                            .font(ctx.text(0.18, .bold))
-                            .foregroundStyle(store.isRecording ? Color.white : ctx.accent)
+                            .font(ctx.symbol(0.18))
+                            .foregroundStyle(store.isRecording ? ctx.onFill : ctx.accent)
                     }
                     .frame(width: ctx.inner * 0.62, height: ctx.inner * 0.62)
                     Text(store.isRecording ? Format.duration(Int(store.elapsed)) : "\(store.memos.count) memos")
-                        .font(ctx.number(0.13, .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+                        .font(ctx.number(0.13, .medium)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 }
                 .tileFill()
             case .medium:
@@ -146,7 +149,7 @@ struct VoiceMemoTile: View {
                         Text(store.isRecording ? Format.duration(Int(store.elapsed)) : "Voice Memo")
                             .font(store.isRecording ? ctx.number(0.24) : ctx.body.weight(.semibold))
                             .lineLimit(1)
-                        WaveformBars(levels: store.isRecording ? store.levelHistory : [], tint: ctx.accent, bars: 16)
+                        WaveformBars(levels: store.isRecording && !reduceMotion ? store.levelHistory : [], tint: ctx.accent, bars: 16)
                     }
                     recordButton
                 }
@@ -155,16 +158,13 @@ struct VoiceMemoTile: View {
                     recordButton
                     VStack(alignment: .leading, spacing: 1) {
                         HStack {
-                            Text(store.isRecording ? "Recording" : "Voice Memo").foregroundStyle(store.isRecording ? ctx.accent : Ink.secondary)
+                            Text(store.isRecording ? "Recording" : "Voice Memo").foregroundStyle(store.isRecording ? ctx.accent : ctx.ink.secondary)
                             Spacer(minLength: 2)
                             Text(store.isRecording ? Format.duration(Int(store.elapsed)) : "\(store.memos.count) saved")
-                                .monospacedDigit().foregroundStyle(Ink.secondary)
+                                .monospacedDigit().foregroundStyle(ctx.ink.secondary)
                         }
                         .font(ctx.caption)
-                        WaveformBars(levels: store.isRecording ? store.levelHistory : [], tint: ctx.accent, bars: 32)
-                        if !store.isRecording, let last = store.memos.first {
-                            Text(last.name).font(ctx.caption).foregroundStyle(Ink.tertiary).lineLimit(1)
-                        }
+                        WaveformBars(levels: store.isRecording && !reduceMotion ? store.levelHistory : [], tint: ctx.accent, bars: 32)
                     }
                 }
             }
@@ -174,7 +174,7 @@ struct VoiceMemoTile: View {
 
     private var recordButton: some View {
         IconToggleButton(symbol: store.isRecording ? "stop.fill" : "mic.fill", isOn: true,
-                         tint: store.isRecording ? Color.red : ctx.accent,
+                         tint: store.isRecording ? ctx.ink.danger : ctx.accent,
                          diameter: ctx.inner * 0.66, help: store.isRecording ? "Stop recording" : "Record") {
             store.toggleRecording()
         }
@@ -207,7 +207,7 @@ struct ScreenshotsTile: View {
                         VStack(alignment: .trailing, spacing: 0) {
                             Text("\(service.entries.count)").font(ctx.number(0.22))
                             Text(first.created.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))
-                                .font(ctx.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                                .font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                         }
                     }
                 }
@@ -221,7 +221,7 @@ struct ScreenshotsTile: View {
                         thumb(pair.element, index: pair.offset, side: ctx.inner)
                     }
                     if service.entries.isEmpty {
-                        Text("No screenshots yet").font(ctx.caption).foregroundStyle(Ink.secondary)
+                        Text("No screenshots yet").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                     }
                     Spacer(minLength: 0)
                 }
@@ -232,8 +232,8 @@ struct ScreenshotsTile: View {
 
     private var empty: some View {
         VStack(spacing: 1) {
-            Image(systemName: "camera.viewfinder").font(ctx.text(0.26, .semibold)).foregroundStyle(ctx.accent)
-            Text("None").font(ctx.caption).foregroundStyle(Ink.secondary)
+            HarborIcon(kind: .screenshots, side: ctx.tile * 0.42).foregroundStyle(ctx.accent)
+            Text("None").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
         }
         .tileFill()
     }
@@ -246,12 +246,12 @@ struct ScreenshotsTile: View {
                 ArtworkThumb(image: service.thumbnails[entry.id] != nil ? service.image(for: entry) : nil,
                              symbol: entry.isMovie ? "video" : "photo", side: side, radius: ctx.radius * 0.45)
                 if entry.isMovie {
-                    Image(systemName: "play.fill").font(ctx.text(0.1, .bold)).padding(2)
+                    Image(systemName: "play.fill").font(ctx.symbol(0.1)).padding(2)
                         .background(Circle().fill(Color.black.opacity(0.5))).padding(2)
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TilePressStyle())
         .help(entry.url.lastPathComponent)
     }
 }

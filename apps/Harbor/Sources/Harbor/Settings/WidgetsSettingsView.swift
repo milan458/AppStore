@@ -1,16 +1,50 @@
 import SwiftUI
 
 struct WidgetsSettingsView: View {
+    @ObservedObject var model: SettingsModel
     @ObservedObject private var store = HarborStore.shared
+
+    /// v1.4: the GitHub account (token sign-in, username-only mode, Enterprise URL).
+    private var githubSection: some View {
+        Section("GitHub") {
+            GitHubAccountView()
+            Toggle("Use GitHub green for the contribution grid", isOn: $store.state.widgets.githubGreen)
+            Text("Off: the grid uses the theme's accent, in four steps. The widget refreshes every 5 minutes while it is in a dock that is showing, and when you open its panel.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func themeButton(_ theme: HarborThemeID) -> some View {
+        Button {
+            HarborThemeSwitch.select(theme)
+        } label: {
+            ThemePreviewCard(theme: theme, selected: store.state.widgets.theme == theme)
+        }
+        .buttonStyle(.plain)
+        .help(theme.blurb)
+    }
 
     var body: some View {
         Form {
+            if model.widgetsFocus == "github" {
+                githubSection
+            }
             Section("Tiles") {
-                Picker("Tile surface", selection: $store.state.widgets.tileSurface) {
-                    ForEach(TileSurfaceStyle.allCases) { style in
-                        Text(style.title).tag(style)
+                Text("Theme").font(.system(size: 13, weight: .medium))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                    ForEach(HarborThemeID.current) { theme in
+                        themeButton(theme)
                     }
                 }
+                DisclosureGroup("Legacy looks") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                        ForEach(HarborThemeID.legacy) { theme in
+                            themeButton(theme)
+                        }
+                    }
+                }
+                Text("A theme sets tile surfaces, text, accents, corner radii and number weight, plus the background of every dock whose Background is “Match Theme”.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Toggle("Show a “+” tile at the end of docks with widgets", isOn: Binding(
                     get: { store.state.widgets.showAddWidgetTile },
                     set: { value in
@@ -28,10 +62,14 @@ struct WidgetsSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            if model.widgetsFocus != "github" {
+                githubSection
+            }
+
             Section("Widget gallery") {
                 Text("Add any widget to a dock. Click a widget in the dock to open its panel; right-click for its size, style and actions.")
                     .font(.caption).foregroundStyle(.secondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 10)], spacing: 10) {
                     ForEach(WidgetKind.allCases) { kind in
                         WidgetGalleryCell(kind: kind)
                     }
@@ -72,13 +110,13 @@ struct WidgetGalleryCell: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(WidgetStyle.gradient(for: kind)))
+            // v1.3.1: the live small tile in the active theme, instead of the v1.1 coloured icon.
+            WidgetTile(kind: kind, size: .small, tile: 40, isPreview: true)
+                .frame(width: 40, height: 40)
+                .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 1) {
-                Text(kind.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Text(kind.title).font(.system(size: 12, weight: .medium))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(kind.category).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)

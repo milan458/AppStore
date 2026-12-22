@@ -54,7 +54,7 @@ enum WidgetCategory: String, CaseIterable, Identifiable {
         case .utilities: return "wrench.and.screwdriver"
         case .info: return "cloud.sun"
         case .health: return "heart"
-        case .developer: return "chevron.left.forwardslash.chevron.right"
+        case .developer: return "hammer"
         }
     }
 }
@@ -68,13 +68,14 @@ struct WidgetStyleOption: Identifiable, Hashable {
 extension WidgetKind {
     var galleryCategory: WidgetCategory {
         switch self {
-        case .clock, .progress, .calendar: return .time
+        case .clock, .progress, .calendar, .stopwatch: return .time
         case .reminders, .pomodoro, .notes, .water: return .productivity
         case .systemStats, .toggles, .audio, .bluetooth: return .system
         case .nowPlaying, .voiceMemo, .screenshots: return .media
         case .clipboard, .shelf, .downloads, .bookmarks, .search: return .files
         case .colorPicker, .converter, .emoji, .calculator: return .utilities
-        case .weather, .currency: return .info
+        case .weather, .currency, .stocks: return .info
+        case .github: return .developer
         default: return extraMeta?.gallery ?? .utilities
         }
     }
@@ -82,6 +83,7 @@ extension WidgetKind {
     /// Tiles the wide variant spans (small = 1, medium = 2).
     var wideSpan: Int {
         switch self {
+        case .github: return 4
         case .clock, .weather, .calendar, .clipboard, .emoji, .screenshots, .toggles, .reminders, .systemStats: return 4
         default: return 3
         }
@@ -97,27 +99,22 @@ extension WidgetKind {
 
     var defaultSize: WidgetSize { defaultWide ? .medium : .small }
 
-    /// Accent used sparingly on the dark tiles (rings, highlights, one key number).
+    /// Accent used sparingly on Dark Glass (rings, highlights, one key number). All from the
+    /// v1.3 tokens: the spec's water / ok / warn / danger set first, then the extra hues.
     var accent: Color {
         switch self {
-        case .clock, .progress: return Color(red: 1.0, green: 0.62, blue: 0.22)
-        case .calendar, .reminders: return Color(red: 1.0, green: 0.33, blue: 0.33)
-        case .pomodoro: return Color(red: 1.0, green: 0.42, blue: 0.30)
-        case .water: return Color(red: 0.30, green: 0.72, blue: 1.0)
-        case .weather: return Color(red: 0.40, green: 0.75, blue: 1.0)
-        case .systemStats: return Color(red: 0.35, green: 0.62, blue: 1.0)
-        case .toggles, .audio: return Color(red: 0.30, green: 0.55, blue: 1.0)
-        case .bluetooth: return Color(red: 0.30, green: 0.85, blue: 0.45)
-        case .nowPlaying: return Color(red: 1.0, green: 0.30, blue: 0.45)
-        case .voiceMemo: return Color(red: 1.0, green: 0.27, blue: 0.27)
-        case .screenshots: return Color(red: 0.62, green: 0.50, blue: 1.0)
-        case .clipboard, .shelf, .downloads, .search: return Color(red: 0.35, green: 0.80, blue: 0.78)
-        case .bookmarks: return Color(red: 1.0, green: 0.78, blue: 0.25)
-        case .notes: return Color(red: 1.0, green: 0.84, blue: 0.30)
-        case .colorPicker, .emoji: return Color(red: 0.85, green: 0.50, blue: 1.0)
-        case .converter, .calculator: return Color(red: 1.0, green: 0.62, blue: 0.22)
-        case .currency: return Color(red: 0.35, green: 0.85, blue: 0.50)
-        default: return extraMeta?.accent ?? Color(red: 0.85, green: 0.50, blue: 1.0)
+        case .water: return HarborTheme.accentWater
+        case .weather, .systemStats, .audio: return HarborTheme.accentWater
+        case .bluetooth, .currency, .stocks: return HarborTheme.accentOK
+        case .clock, .progress, .converter, .calculator, .stopwatch: return HarborTheme.accentWarn
+        case .calendar, .reminders, .pomodoro, .voiceMemo: return HarborTheme.accentDanger
+        case .toggles: return HarborTheme.Hue.blue
+        case .nowPlaying: return HarborTheme.Hue.pink
+        case .screenshots, .colorPicker, .emoji: return HarborTheme.Hue.violet
+        case .clipboard, .shelf, .downloads, .search: return HarborTheme.Hue.teal
+        case .bookmarks, .notes: return HarborTheme.Hue.yellow
+        case .github: return HarborTheme.Hue.indigo
+        default: return extraMeta?.accent ?? HarborTheme.Hue.violet
         }
     }
 
@@ -138,6 +135,17 @@ extension WidgetKind {
             return [WidgetStyleOption(id: "day", title: "Day"),
                     WidgetStyleOption(id: "month", title: "Month"),
                     WidgetStyleOption(id: "year", title: "Year")]
+        case .systemStats:
+            return [WidgetStyleOption(id: "overview", title: "Overview"),
+                    WidgetStyleOption(id: "cpu", title: "CPU"),
+                    WidgetStyleOption(id: "ram", title: "RAM"),
+                    WidgetStyleOption(id: "storage", title: "Storage"),
+                    WidgetStyleOption(id: "battery", title: "Battery"),
+                    WidgetStyleOption(id: "network", title: "Network")]
+        case .github:
+            return [WidgetStyleOption(id: "contributions", title: "Contributions"),
+                    WidgetStyleOption(id: "pulls", title: "Pull Requests"),
+                    WidgetStyleOption(id: "notifications", title: "Notifications")]
         default:
             return []
         }
@@ -148,7 +156,7 @@ extension WidgetKind {
         switch self {
         case .clock: return "Digital, analog or flip clock, plus world clocks"
         case .weather: return "Now, hourly strip, sun arc or five-day forecast"
-        case .systemStats: return "CPU ring, live sparklines, full stats row"
+        case .systemStats: return "Rings for CPU, RAM, storage and battery; CPU and network sparklines"
         case .nowPlaying: return "Artwork and controls for Music and Spotify"
         case .calendar: return "Today, next meeting with Join, week, agenda"
         case .reminders: return "Count, top reminders, check them off"
@@ -159,7 +167,7 @@ extension WidgetKind {
         case .toggles: return "Dark Mode, Keep Awake and more as round buttons"
         case .audio: return "Volume, mute and output device"
         case .progress: return "Day, month and year as dot grids"
-        case .water: return "Glasses today, reminders, weekly bars"
+        case .water: return "A glass that fills as you drink; click to log"
         case .colorPicker: return "Pick from the screen, recent swatches"
         case .converter: return "Length, weight, temperature and more"
         case .emoji: return "Recent emoji, click to copy"
@@ -171,6 +179,9 @@ extension WidgetKind {
         case .currency: return "Exchange rates, offline after first load"
         case .calculator: return "Last result and history"
         case .bluetooth: return "Battery rings for AirPods, mouse, keyboard"
+        case .stopwatch: return "Start, lap and reset; keeps running while Harbor is open"
+        case .stocks: return "Your watchlist with sparklines (prices entered by hand)"
+        case .github: return "Contribution grid, streak, pull requests to review and notifications"
         default: return extraMeta?.blurb ?? ""
         }
     }

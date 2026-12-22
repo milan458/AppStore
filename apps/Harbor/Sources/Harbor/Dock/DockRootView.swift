@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct DockRootView: View {
     @ObservedObject var model: DockViewModel
+    @ObservedObject private var store = HarborStore.shared
 
     var body: some View {
         let m = model.metrics
@@ -22,8 +23,8 @@ struct DockRootView: View {
                 .allowsHitTesting(!model.collapsed)
         }
         .frame(width: m.panelSize.width, height: m.panelSize.height, alignment: .topLeading)
-        // The dock glass is always dark, so draw labels, dots and separators for a dark backdrop.
-        .environment(\.colorScheme, .dark)
+        // Labels, dots and separators follow the backdrop: dark, unless the dock matches a light theme.
+        .environment(\.colorScheme, model.config.background == .theme && store.state.widgets.theme.isLight ? .light : .dark)
     }
 
     private func collapseAnchor(_ a: AnchorSide) -> UnitPoint {
@@ -36,10 +37,15 @@ struct DockRootView: View {
     }
 
     @ViewBuilder
-    private func dockBody(_ m: DockMetrics) -> some View {
+    private func dockBody(_ base: DockMetrics) -> some View {
+        // v1.3 widget magnification: the drawn layout spreads around the pointer; the base
+        // layout (hit-testing, popover anchors, panning) is untouched.
+        let m = model.widgetMagnifyActive && !model.collapsed
+            ? base.magnified(items: model.items, mouseMain: model.mouseMain) : base
         ZStack(alignment: .topLeading) {
             Color.clear
             DockBandBackground(config: model.config, targeted: model.dropTargeted, metrics: m) // v1.2: notch hang
+                .animation(HarborTheme.magnify, value: m.bandRect)
                 .gesture(
                     DragGesture(minimumDistance: 2, coordinateSpace: .global)
                         .onChanged { _ in
@@ -66,9 +72,10 @@ struct DockRootView: View {
             ZStack(alignment: .topLeading) { // v1.2 scrolling wide dock: tiles clipped to the band
             ForEach(model.items) { display in
                 if let rect = m.itemRects[display.id] {
-                    DockTileView(display: display, model: model)
+                    DockTileView(display: display, model: model, widgetScale: m.widgetScales[display.id] ?? 1)
                         .frame(width: rect.width, height: rect.height)
                         .offset(x: rect.minX, y: rect.minY)
+                        .animation(base.widgetMagnify > 1.001 ? HarborTheme.magnify : nil, value: rect)
                         .zIndex(model.hoveredID == display.id ? 10 : 0)
                 }
             }
@@ -87,7 +94,9 @@ struct CollapsedPill: View {
 
     var body: some View {
         ZStack {
-            if config.background == .tinted {
+            if config.background == .theme {
+                Capsule().fill(HarborTheme.dockTint(HarborStore.shared.state.widgets.theme).opacity(0.95))
+            } else if config.background == .tinted {
                 Capsule().fill(Color(hex: config.tintHex).opacity(max(0.5, config.tintOpacity)))
             } else {
                 VisualEffectBlur(material: .hudWindow, cornerRadius: 4)
@@ -103,11 +112,21 @@ struct CollapsedPill: View {
 struct DockBackgroundView: View {
     let config: DockConfig
     let targeted: Bool
+    @ObservedObject private var store = HarborStore.shared
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CGFloat(config.cornerRadius), style: .continuous)
+        let theme = store.state.widgets.theme
+        let radius = config.effectiveCornerRadius(theme)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             switch config.background {
+            case .theme:
+                // v1.3: the theme's tint over a behind-window blur. Dark Glass is the spec's
+                // rgba(18, 19, 23, 0.78); AppKit's blur has no saturation control, so the
+                // spec's saturate(160%) is whatever the system material applies.
+                VisualEffectBlur(material: .hudWindow, cornerRadius: radius, light: theme.isLight)
+                    .clipShape(shape)
+                shape.fill(HarborTheme.dockTint(theme))
             case .glass:
                 VisualEffectBlur(material: .hudWindow, cornerRadius: CGFloat(config.cornerRadius))
                     .clipShape(shape)
@@ -120,6 +139,8 @@ struct DockBackgroundView: View {
             }
             if targeted {
                 shape.strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            } else if config.showBorder && config.background == .theme {
+                shape.strokeBorder(HarborTheme.dockBorder(theme), lineWidth: 1)
             } else if config.showBorder && config.background != .invisible {
                 shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
             }
@@ -132,10 +153,17 @@ struct DockBackgroundView: View {
 struct VisualEffectBlur: NSViewRepresentable {
     var material: NSVisualEffectView.Material
     var cornerRadius: CGFloat = 0
+    /// v1.3: a light blur for light themes (`.hudWindow` is always dark).
+    var light = false
+
+    private func apply(to view: NSVisualEffectView) {
+        view.material = light ? .popover : material
+        view.appearance = light ? NSAppearance(named: NSAppearance.Name.aqua) : nil
+    }
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = material
+        apply(to: view)
         view.blendingMode = .behindWindow
         view.state = .active
         view.maskImage = VisualEffectBlur.mask(radius: cornerRadius)
@@ -143,7 +171,7 @@ struct VisualEffectBlur: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
-        view.material = material
+        apply(to: view)
         view.maskImage = VisualEffectBlur.mask(radius: cornerRadius)
     }
 
@@ -166,11 +194,24 @@ struct VisualEffectBlur: NSViewRepresentable {
 struct DockTileView: View {
     let display: DisplayItem
     @ObservedObject var model: DockViewModel
+    /// v1.3: this widget's magnification (1 for everything else, and when magnification is off).
+    var widgetScale: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var running = RunningAppsMonitor.shared
     @ObservedObject private var badges = BadgeService.shared
     @State private var dropTargeted = false
 
     private var item: DockItem { display.item }
+
+    /// v1.3: this widget's position among the dock's widgets (Contrast alternates by it).
+    private var widgetSlot: Int {
+        var n = 0
+        for other in model.items {
+            if other.id == display.id { return n }
+            if other.item.kind == .widget { n += 1 }
+        }
+        return n
+    }
 
     var body: some View {
         let m = model.metrics
@@ -180,7 +221,20 @@ struct DockTileView: View {
         let runningApp = running.runningApp(for: item)
 
         tileContent(runningApp: runningApp, hovered: hovered)
-            .scaleEffect(item.kind == .widget && hovered ? 1.04 : scale, anchor: scaleAnchor(m.anchor))
+            .scaleEffect(scale, anchor: scaleAnchor(m.anchor))
+            // With Reduce Motion widgets don't magnify; the hovered one gets a soft highlight.
+            .overlay {
+                if item.kind == .widget && hovered && reduceMotion && m.widgetMagnify > 1.001 {
+                    RoundedRectangle(cornerRadius: HarborTheme.tileCornerRadius(HarborStore.shared.state.widgets.theme, tile: m.tile),
+                                     style: .continuous)
+                        .fill(Color.primary.opacity(0.10))
+                        .padding(1)
+                        .allowsHitTesting(false)
+                }
+            }
+            // v1.3 press feedback: 0.97 over 120 ms, cubic-bezier(0.22, 1, 0.36, 1).
+            .scaleEffect(model.pressedID == display.id && item.kind != .separator ? HarborTheme.pressScale : 1)
+            .animation(HarborTheme.press, value: model.pressedID == display.id)
             .overlay(alignment: indicatorAlignment(m.anchor)) {
                 if runningApp != nil && model.config.indicator != .none {
                     RunningIndicator(style: model.config.indicator, vertical: m.anchor.isVertical)
@@ -292,7 +346,8 @@ struct DockTileView: View {
                     Color.clear
                 }
             case .widget:
-                WidgetTile(item: item, tile: m.tile, vertical: m.anchor.isVertical)
+                MagnifiedWidgetTile(item: item, baseTile: m.tile, vertical: m.anchor.isVertical, slot: widgetSlot,
+                                    scale: widgetScale)
             }
         }
     }

@@ -28,12 +28,20 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case currency
     case calculator
     case bluetooth
-    // v1.2
-    case stopwatch, timer, countdown, monthCalendar, moonPhase, dateInfo
+    // v1.3
+    case stopwatch
+    case stocks
+    // v1.4
+    case github
+    // v1.5
+    case timer, countdown, monthCalendar, moonPhase, dateInfo
     case cpu, memory, disk, network, battery, ipAddress, runningApps, keepAwake
     case breathing, eyeRest, habits, counter, todo, quote, metronome
     case password, qrCode, textTools, random, lorem
     case timestamp, hash, jsonFormat, numberBase, encoder
+    case timeTracker, alarm, dateCalc, meetingPlanner, snippets, goals, journal, flashcards, expenses, drives, macInfo
+    case processes, photoFrame, ambient, recentFiles, folderPeek, quickLinks, mood, sleepCalc, fasting, intervals, caffeine
+    case tipSplit, loan, decider, aspectRatio, contrast, gradient, regex, jwt, httpStatus, unicode
 
     var id: String { rawValue }
 
@@ -64,6 +72,9 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .currency: return "Currency"
         case .calculator: return "Calculator"
         case .bluetooth: return "Bluetooth Battery"
+        case .stopwatch: return "Stopwatch"
+        case .stocks: return "Stocks"
+        case .github: return "GitHub"
         default: return extraMeta?.title ?? rawValue
         }
     }
@@ -95,13 +106,16 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .currency: return "banknote"
         case .calculator: return "plus.forwardslash.minus"
         case .bluetooth: return "battery.75"
+        case .stopwatch: return "stopwatch"
+        case .stocks: return "chart.line.uptrend.xyaxis"
+        case .github: return "chevron.left.forwardslash.chevron.right"
         default: return extraMeta?.symbol ?? "square.grid.2x2"
         }
     }
 
     var category: String {
         switch self {
-        case .clock, .weather, .progress, .calendar, .reminders:
+        case .clock, .weather, .progress, .calendar, .reminders, .stopwatch:
             return "Time & Planning"
         case .systemStats, .toggles, .audio, .nowPlaying, .bluetooth:
             return "Mac Controls"
@@ -109,15 +123,17 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
             return "Focus & Health"
         case .clipboard, .shelf, .downloads, .search, .screenshots, .bookmarks:
             return "Files & Clipboard"
-        case .colorPicker, .converter, .emoji, .currency, .calculator:
+        case .colorPicker, .converter, .emoji, .currency, .calculator, .stocks:
             return "Creator Tools"
+        case .github:
+            return "Developer"
         default:
             return extraMeta?.category ?? "Creator Tools"
         }
     }
 
     static var categories: [String] {
-        ["Time & Planning", "Mac Controls", "Focus & Health", "Files & Clipboard", "Creator Tools", "Developer Tools"]
+        ["Time & Planning", "Mac Controls", "Focus & Health", "Files & Clipboard", "Creator Tools", "Developer"]
     }
 
     var defaultWide: Bool {
@@ -131,7 +147,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var needsKeyboard: Bool {
         switch self {
         case .notes, .converter, .emoji, .search, .clipboard, .reminders, .weather, .clock: return true
-        case .bookmarks, .currency, .calculator: return true
+        case .bookmarks, .currency, .calculator, .stocks, .github: return true
         default: return extraMeta?.keyboard ?? false
         }
     }
@@ -151,7 +167,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .toggles: return CGSize(width: 320, height: 330)
         case .audio: return CGSize(width: 320, height: 320)
         case .progress: return CGSize(width: 300, height: 280)
-        case .water: return CGSize(width: 300, height: 320)
+        case .water: return CGSize(width: 300, height: 400)
         case .colorPicker: return CGSize(width: 300, height: 360)
         case .converter: return CGSize(width: 340, height: 320)
         case .emoji: return CGSize(width: 380, height: 420)
@@ -163,6 +179,9 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .currency: return CGSize(width: 340, height: 420)
         case .calculator: return CGSize(width: 280, height: 440)
         case .bluetooth: return CGSize(width: 320, height: 340)
+        case .stopwatch: return CGSize(width: 280, height: 360)
+        case .stocks: return CGSize(width: 340, height: 420)
+        case .github: return CGSize(width: 380, height: 540)
         default: return extraMeta?.size ?? CGSize(width: 320, height: 360)
         }
     }

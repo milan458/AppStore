@@ -237,7 +237,7 @@ struct ScreenshotsDetail: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if service.entries.isEmpty {
                 VStack(spacing: 6) {
-                    Image(systemName: "camera.viewfinder").font(.system(size: 30)).foregroundStyle(.secondary)
+                    HarborIcon(kind: .screenshots, side: 40).foregroundStyle(.secondary)
                     Text("No screenshots yet").foregroundStyle(.secondary)
                     Text("Press ⇧⌘4 to take one. Harbor watches \(service.folder.lastPathComponent).")
                         .font(.caption).foregroundStyle(.secondary)

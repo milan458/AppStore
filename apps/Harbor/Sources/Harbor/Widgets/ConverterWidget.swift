@@ -120,7 +120,7 @@ struct ConverterDetail: View {
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(UnitNames.format(result))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .font(.system(size: 26, weight: .bold))
                     .textSelection(.enabled)
                 Text(to.symbol).foregroundStyle(.secondary)
                 Spacer()

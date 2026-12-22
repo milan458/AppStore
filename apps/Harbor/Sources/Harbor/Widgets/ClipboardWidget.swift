@@ -167,7 +167,7 @@ struct ClipboardDetail: View {
                 .textFieldStyle(.roundedBorder)
             if filtered.isEmpty {
                 VStack(spacing: 6) {
-                    Image(systemName: "doc.on.clipboard").font(.system(size: 30)).foregroundStyle(.secondary)
+                    HarborIcon(kind: .clipboard, side: 40).foregroundStyle(.secondary)
                     Text(store.entries.isEmpty ? "Copy something to start your history" : "No matches")
                         .foregroundStyle(.secondary)
                 }

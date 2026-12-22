@@ -32,7 +32,7 @@ enum WidgetStyle {
             colors = [Color(red: 0.95, green: 0.42, blue: 0.36), Color(red: 0.78, green: 0.25, blue: 0.30)]
         case "Files & Clipboard":
             colors = [Color(red: 0.20, green: 0.66, blue: 0.62), Color(red: 0.10, green: 0.45, blue: 0.48)]
-        case "Developer Tools":
+        case "Developer":
             colors = [Color(red: 0.96, green: 0.58, blue: 0.20), Color(red: 0.80, green: 0.36, blue: 0.12)]
         default:
             colors = [Color(red: 0.62, green: 0.38, blue: 0.95), Color(red: 0.42, green: 0.22, blue: 0.78)]
@@ -77,11 +77,7 @@ struct WidgetHeader<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(WidgetStyle.gradient(for: kind)))
+            GlyphWell(kind: kind, tint: kind.accent, side: 24)
             Text(kind.title).font(.headline)
             Spacer()
             trailing

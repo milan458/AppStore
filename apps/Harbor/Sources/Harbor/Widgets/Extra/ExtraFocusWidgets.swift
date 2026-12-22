@@ -90,7 +90,7 @@ struct BreathingDetail: View {
             Circle().fill(Color.accentColor.opacity(0.55)).scaleEffect(CGFloat(scale))
             VStack(spacing: 0) {
                 Text(label).font(.system(size: 17, weight: .semibold))
-                Text(sub).font(.system(size: 13, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
+                Text(sub).font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary)
             }
         }
         .frame(width: 190, height: 190)
@@ -167,11 +167,11 @@ struct EyeRestTile: View {
     var body: some View {
         if model.enabled {
             let left = model.minutesLeft(at: ticker.now)
-            SimpleTile(ctx: ctx, symbol: "eye", value: "\(left)m", label: "Eye rest",
+            SimpleTile(ctx: ctx, value: "\(left)m", label: "Eye rest",
                        detail: "Next break in \(left) min",
                        progress: 1 - Double(left) / Double(max(1, model.minutes)))
         } else {
-            SimpleTile(ctx: ctx, symbol: "eye.slash", value: "Off", label: "Eye rest", detail: "Open to turn reminders on")
+            SimpleTile(ctx: ctx, value: "Off", label: "Eye rest", detail: "Open to turn reminders on")
         }
     }
 }
@@ -277,7 +277,7 @@ struct HabitsTile: View {
     var body: some View {
         let total = store.habits.count
         let done = store.doneToday
-        SimpleTile(ctx: ctx, symbol: "checkmark.seal", value: total == 0 ? "–" : "\(done)/\(total)",
+        SimpleTile(ctx: ctx, value: total == 0 ? "–" : "\(done)/\(total)",
                    label: "Habits",
                    detail: total == 0 ? "Open to add your first habit" : "\(total - done) left today",
                    progress: total == 0 ? nil : Double(done) / Double(total))
@@ -304,9 +304,9 @@ struct HabitsDetail: View {
                             } label: {
                                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 18))
-                                    .foregroundStyle(done ? Color.green : Color.secondary)
+                                    .foregroundStyle(done ? HarborTheme.accentOK : Color.secondary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TilePressStyle())
                             Text(habit.name).font(.system(size: 13)).lineLimit(1)
                             Spacer()
                             Text("\(store.streak(habit)) day streak").font(.caption).foregroundStyle(.secondary)
@@ -397,10 +397,10 @@ struct CounterTile: View {
                 Button {
                     store.bump(first.id, by: 1)
                 } label: {
-                    CountGlyph(symbol: "plus.circle.fill", count: "\(first.value)", label: first.name, ctx: ctx)
+                    CountGlyph(count: "\(first.value)", label: first.name, ctx: ctx)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TilePressStyle())
                 .help("Click to add one")
             default:
                 HStack(spacing: ctx.pad) {
@@ -415,7 +415,7 @@ struct CounterTile: View {
                 }
             }
         } else {
-            SimpleTile(ctx: ctx, symbol: "plusminus.circle", value: "–", label: "Counter", detail: "Open to add a counter")
+            SimpleTile(ctx: ctx, value: "–", label: "Counter", detail: "Open to add a counter")
         }
     }
 }
@@ -435,7 +435,7 @@ struct CounterDetail: View {
                             Spacer()
                             Button { store.bump(counter.id, by: -1) } label: { Image(systemName: "minus") }
                             Text("\(counter.value)")
-                                .font(.system(size: 17, weight: .bold, design: .rounded))
+                                .font(.system(size: 17, weight: .bold))
                                 .monospacedDigit()
                                 .frame(minWidth: 44)
                             Button { store.bump(counter.id, by: 1) } label: { Image(systemName: "plus") }
@@ -525,12 +525,12 @@ struct TodoTile: View {
         let open = store.open
         switch ctx.size {
         case .small:
-            CountGlyph(symbol: "list.bullet.circle", count: "\(open.count)", label: "to do", ctx: ctx)
+            CountGlyph(count: "\(open.count)", label: "to do", ctx: ctx)
         default:
             VStack(alignment: .leading, spacing: 2) {
                 if open.isEmpty {
                     Text("All done").font(ctx.title)
-                    Text("Open to add a task").font(ctx.caption).foregroundStyle(Ink.secondary)
+                    Text("Open to add a task").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                 }
                 ForEach(Array(open.prefix(3))) { item in
                     HStack(spacing: 4) {
@@ -539,7 +539,7 @@ struct TodoTile: View {
                         } label: {
                             Image(systemName: "circle").font(ctx.text(0.17, .semibold)).foregroundStyle(ctx.accent)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TilePressStyle())
                         Text(item.title).font(ctx.body).lineLimit(1)
                     }
                 }
@@ -578,9 +578,9 @@ struct TodoDetail: View {
                             } label: {
                                 Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 16))
-                                    .foregroundStyle(item.done ? Color.green : Color.secondary)
+                                    .foregroundStyle(item.done ? HarborTheme.accentOK : Color.secondary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TilePressStyle())
                             Text(item.title)
                                 .font(.system(size: 13))
                                 .strikethrough(item.done)
@@ -659,7 +659,7 @@ struct QuoteTile: View {
         let quote = Quote.forDay(ticker.now)
         switch ctx.size {
         case .small:
-            CountGlyph(symbol: "quote.opening", count: "Quote", label: "today", ctx: ctx)
+            CountGlyph(count: "Quote", label: "today", ctx: ctx)
         default:
             VStack(alignment: .leading, spacing: 1) {
                 Text(quote.text).font(ctx.body).lineLimit(ctx.size == .wide ? 3 : 2).minimumScaleFactor(0.8)
@@ -750,7 +750,7 @@ struct MetronomeTile: View {
     var body: some View {
         switch ctx.size {
         case .small:
-            CountGlyph(symbol: model.running ? "metronome.fill" : "metronome", count: "\(Int(model.bpm))", label: "BPM", ctx: ctx)
+            CountGlyph(count: "\(Int(model.bpm))", label: "BPM", ctx: ctx)
         default:
             HStack(spacing: ctx.pad) {
                 StatBlock(label: model.running ? "Beat \(model.beat)" : "Metronome", value: "\(Int(model.bpm))", ctx: ctx, valueScale: 0.32)
@@ -771,7 +771,7 @@ struct MetronomeDetail: View {
         VStack(spacing: 14) {
             WidgetHeader(kind: .metronome)
             Text("\(Int(model.bpm))")
-                .font(.system(size: 48, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 48, weight: .bold).monospacedDigit())
             Text("BPM").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ForEach(1...4, id: \.self) { i in

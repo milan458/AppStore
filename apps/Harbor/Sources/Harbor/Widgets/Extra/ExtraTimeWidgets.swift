@@ -1,110 +1,6 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Stopwatch
-
-@MainActor
-final class StopwatchModel: ObservableObject {
-    static let shared = StopwatchModel()
-
-    @Published private(set) var running = false
-    @Published private(set) var laps: [TimeInterval] = []
-    private var accumulated: TimeInterval = 0
-    private var startedAt: Date?
-
-    func elapsed(at now: Date = Date()) -> TimeInterval {
-        var total = accumulated
-        if let s = startedAt { total += now.timeIntervalSince(s) }
-        return max(0, total)
-    }
-
-    func toggle() {
-        if let s = startedAt {
-            accumulated += Date().timeIntervalSince(s)
-            startedAt = nil
-            running = false
-        } else {
-            startedAt = Date()
-            running = true
-        }
-    }
-
-    func lap() {
-        let t = elapsed()
-        guard t > 0 else { return }
-        laps.insert(t, at: 0)
-    }
-
-    func reset() {
-        accumulated = 0
-        startedAt = nil
-        running = false
-        laps = []
-    }
-
-    static func format(_ t: TimeInterval, tenths: Bool) -> String {
-        let total = Int(t)
-        let h = total / 3600
-        let m = (total % 3600) / 60
-        let s = total % 60
-        var text = h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
-        if tenths {
-            let tenth = Int((t - Double(total)) * 10)
-            text += ".\(max(0, min(9, tenth)))"
-        }
-        return text
-    }
-}
-
-struct StopwatchTile: View {
-    let ctx: TileContext
-    @ObservedObject private var model = StopwatchModel.shared
-    @ObservedObject private var ticker = Ticker.shared
-
-    var body: some View {
-        SimpleTile(ctx: ctx, symbol: "stopwatch",
-                   value: StopwatchModel.format(model.elapsed(at: ticker.now), tenths: false),
-                   label: model.running ? "Running" : "Stopwatch",
-                   detail: model.laps.isEmpty ? "No laps yet" : "\(model.laps.count) laps")
-    }
-}
-
-struct StopwatchDetail: View {
-    @ObservedObject private var model = StopwatchModel.shared
-
-    var body: some View {
-        VStack(spacing: 12) {
-            WidgetHeader(kind: .stopwatch)
-            TimelineView(.periodic(from: Date(), by: 0.1)) { context in
-                Text(StopwatchModel.format(model.elapsed(at: context.date), tenths: true))
-                    .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
-            }
-            HStack(spacing: 12) {
-                Button(model.running ? "Lap" : "Reset") {
-                    if model.running { model.lap() } else { model.reset() }
-                }
-                .frame(width: 90)
-                Button(model.running ? "Stop" : "Start") { model.toggle() }
-                    .buttonStyle(.borderedProminent)
-                    .frame(width: 90)
-            }
-            ScrollView {
-                VStack(spacing: 4) {
-                    ForEach(Array(model.laps.enumerated()), id: \.offset) { pair in
-                        HStack {
-                            Text("Lap \(model.laps.count - pair.offset)").foregroundStyle(.secondary)
-                            Spacer()
-                            Text(StopwatchModel.format(pair.element, tenths: true)).monospacedDigit()
-                        }
-                        .font(.system(size: 12))
-                    }
-                }
-            }
-        }
-        .padding(16)
-    }
-}
-
 // MARK: - Timer
 
 @MainActor
@@ -173,7 +69,7 @@ struct CountdownTimerTile: View {
     @ObservedObject private var ticker = Ticker.shared
 
     var body: some View {
-        SimpleTile(ctx: ctx, symbol: "hourglass",
+        SimpleTile(ctx: ctx,
                    value: Format.duration(Int(model.remaining(at: ticker.now).rounded())),
                    label: model.isRunning ? "Timer" : "\(model.minutes) min",
                    detail: model.isRunning ? "Running" : "Click to start a timer",
@@ -192,7 +88,7 @@ struct CountdownTimerDetail: View {
             ZStack {
                 RingView(progress: model.progress(at: ticker.now), lineWidth: 10, tint: .accentColor)
                 Text(Format.duration(Int(model.remaining(at: ticker.now).rounded())))
-                    .font(.system(size: 30, weight: .semibold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 30, weight: .semibold).monospacedDigit())
             }
             .frame(width: 130, height: 130)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
@@ -275,11 +171,11 @@ struct CountdownTile: View {
     var body: some View {
         if let event = store.next {
             let days = CountdownStore.days(to: event.date, from: ticker.now)
-            SimpleTile(ctx: ctx, symbol: "calendar.badge.clock", value: "\(abs(days))",
+            SimpleTile(ctx: ctx, value: "\(abs(days))",
                        label: ctx.size == .small ? "days" : event.title,
                        detail: "\(event.title)\n\(event.date.formatted(date: .abbreviated, time: .omitted))")
         } else {
-            SimpleTile(ctx: ctx, symbol: "calendar.badge.clock", value: "–", label: "Add a date",
+            SimpleTile(ctx: ctx, value: "–", label: "Add a date",
                        detail: "Count the days to a launch, trip or birthday")
         }
     }
@@ -307,7 +203,7 @@ struct CountdownDetail: View {
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 0) {
-                                Text("\(abs(days))").font(.system(size: 18, weight: .bold, design: .rounded))
+                                Text("\(abs(days))").font(.system(size: 18, weight: .bold))
                                 Text(CountdownStore.label(days)).font(.system(size: 9)).foregroundStyle(.secondary)
                             }
                             Button {
@@ -386,7 +282,7 @@ struct MonthCalendarTile: View {
     var body: some View {
         let now = ticker.now
         let day = Calendar.current.component(.day, from: now)
-        SimpleTile(ctx: ctx, symbol: "calendar", value: "\(day)",
+        SimpleTile(ctx: ctx, value: "\(day)",
                    label: MonthGrid.weekday(now, short: ctx.size == .small),
                    detail: MonthGrid.title(now))
     }
@@ -543,7 +439,7 @@ struct DateInfoTile: View {
 
     var body: some View {
         let now = ticker.now
-        SimpleTile(ctx: ctx, symbol: "number.square", value: "W\(DateFacts.week(now))",
+        SimpleTile(ctx: ctx, value: "W\(DateFacts.week(now))",
                    label: ctx.size == .small ? "week" : "Day \(DateFacts.dayOfYear(now))",
                    detail: "Q\(DateFacts.quarter(now)) · \(DateFacts.iso(now))\n\(ProgressMath.daysLeftInYear(now)) days left this year")
     }

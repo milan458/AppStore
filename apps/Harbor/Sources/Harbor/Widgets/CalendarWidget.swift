@@ -260,7 +260,7 @@ struct PermissionPrompt: View {
     var body: some View {
         VStack(spacing: 8) {
             Spacer()
-            Image(systemName: kind.symbol).font(.system(size: 30)).foregroundStyle(.secondary)
+            HarborIcon(kind: kind, side: 40).foregroundStyle(.secondary)
             Text("Harbor needs \(kind.title) access").font(.headline)
             Text(kind.reason).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {

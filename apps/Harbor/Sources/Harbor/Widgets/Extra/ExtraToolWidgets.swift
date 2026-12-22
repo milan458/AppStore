@@ -193,7 +193,7 @@ struct RandomDetail: View {
                 TextField("To", text: $high).textFieldStyle(.roundedBorder).frame(width: 64)
                 Button("Pick") { pick() }
                 Spacer()
-                Text(number).font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit()
+                Text(number).font(.system(size: 20, weight: .bold)).monospacedDigit()
             }
             CopyRow(label: "UUID", value: uuid)
             Button("New UUID") { uuid = UUID().uuidString }
@@ -219,7 +219,7 @@ struct RandomDetail: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TilePressStyle())
     }
 }
 
@@ -310,8 +310,7 @@ struct TimestampTile: View {
 
     var body: some View {
         let seconds = Int(ticker.now.timeIntervalSince1970)
-        SimpleTile(ctx: ctx, symbol: "clock.arrow.2.circlepath",
-                   value: ctx.size == .small ? "Unix" : "\(seconds)",
+        SimpleTile(ctx: ctx, value: ctx.size == .small ? "Unix" : "\(seconds)",
                    label: ctx.size == .small ? "time" : "Unix time",
                    detail: UnixTime.utc(ticker.now))
     }
@@ -400,7 +399,7 @@ struct JSONFormatDetail: View {
             WidgetHeader(kind: .jsonFormat)
             ToolEditor(text: $text, height: 290)
             if !message.isEmpty {
-                Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
+                Text(message).font(.caption).foregroundStyle(HarborTheme.accentDanger).lineLimit(2)
             }
             HStack {
                 Button("Paste") { text = NSPasteboard.general.string(forType: .string) ?? text }
@@ -472,7 +471,7 @@ struct EncoderDetail: View {
             WidgetHeader(kind: .encoder)
             ToolEditor(text: $text, height: 200)
             if !message.isEmpty {
-                Text(message).font(.caption).foregroundStyle(.red)
+                Text(message).font(.caption).foregroundStyle(HarborTheme.accentDanger)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
                 Button("Base64 Encode") { apply(Data(text.utf8).base64EncodedString()) }

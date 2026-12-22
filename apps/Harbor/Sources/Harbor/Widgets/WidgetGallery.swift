@@ -176,11 +176,12 @@ struct WidgetGalleryView: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: HarborTheme.dockRadius, style: .continuous)
+        let theme = store.state.widgets.theme
         VStack(spacing: 0) {
             header
             categoryBar
-            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+            Rectangle().fill(HarborTheme.panelBorder(theme)).frame(height: 1)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(filtered) { kind in
@@ -198,15 +199,13 @@ struct WidgetGalleryView: View {
             footer
         }
         .frame(width: WidgetGallery.size.width, height: WidgetGallery.size.height)
-        .background(
-            ZStack {
-                VisualEffectBlur(material: .hudWindow, cornerRadius: 22)
-                shape.fill(Color.black.opacity(0.42))
-            }
-        )
+        // v1.3: the browser is a solid panel in the theme's colour (#16171B on Dark Glass)
+        // with a 1 px hairline, like the popovers.
+        .background(shape.fill(HarborTheme.panelBackground(theme)))
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-        .environment(\.colorScheme, .dark)
+        .overlay(shape.strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1))
+        .monospacedDigit()
+        .environment(\.colorScheme, HarborTheme.colorScheme(theme))
         .onExitCommand { gallery.close() }
         .onAppear { searchFocused = true }
     }
@@ -218,7 +217,7 @@ struct WidgetGalleryView: View {
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(Color.white.opacity(0.1)))
+                .background(Capsule().fill(Color.primary.opacity(0.1)))
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search widgets", text: $gallery.query)
@@ -232,7 +231,7 @@ struct WidgetGalleryView: View {
             .font(.system(size: 13))
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
             .overlay(Capsule().strokeBorder(Color.accentColor.opacity(searchFocused ? 0.7 : 0), lineWidth: 1))
             Picker("Add to", selection: Binding(
                 get: { gallery.targetDockID ?? store.state.docks.first?.id ?? UUID() },
@@ -278,12 +277,13 @@ struct WidgetGalleryView: View {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
                 Text(title)
-                Text("\(count)").foregroundStyle(selected ? Color.white.opacity(0.75) : Color.secondary)
+                Text("\(count)").foregroundStyle(selected ? HarborTheme.chipText(store.state.widgets.theme).opacity(0.7) : Color.secondary)
             }
             .font(.system(size: 12, weight: .medium))
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Capsule().fill(selected ? Color.accentColor : Color.white.opacity(0.07)))
+            .foregroundStyle(selected ? HarborTheme.chipText(store.state.widgets.theme) : Color.primary)
+            .background(Capsule().fill(selected ? HarborTheme.chipFill(store.state.widgets.theme) : Color.primary.opacity(0.07)))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -294,7 +294,7 @@ struct WidgetGalleryView: View {
             if gallery.lastAdded.isEmpty {
                 Text("Click a preview to add that size · drag it onto any dock · right-click a widget for its options")
             } else {
-                Label(gallery.lastAdded, systemImage: "checkmark.circle.fill").foregroundStyle(Color.green)
+                Label(gallery.lastAdded, systemImage: "checkmark.circle.fill").foregroundStyle(HarborTheme.accentOK)
             }
             Spacer()
         }
@@ -302,7 +302,7 @@ struct WidgetGalleryView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color.black.opacity(0.15))
+        .background(Color.primary.opacity(0.05))
     }
 }
 
@@ -314,7 +314,7 @@ struct GalleryRow: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
-                    GlyphWell(symbol: kind.symbol, tint: kind.accent, side: 22)
+                    GlyphWell(kind: kind, tint: kind.accent, side: 22)
                     Text(kind.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 }
                 Text(kind.blurb).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
@@ -329,7 +329,7 @@ struct GalleryRow: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.04)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.04)))
     }
 }
 
@@ -346,12 +346,13 @@ struct GalleryPreviewCell: View {
         let span = kind.span(for: size)
         let width = GalleryPreviewCell.tile * CGFloat(span) + GalleryPreviewCell.spacing * CGFloat(span - 1)
         VStack(spacing: 4) {
-            WidgetTile(kind: kind, size: size, tile: GalleryPreviewCell.tile, isPreview: true)
+            WidgetTile(kind: kind, size: size, tile: GalleryPreviewCell.tile, isPreview: true,
+                       slot: WidgetSize.allCases.firstIndex(of: size) ?? 0)
                 .frame(width: width, height: GalleryPreviewCell.tile)
                 .allowsHitTesting(false)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(kind.accent.opacity(hover ? 0.9 : 0), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: HarborTheme.tileRadius, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(hover ? 0.55 : 0), lineWidth: 1.5)
                 )
                 .scaleEffect(hover ? 1.03 : 1)
                 .animation(.easeOut(duration: 0.12), value: hover)

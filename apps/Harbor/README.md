@@ -1,11 +1,11 @@
 # Harbor
 
-Extra docks on every display, a library of live local widgets, and instant macOS Dock presets, all in one menu-bar app by Inertia Projects.
+Extra docks on every display, a library of live widgets (all local, except the optional GitHub widget), and instant macOS Dock presets, all in one menu-bar app by Inertia Projects.
 
 - **Product spec, research and scope:** [SPEC.md](SPEC.md)
 - **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
-- **Version:** 1.2.0 (build 3). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
-- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`). Voice memos go to `~/Music/Harbor Memos/`.
+- **Version:** 1.5.0 (build 6). v1.5 widgets and icons: [SPEC.md §12](SPEC.md#12-v15-more-widgets-themed-with-harbors-own-icons-version-150-build-6). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
+- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`; v1.4 adds `github-cache.json` and `github-avatar.png`, never the token). Voice memos go to `~/Music/Harbor Memos/`.
 
 ## Build
 CI builds a universal binary with `swift build -c release` and wraps it with `scripts/bundle-app.sh Harbor`. A green build is published as the GitHub prerelease **`nightly-Harbor`** (`Harbor.zip`). Locally on a Mac:
@@ -79,7 +79,7 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 - [ ] **Sound**: volume slider, mute, output device switch.
 - [ ] **Notes**: add a note and type; it persists after you quit and relaunch.
 - [ ] **Clock**: add world clocks (type a city), 24h switch. **Day & Year Progress** (add from Add Widget).
-- [ ] **Drink Water**: add glasses, 7-day bars, reminders toggle.
+- [ ] **Drink Water**: see 6d (v1.3: click the tile to log a glass; the panel is under right-click).
 - [ ] **Color Picker**: Pick, then click anywhere on screen. The HEX is copied; click RGB/HSL/SwiftUI to copy those.
 - [ ] **Converter**, **Emoji** (search "heart"), **Downloads** (allow folder access), **Search** (type an app name, then Return).
 - [ ] **Weather**: search a city in the panel (or Settings › Widgets), °C/°F.
@@ -147,17 +147,23 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - [ ] While panned, hover an app (magnification and label line up with the icon under the pointer), click it, open a widget popover (anchored to the right tile) and a window preview (above the right icon).
 - [ ] Same on a left- or right-edge dock with many items (pans vertically).
 
-### 6d. New: 31 more widgets (56 in total)
+### 6f. New in v1.5: 62 more widgets (90 in total) and new icons
 
-Open the Widget Gallery (the **+** tile). There are two new category chips, **Focus & Health** and **Developer**, and every new widget shows Small, Medium and Wide previews.
+Open the Widget Gallery (the **+** tile). There is a new category chip, **Focus & Health**, and every new widget shows Small, Medium and Wide previews.
 
-- [ ] **Time**: Stopwatch (start, lap, reset; the tile keeps counting), Timer (pick 1 min, wait for the chime and notification), Countdown (add a date; the tile shows days to go), Month Calendar (today is highlighted; arrows change month), Moon Phase, Date & Week (copy buttons work).
+- [ ] **Time**: Timer (pick 1 min, wait for the chime and notification), Countdown (add a date; the tile shows days to go), Month Calendar (today is highlighted; arrows change month), Moon Phase, Date & Week (copy buttons work).
 - [ ] **System**: CPU, Memory, Disk Space, Network Speed and Mac Battery tiles show live numbers that match System Stats. IP Address lists local addresses; **Show Public IP** fetches it only when clicked. Running Apps: click an app to switch, Quit closes it. Keep Awake: the small tile toggles with one click and matches the Quick Toggles button.
 - [ ] **Focus & Health**: Breathing (Start; the circle grows on Inhale and shrinks on Exhale), Eye Rest (turn on, set 5 min, wait for the notification), Habits (add, tick today, streak shows 1), Daily Quote (Another, Copy).
 - [ ] **Productivity**: Counter (click the small tile to add one; medium has − and +), To-Do (add, tick on the tile, Clear Done), Metronome (Start ticks; the slider changes tempo while running).
 - [ ] **Utilities**: Password Generator (length and options regenerate it), QR Code (type a link, scan it with a phone, Copy Image pastes into Preview), Text Tools, Randomizer, Lorem Ipsum.
 - [ ] **Developer**: Unix Time (paste a timestamp in seconds or milliseconds), Hash (check "abc" → MD5 `900150983cd24fb0d6963f7d28e17f72`), JSON Formatter (Pretty, Minify, an error line for bad JSON), Number Base (255 decimal → FF), Encode / Decode (Base64 and URL round-trip).
-- [ ] Quit and relaunch: countdowns, habits, counters and to-dos are kept.
+- [ ] **Icons**: Clipboard, Shelf and every other widget show Harbor's own icons on tiles, in popover headers, in the gallery and in Settings › Docks › Add Widget. They are crisp at small and large tile sizes.
+- [ ] **Theme**: switch through all six themes in Settings › Widgets. The new tiles follow each one, and all text stays readable.
+- [ ] **Second batch, time**: Time Tracker (play one project, start another; only one runs), Alarm (set one a minute ahead; it rings until Stop), Date Calculator, Meeting Planner (add Berlin, drag the slider).
+- [ ] **Second batch, productivity and health**: Snippets (click on the medium tile, paste elsewhere), Goals, Journal, Flashcards, Expenses, Mood, Sleep Calculator, Fasting Timer, Intervals (sounds between phases), Caffeine.
+- [ ] **Second batch, system, media, files**: Drives (eject a USB stick), This Mac, Top Processes (compare with Activity Monitor), Photo Frame (choose a folder; the photo fills the tile), Ambient Noise (all three colours, volume), Recent Files, Folder Peek (drag a file out), Quick Links.
+- [ ] **Second batch, tools**: Tip & Split (100 at 15% for 2 → 57.50 each), Loan (250,000 at 5% for 25 years → about 1,461.48 a month), Decider, Aspect Ratio (1920 × 1080 → 16:9), Contrast (#000000 on #FFFFFF → 21), Gradient, Regex, JWT, HTTP Status, Unicode.
+- [ ] Quit and relaunch: countdowns, habits, counters, to-dos and everything added in the second batch are kept.
 
 ### 6c. New in v1.2: widget redesign
 Tip: Docks › Appearance › Tile size 56–64 makes the dense tiles easiest to read.
@@ -187,6 +193,98 @@ Tip: Docks › Appearance › Tile size 56–64 makes the dense tiles easiest to
 - [ ] Now Playing › Next Track; Quick Toggles › tick Keep Awake; Sound › Output ▸ another device; Calendar › Join (when the next event has a meeting link).
 - [ ] Interactive tiles: the toggle buttons, the Pomodoro/Water/Now Playing round buttons, Reminders check circles, Clipboard cards (copy again), Emoji grid (copy), Colour swatches (copy), Currency swap, the Sound slider. Clicking anywhere else on a tile still opens its panel.
 
+### 6d. New in v1.3 (design tokens, themes, magnification)
+Existing docks whose appearance you never changed move to **Background: Match Theme** once, on first launch of v1.3. Docks you restyled keep their look (Docks › Appearance › Background › Match Theme opts them in).
+
+**The spec's four checks**
+- [ ] **No layout shift.** Put Clock (with seconds: right-click › Show Seconds, medium size), Pomodoro (running), Stopwatch (running) and System Stats on one dock and watch for a minute: digits change in place and nothing to their right moves. Timers read `00:00` style (two-digit minutes).
+- [ ] **Popovers stay anchored.** Click a widget: its popover's arrow points at that tile. Press **Esc**: it closes. Open it again and click on the desktop or another app: it closes. Repeat with right-click › Customize….
+- [ ] **Search and category filter.** Open the Widget Gallery (the + tile). It lists 90 widgets (28 before v1.5). Type `stop` (Stopwatch), `stock` (Stocks), `battery` (Bluetooth Battery and System Stats). Pick a category chip, then type: the two filters combine, and the count next to "Widgets" follows.
+- [ ] **Contrast over water.** Log 4 of 8 glasses on Drink Water: the number and the line under it stay easy to read both above and below the waterline, in every theme. In Contrast (white tile) and Clear Glass the label is dark navy; elsewhere it is pale blue.
+
+**Look and motion (Dark Glass, the default)**
+- [ ] Dock: dark translucent glass, 22 pt corners, thin light border. Tiles: near-black gradient, 16 pt continuous corners. Popovers and the gallery: solid `#16171B` with a hairline border.
+- [ ] Press any tile or a button inside a tile and hold: it shrinks slightly (0.97) and springs back on release. Drag-to-reorder still works.
+- [ ] Rings (System Stats, Sound, Pomodoro) glide to new values over about 0.7 s instead of jumping.
+- [ ] Right-click a widget › **Tile Background** off: the plate disappears, the content stays. Do it on Drink Water: the water is still clipped to the rounded tile shape. Customize… has the same switch.
+- [ ] System Settings › Accessibility › Display › **Reduce Motion** on: the water is a still surface with no bubbles, level changes are instant, rings jump, the Voice Memo waveform stays flat, and widgets don't magnify (the hovered one gets a soft highlight).
+
+**Drink Water**
+- [ ] The tile is a glass: two wave layers drift at different speeds, a thin bright line rides the crest, small bubbles rise. Waves stay small (3–5 pt).
+- [ ] **Click the tile**: one glass is logged, the label bounces, and the level rises smoothly (about 0.7 s). At the goal the tile is full and reads "Goal reached" (medium and wide).
+- [ ] Right-click › **Reminders & Goal…**: the big glass (click it to log), daily goal − / +, interval presets **15m 20m 30m 45m 1h**, a stepper (5-minute steps, 15–60), Reminders on, and **Reset today** (the glass empties).
+- [ ] Right-click › Set Interval… opens the small Customize popover with the same presets, a stepper and Reset Today.
+
+**New widgets and styles**
+- [ ] **Stopwatch**: add it from the gallery. Medium / wide have start-stop (and reset, lap) buttons on the tile; the panel has Start / Stop, Lap / Reset and the lap list. Close the panel: it keeps counting. It resets when Harbor quits.
+- [ ] **System Stats › Style**: Overview (as before), CPU, RAM, Storage, Battery, Network. Small shows a ring (Network: a sparkline with the download rate); medium shows the value with a sparkline (CPU, RAM, Network) or a ring with one line of detail (Storage: free space; Battery: charging or not).
+- [ ] **Stocks**: the tile says "Add symbols". Click it, add `AAPL`: the tile shows the symbol with **No data source**. Type a price and press Return a few times: the tile shows the last price, the change between the last two entries, and a sparkline of what you entered. The panel states plainly that Harbor fetches no quotes.
+
+**Themes (Settings › Widgets › Theme)**
+- [ ] Each theme card shows a small live preview. Clicking one restyles every tile at once, plus popovers, the gallery and every dock set to Match Theme.
+- [ ] **Dark Glass**: as described above.
+- [ ] **Contrast**: tiles alternate white and black along the dock; rings and highlights are orange on white tiles and lime on black ones; the dock is a light translucent grey; popovers and the gallery turn light.
+- [ ] **Frosted Blue**: every tile is one blue with a white border; text and rings are white; active buttons are white pills with blue glyphs. Small tiles are solid blue; medium and wide tiles have a thin frosted-white lip along the top edge. No white text sits on the white lip.
+- [ ] **Clear Glass**: tiles are light panes with dark text, dark rings and thin symbols; the active button or chip is lime with dark text; the dock is a light glass. On macOS 26 the panes are Liquid Glass.
+- [ ] **Legacy looks** (disclosure under the cards): Smoked Glass (v1.2) and Colourful (v1.1) still work.
+- [ ] In each theme, check Drink Water, Pomodoro (medium), System Stats (wide), Calendar (week strip), Quick Toggles and Weather: text is readable and no control disappears into the tile.
+
+**Never under the macOS Dock**
+- [ ] macOS Dock at the bottom with **auto-hide off**; a bottom Harbor dock, alignment **Center**: the Harbor dock sits just **above** the macOS Dock, not behind it, even with "Stay clear of the macOS Dock and menu bar" off. Turn Dock auto-hide **on** (System Settings › Desktop & Dock): within a second or two the Harbor dock moves down to the screen edge. Turn it off again: it moves back up.
+- [ ] Change the macOS Dock's size or magnification: the Harbor dock follows within a couple of seconds.
+- [ ] Docks › Position › **When the macOS Dock is visible**: *Sit beside it* (with Accessibility on, a short dock moves left or right of the Dock on the bottom edge; without room it sits above), *Allow overlap* (the old behaviour).
+- [ ] Move the macOS Dock to the left or right with a Harbor dock on that edge: the Harbor dock sits beside it, further into the screen.
+- [ ] A dock with **Swap with the macOS Dock** is unaffected.
+
+**Widget magnification**
+- [ ] Move the pointer slowly along a dock of widgets: the tile under the pointer grows (about 1.15×) upward from the dock's edge, its neighbours grow a little, the rest slide apart to make room, and the dock's background lengthens with them. Motion is smooth, with no stepping or jitter, and text stays sharp while it grows.
+- [ ] Buttons and sliders inside a magnified tile work where they are drawn. Press and hold a magnified tile: it still dips to 0.97.
+- [ ] Open a widget's popover, a right-click menu, or start dragging a tile: tiles return to normal size while it is active. The popover's arrow points at the tile.
+- [ ] Docks › Appearance › **Widget magnification**: 1.00× turns it off, 1.30× is the maximum. App icons keep their own Magnification slider.
+- [ ] A dock too long for the screen still pans with the pointer while tiles magnify.
+
+### 6e. New in v1.4: GitHub widget
+
+**What is sent, and where the token lives.** The GitHub widget is Harbor's only account-connected widget, and it is off until you connect it. Harbor then sends requests **only to GitHub**: to `https://api.github.com` (or the GitHub Enterprise URL you enter) with your own token as a Bearer header, and to the avatar address GitHub returns (without the token). Nothing goes to Inertia Projects or anyone else, and redirects to another host are refused. The token is stored **only in the macOS Keychain** (login keychain, service `com.inertiaprojects.harbor.github`); it is never written to `state.json`, `github-cache.json`, logs or an export. `state.json` keeps only your login, the server URL and whether a token exists. Disconnect deletes the Keychain item and the cached data.
+
+**Token permissions (read-only).**
+- *Classic token (recommended, the only kind that can read notifications):* scopes `repo`, `read:user`, `notifications`.
+- *Fine-grained token:* Repository access = the repositories to include (or All repositories); Repository permissions › **Pull requests: Read**, **Issues: Read**, **Metadata: Read**; optional **Commit statuses: Read** for the CI dots. GitHub does not let fine-grained tokens read notifications, so the unread count shows "–".
+
+**Connect with a token**
+- [ ] Add **GitHub** from the Widget Gallery: there is a new **Developer** category chip, and searching `git` finds it. Before connecting, the gallery previews show sample data and the dock tile says **Connect**.
+- [ ] Click the tile: the panel shows the sign-in form. **Create a token…** opens `https://github.com/settings/personal-access-tokens/new` in the browser. The note under the field lists the permissions above.
+- [ ] Paste a token and press **Connect**. The panel switches to your avatar, name and @login, a contribution grid with "n contributions in the last year", today / this week / streak / longest streak, and the sections **Needs your review**, **Your pull requests**, **Assigned issues**, then a **Notifications** row. macOS does not ask for anything at this point.
+- [ ] Open **Keychain Access** › login › search `harbor`: one item, "Harbor: GitHub token". Search `state.json` and `github-cache.json` in the data folder for the first characters of your token: no match.
+- [ ] Click a pull request or issue row: it opens in the browser and the panel closes. The coloured dot is its CI state (green passed, red failed, amber running, grey none). **Open all** and the Notifications row open the matching GitHub pages.
+- [ ] Press the refresh button: a spinner, then "Updated just now". Leave the tile in the dock for 5+ minutes: the time resets by itself.
+- [ ] Settings › Widgets › **GitHub** shows the same account (avatar, @login, Disconnect, Refresh). Settings › Permissions has a **GitHub** row under *Accounts* that says "Connected · @you"; its Account… button jumps to the GitHub section.
+- [ ] Quit and relaunch (same build): the tile shows the saved data at once, then refreshes. After installing a **new build**, macOS may ask to let Harbor use the Keychain item: choose Always Allow (test builds are unsigned, so each build is a new identity).
+
+**Username-only mode**
+- [ ] Disconnect. In the form's "Or start without a token", type a username and press **Show Public Data**: the panel shows the avatar, "@name · public data only", a five-week grid of public activity, public repository and follower counts, and what a token would add. A name that does not exist says so.
+- [ ] Tiles in the Contributions style work; Pull Requests and Notifications styles say **Needs a token**. The Permissions row says "Public data only".
+
+**Sizes and styles** (right-click › Size, Style)
+- [ ] **Contributions, Small**: today's count, "today", and a row of 7 dots for the last 7 days.
+- [ ] **Contributions, Medium**: "n day streak" over a grid of about 16 weeks.
+- [ ] **Contributions, Wide** (4 tiles): a grid of about 26 weeks and three counts: To review, My PRs, Notifs.
+- [ ] **Pull Requests**: Small = the number waiting for your review; Medium = that number with the top two titles and their CI dots; Wide = To review, My PRs, Issues.
+- [ ] **Notifications**: Small / Medium = unread count with a bell; Wide = Unread, To review, My PRs. With a fine-grained token the count is "–" with "classic token".
+- [ ] Switch through all four themes: the grid uses the theme's accent in four strengths (indigo on Dark Glass, orange or lime on Contrast, white on Frosted Blue, dark on Clear Glass) and the empty days stay visible. Right-click › Customize… › **GitHub green grid** switches to green; turn it off again.
+- [ ] Numbers do not make the tile jump when they change (tabular digits).
+
+**Right-click menu**
+- [ ] Show GitHub Panel, **Open GitHub** (your profile), **Open Notifications**, **Refresh**, Size ▸, Style ▸, Tile Background, Customize…, **Account…** (opens Settings › Widgets with GitHub first), Widget Gallery….
+
+**Bad token, offline, rate limit, disconnect**
+- [ ] **Bad token at sign-in**: paste `abc` and press Connect: "GitHub rejected that token (401)…" and nothing is saved.
+- [ ] **Token revoked later**: connect, then delete the token on github.com and press Refresh: the tile says **Token invalid**, and the panel explains and offers Account…. The cached data stays visible in the panel.
+- [ ] **Offline**: turn Wi-Fi off and press Refresh: the tile keeps its data with a small amber dot, and the panel says "Offline. Showing the last saved data." with the last-updated time. Wi-Fi back on, Refresh: the dot goes.
+- [ ] **Rate limit** (hard to trigger with a token; in username-only mode, press Refresh many times within an hour): the panel says "Rate limited by GitHub. Harbor will try again after hh:mm", and Refresh makes no request until then.
+- [ ] **Disconnect** (panel › person button › Disconnect, or Settings): the Keychain item is gone, `github-cache.json` and `github-avatar.png` are deleted, and the tile says **Connect** again.
+- [ ] **GitHub Enterprise (optional)**: while disconnected, open the disclosure, enter `https://HOSTNAME/api/v3`, Save, then connect with a token from that server. `http://` URLs are refused.
+
 ### 7. General
 - [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `harbor://` URLs.
 - [ ] Quit and relaunch: docks, items, presets and widget data all come back.
@@ -194,6 +292,8 @@ Tip: Docks › Appearance › Tile size 56–64 makes the dense tiles easiest to
 ---
 
 ## Known gaps and risks
+- **v1.4 risks (GitHub widget):** it compiles on CI but has never run on a Mac, and no GitHub API call has been made from it. Most likely to need fixing: the Keychain on unsigned builds (each new build is a new identity, so macOS asks again to read the item, and a refused prompt reads as "couldn't read its token"); fine-grained tokens (GitHub decides which GraphQL fields and searches they can see; notifications never work with them); the contribution calendar's "today" when the Mac's date is ahead of GitHub's (shows 0 until GitHub's day catches up); username-only mode, which counts public events rather than real contributions and is limited to 60 requests an hour per IP address; the grid's density on small tiles (about 5 pt cells on a 56 pt tile); Enterprise Server, which is untested. The Settings › Widgets page shows the GitHub section first only when opened through Account….
+- **v1.3 risks:** nothing in v1.3 has run on a Mac yet. Most likely to need tuning: the look of each theme at real sizes (colours are from the catalogue mocks, layouts are the existing ones); widget magnification (spring feel, the amount of room around the dock, behaviour in vertical docks and notch-hang docks); the tinted popover frame (it colours AppKit's popover frame view directly); press feedback (sampled 30 times a second, so a very fast click may not show it); the "above the macOS Dock" placement without Accessibility (uses the screen's visible frame, so the whole edge counts as occupied). Clear Glass uses Liquid Glass only on macOS 26; on 14–15 the panes are plain white at 78% over the dock's blur. Stocks has no live quotes by design.
 - **Unsigned build.** It's ad-hoc signed and not notarised, so permissions may reset per build (see above). A Developer ID + notarisation step is needed before a real release (and a DMG; CI currently produces a zip).
 - **Presets restart the Dock** (`killall Dock`), which is the same technique DockFlow uses. Windows minimised into the Dock come back un-minimised on some macOS versions. Automatic switching is rate-limited and never re-applies the active preset.
 - **Preset tiles for URLs or folders on the left side** are kept as the raw Dock entries, so they round-trip, but they can't be added from the editor in v1.
@@ -202,7 +302,7 @@ Tip: Docks › Appearance › Tile size 56–64 makes the dense tiles easiest to
 - **Previews** match a thumbnail to its AX window by title and frame, so focusing can pick the wrong window when two windows share a title and position. Windows on other Spaces or minimised show placeholders (macOS can't capture them).
 - **Keyboard widgets** (Notes, Search, Converter…) briefly make Harbor the active app while their panel is open. That's expected.
 - **Desktop Icons / Hidden Files** restart Finder, and **Hide Dock** restarts the Dock.
-- **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, GitHub, Linear, Plausible…), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
+- **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, Linear, Plausible…; GitHub arrived in v1.4), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
 - **v1.1 risks:** Voice Memo needs the audio-input entitlement once Harbor is signed with the hardened runtime. Desktop widget mode relies on window levels, which Stage Manager may treat differently. Bluetooth levels depend on what `ioreg` and `system_profiler` report on each macOS version. Screenshots on the Desktop need Desktop folder access (macOS asks once).
 - **v1.2 risks:** the full-screen check without Accessibility relies on seeing the menu bar's or status items' windows in the window list; with "Automatically hide and show the menu bar" set to Always, an app filling the display counts as full screen. Swap mode's Dock region without Accessibility is estimated from the Dock's icon size across the whole display width. The notch-hang band is drawn in Harbor's window above the menu bar, so menu-bar items under a wide hanging dock are covered (use *Below the menu bar*, or a narrower dock, if that matters).
 

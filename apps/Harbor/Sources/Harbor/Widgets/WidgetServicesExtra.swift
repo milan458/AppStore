@@ -15,8 +15,11 @@ extension WidgetServices {
         BookmarksService.shared.start()
         CurrencyService.shared.start()
         BluetoothBatteryService.shared.start()
-        // v1.2
+        // v1.4
+        GitHubService.shared.start()
+        // v1.5
         CountdownTimerModel.shared.start()
         EyeRestModel.shared.start()
+        AlarmStore.shared.start()
     }
 }

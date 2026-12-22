@@ -234,7 +234,7 @@ struct WeatherDetail: View {
                         .font(.system(size: 44))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(Int(f.current.temperature_2m.rounded()))\(service.unit)")
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .font(.system(size: 34, weight: .bold))
                         Text("\(WeatherCode.text(f.current.weather_code)) · \(store.state.widgets.weatherCity)")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }

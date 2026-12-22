@@ -3,21 +3,46 @@ import SwiftUI
 
 // MARK: - Tile context and type scale
 
-/// Everything a tile needs to lay itself out: which widget, which size, how big a dock tile is.
+/// Everything a tile needs to lay itself out: which widget, which size, how big a dock tile is,
+/// and (v1.3) which theme it is drawn in.
 struct TileContext {
     var kind: WidgetKind
     var size: WidgetSize
     /// Height of one dock tile (the dock's tile size).
     var tile: CGFloat
     var style: String = ""
-    var surface: TileSurfaceStyle = .dark
+    var theme: HarborThemeID = .darkGlass
+    /// Position among the dock's widgets (Contrast alternates white and black tiles).
+    var slot: Int = 0
+    /// v1.3: false hides the tile background; content is still clipped to the tile shape.
+    var framed = true
     var itemID: UUID? = nil
     var isPreview = false
 
-    /// Accent for rings and highlights. On the colourful surface everything stays white.
-    var accent: Color { surface == .colorful ? .white : kind.accent }
+    /// Colours and weights for this tile. Without a background the content sits on the dock,
+    /// so light themes fall back to their dark-on-light ink.
+    var ink: TileInk {
+        if framed { return theme.ink(slot: slot) }
+        switch theme {
+        case .contrast: return .contrastWhite
+        case .frostedBlue, .clearGlass: return .clearGlass
+        case .darkGlass, .smokedGlass, .colorful: return theme.ink(slot: slot)
+        }
+    }
+
+    /// Accent for rings and highlights: the widget's own on Dark Glass, the theme's line colour elsewhere.
+    var accent: Color { ink.tint(kind.accent) }
+    /// A widget-specific colour that collapses to the theme's line colour on monochrome themes.
+    func tint(_ own: Color) -> Color { ink.tint(own) }
+    /// Fill of an active button or highlighted cell, and what is drawn on top of it.
+    var fill: Color { ink.buttonFill(kind.accent) }
+    var onFill: Color { ink.onFill }
+    /// Battery-style level colour: danger up to 20%, warn up to 40%, ok above.
+    func level(_ percent: Int) -> Color {
+        percent <= 20 ? ink.danger : (percent <= 40 ? ink.warn : ink.ok)
+    }
     var pad: CGFloat { max(4, tile * 0.12) }
-    var radius: CGFloat { min(20, max(9, tile * 0.3)) }
+    var radius: CGFloat { HarborTheme.tileCornerRadius(theme, tile: tile) }
     var inner: CGFloat { tile - pad * 2 }
 
     /// The style id to use, falling back to the widget's first option.
@@ -26,34 +51,31 @@ struct TileContext {
         return kind.styleOptions.first?.id ?? ""
     }
 
-    /// Plain text. `scale` is a fraction of the tile height.
+    /// Plain text in the system font. `scale` is a fraction of the tile height.
     func text(_ scale: CGFloat, _ weight: Font.Weight = .medium) -> Font {
         .system(size: max(7.5, tile * scale), weight: weight)
     }
 
-    /// Numbers: rounded, tabular digits so clocks and counters don't jitter.
-    func number(_ scale: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        .system(size: max(7.5, tile * scale), weight: weight, design: .rounded).monospacedDigit()
+    /// Numbers: system font with tabular digits, so clocks and counters never shift.
+    /// The weight comes from the theme unless a tile asks for a specific one.
+    func number(_ scale: CGFloat, _ weight: Font.Weight? = nil) -> Font {
+        .system(size: max(7.5, tile * scale), weight: weight ?? ink.numberWeight).monospacedDigit()
     }
 
-    /// Small uppercase-ish label above a value.
+    /// SF Symbols: the theme decides the stroke weight (thin on Clear Glass).
+    func symbol(_ scale: CGFloat) -> Font {
+        .system(size: max(7.5, tile * scale), weight: ink.symbolWeight)
+    }
+
+    /// Small label above or below a value.
     var caption: Font { text(0.145, .semibold) }
     var body: Font { text(0.17, .medium) }
     var title: Font { text(0.19, .semibold) }
 }
 
-/// Ink colours for the dark surface.
-enum Ink {
-    static let primary = Color.white.opacity(0.94)
-    static let secondary = Color.white.opacity(0.56)
-    static let tertiary = Color.white.opacity(0.32)
-    static let track = Color.white.opacity(0.12)
-    static let well = Color.white.opacity(0.07)
-}
-
 // MARK: - Surface
 
-/// The rounded near-black plate every widget sits on (or glass / the v1.1 gradient).
+/// The rounded plate every widget sits on, drawn for the active theme.
 struct TileChrome<Content: View>: View {
     let ctx: TileContext
     let content: Content
@@ -65,40 +87,109 @@ struct TileChrome<Content: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ctx.radius, style: .continuous)
+        let ink = ctx.ink
         surface(shape)
             .overlay(
                 content
-                    .foregroundStyle(Ink.primary)
+                    .foregroundStyle(ink.primary)
+                    .monospacedDigit()
                     .padding(ctx.pad)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .shadow(color: ctx.framed ? Color.clear : (ink.isLight ? Color.white.opacity(0.5) : Color.black.opacity(0.45)),
+                            radius: ctx.framed ? 0 : 1.5, y: 0)
             )
+            // Always clipped to the tile shape, also with the background off, so animated
+            // fills (water) never spill past the rounded corners.
             .clipShape(shape)
+            .contentShape(shape)
+            .environment(\.tileInk, ink)
             .padding(1)
     }
 
     @ViewBuilder
     private func surface(_ shape: RoundedRectangle) -> some View {
-        switch ctx.surface {
-        case .dark:
-            darkPlate(shape)
-        case .colorful:
-            ZStack {
-                shape.fill(WidgetStyle.gradient(for: ctx.kind))
-                shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
-            }
-        case .glass:
-            if #available(macOS 26, *) {
-                Color.clear
-                    .glassEffect(.regular, in: shape)
-                    .overlay(shape.fill(Color.black.opacity(0.28)))
-                    .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
-            } else {
-                darkPlate(shape)
+        if !ctx.framed {
+            Color.clear
+        } else {
+            switch ctx.theme {
+            case .darkGlass:
+                ZStack {
+                    shape.fill(LinearGradient(colors: [HarborTheme.tileTop, HarborTheme.tileBottom],
+                                              startPoint: .top, endPoint: .bottom))
+                    shape.strokeBorder(HarborTheme.tileBorder, lineWidth: 1)
+                }
+            case .contrast:
+                let white = ctx.slot % 2 == 0
+                ZStack {
+                    shape.fill(white ? Color.white : HarborTheme.rgb(0x16, 0x16, 0x16))
+                    shape.strokeBorder(white ? Color.black.opacity(0.06) : Color.white.opacity(0.06), lineWidth: 1)
+                }
+            case .frostedBlue:
+                frostPlate(shape)
+            case .clearGlass:
+                clearGlassPlate(shape)
+            case .smokedGlass:
+                if #available(macOS 26, *) {
+                    Color.clear
+                        .glassEffect(.regular, in: shape)
+                        .overlay(shape.fill(Color.black.opacity(0.28)))
+                        .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+                } else {
+                    legacyDarkPlate(shape)
+                }
+            case .colorful:
+                ZStack {
+                    shape.fill(WidgetStyle.gradient(for: ctx.kind))
+                    shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+                }
             }
         }
     }
 
-    private func darkPlate(_ shape: RoundedRectangle) -> some View {
+    /// Frosted Blue. Dock tiles are too short for the catalogue's white-to-blue split, so:
+    /// small tiles are solid blue with a soft top highlight, and medium / wide tiles keep the
+    /// frosted white only as a lip inside the top padding. Content never sits on the light part.
+    private func frostPlate(_ shape: RoundedRectangle) -> some View {
+        let top = HarborTheme.rgb(0x35, 0x77, 0xEA)
+        let bottom = HarborTheme.rgb(0x2A, 0x66, 0xDC)
+        return ZStack {
+            if ctx.size == .small {
+                shape.fill(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
+                shape.fill(LinearGradient(stops: [
+                    Gradient.Stop(color: Color.white.opacity(0.22), location: 0),
+                    Gradient.Stop(color: Color.white.opacity(0), location: 0.14)
+                ], startPoint: .top, endPoint: .bottom))
+            } else {
+                shape.fill(LinearGradient(stops: [
+                    Gradient.Stop(color: HarborTheme.rgb(0xF5, 0xF7, 0xFB), location: 0),
+                    Gradient.Stop(color: HarborTheme.rgb(0xDD, 0xE7, 0xF8), location: 0.035),
+                    Gradient.Stop(color: HarborTheme.rgb(0x3F, 0x7F, 0xF0), location: 0.11),
+                    Gradient.Stop(color: bottom, location: 1)
+                ], startPoint: .top, endPoint: .bottom))
+            }
+            shape.strokeBorder(Color.white, lineWidth: 1)
+        }
+    }
+
+    /// Clear Glass: white at 78% with a 90% white border, over glass on macOS 26. On macOS 14–15
+    /// the pane is drawn straight onto the dock's own behind-window blur (an AppKit blur view
+    /// per tile would not follow the tile's hover and press scaling).
+    @ViewBuilder
+    private func clearGlassPlate(_ shape: RoundedRectangle) -> some View {
+        if #available(macOS 26, *) {
+            Color.clear
+                .glassEffect(.regular, in: shape)
+                .overlay(shape.fill(Color.white.opacity(0.78)))
+                .overlay(shape.strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+        } else {
+            ZStack {
+                shape.fill(Color.white.opacity(0.78))
+                shape.strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
+            }
+        }
+    }
+
+    private func legacyDarkPlate(_ shape: RoundedRectangle) -> some View {
         ZStack {
             shape.fill(LinearGradient(colors: [Color(white: 0.135), Color(white: 0.075)],
                                       startPoint: .top, endPoint: .bottom))
@@ -166,6 +257,8 @@ struct RingGauge<Center: View>: View {
     var tint: Color
     var lineWidth: CGFloat
     let center: Center
+    @Environment(\.tileInk) private var ink
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(value: Double, tint: Color, lineWidth: CGFloat, @ViewBuilder center: () -> Center) {
         self.value = value
@@ -176,11 +269,13 @@ struct RingGauge<Center: View>: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Ink.track, lineWidth: lineWidth)
+            Circle().stroke(ink.track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: CGFloat(max(0.001, min(1, value))))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                // v1.3: value changes ease over 700 ms (damped ease-out); instant with Reduce Motion.
+                .animation(reduceMotion ? nil : HarborTheme.gauge, value: value)
             center
         }
         .padding(lineWidth / 2)
@@ -200,9 +295,11 @@ struct DotGridProgress: View {
     let filled: Int
     let columns: Int
     var tint: Color
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
-        Canvas { context, size in
+        let ink = self.ink
+        return Canvas { context, size in
             let cols = max(1, columns)
             let count = max(1, total)
             let rows = Int(ceil(Double(count) / Double(cols)))
@@ -224,7 +321,7 @@ struct DotGridProgress: View {
                 } else if i == filled {
                     color = tint.opacity(0.45)
                 } else {
-                    color = Ink.track
+                    color = ink.track
                 }
                 context.fill(Path(ellipseIn: rect), with: .color(color))
             }
@@ -237,9 +334,11 @@ struct MiniBarRow: View {
     let values: [Double]
     var tint: Color
     var highlightLast = true
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
-        Canvas { context, size in
+        let ink = self.ink
+        return Canvas { context, size in
             let n = values.count
             guard n > 0 else { return }
             let top = max(values.max() ?? 1, 0.000001)
@@ -249,7 +348,7 @@ struct MiniBarRow: View {
                 let h = max(w, size.height * CGFloat(max(0, v) / top))
                 let rect = CGRect(x: CGFloat(i) * slot + (slot - w) / 2, y: size.height - h, width: w, height: h)
                 let last = i == n - 1
-                let color = v <= 0 ? Ink.track : (highlightLast && !last ? tint.opacity(0.45) : tint)
+                let color = v <= 0 ? ink.track : (highlightLast && !last ? tint.opacity(0.45) : tint)
                 context.fill(Path(roundedRect: rect, cornerRadius: w / 2), with: .color(color))
             }
         }
@@ -261,24 +360,35 @@ struct MiniBarRow: View {
 /// Round icon button used for quick toggles and media controls inside tiles.
 struct IconToggleButton: View {
     let symbol: String
+    /// Draws a widget's own icon instead of `symbol`.
+    var icon: WidgetKind? = nil
     var isOn: Bool = false
     var tint: Color
     let diameter: CGFloat
     var help: String = ""
     let action: () -> Void
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: diameter * 0.42, weight: .semibold))
-                .foregroundStyle(isOn ? Color.white : Ink.primary.opacity(0.8))
+            glyph
+                .foregroundStyle(isOn ? ink.onFill : ink.primary.opacity(0.85))
                 .frame(width: diameter, height: diameter)
-                .background(Circle().fill(isOn ? tint : Ink.well))
-                .overlay(Circle().strokeBorder(isOn ? Color.white.opacity(0.18) : Color.white.opacity(0.1), lineWidth: 0.75))
+                .background(Circle().fill(isOn ? ink.buttonFill(tint) : ink.well))
+                .overlay(Circle().strokeBorder(ink.divider, lineWidth: 0.75))
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TilePressStyle())
         .help(help)
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
+        if let icon = icon {
+            HarborIcon(kind: icon, side: diameter * 0.6)
+        } else {
+            Image(systemName: symbol).font(.system(size: diameter * 0.42, weight: ink.symbolWeight))
+        }
     }
 }
 
@@ -288,6 +398,7 @@ struct ArtworkThumb: View {
     var symbol: String = "music.note"
     let side: CGFloat
     var radius: CGFloat = 6
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -298,15 +409,15 @@ struct ArtworkThumb: View {
                     .interpolation(.medium)
                     .aspectRatio(contentMode: .fill)
             } else {
-                shape.fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
+                shape.fill(ink.well)
                 Image(systemName: symbol)
                     .font(.system(size: side * 0.4, weight: .semibold))
-                    .foregroundStyle(Ink.secondary)
+                    .foregroundStyle(ink.secondary)
             }
         }
         .frame(width: side, height: side)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+        .overlay(shape.strokeBorder(ink.divider, lineWidth: 0.75))
     }
 }
 
@@ -315,12 +426,15 @@ struct ThinBar: View {
     let value: Double
     var tint: Color
     var height: CGFloat = 3
+    @Environment(\.tileInk) private var ink
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Ink.track)
+                Capsule().fill(ink.track)
                 Capsule().fill(tint).frame(width: max(height, CGFloat(max(0, min(1, value))) * geo.size.width))
+                    .animation(reduceMotion ? nil : HarborTheme.gauge, value: value)
             }
         }
         .frame(height: height)
@@ -329,23 +443,35 @@ struct ThinBar: View {
 
 /// Icon in a small rounded well, used as a leading glyph on list-like tiles.
 struct GlyphWell: View {
-    let symbol: String
+    /// The widget whose own icon to draw; `symbol` is for anything that is not a widget.
+    var kind: WidgetKind? = nil
+    var symbol: String = ""
     var tint: Color
     let side: CGFloat
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: side * 0.46, weight: .semibold))
+        glyph
             .foregroundStyle(tint)
             .frame(width: side, height: side)
             .background(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).fill(tint.opacity(0.16)))
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
+        if let kind = kind {
+            HarborIcon(kind: kind, side: side * 0.66)
+        } else {
+            Image(systemName: symbol).font(.system(size: side * 0.46, weight: .semibold))
+        }
     }
 }
 
 /// Hairline divider for splitting a wide tile into columns.
 struct TileDivider: View {
+    @Environment(\.tileInk) private var ink
+
     var body: some View {
-        Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1).padding(.vertical, 2)
+        Rectangle().fill(ink.divider).frame(width: 1).padding(.vertical, 2)
     }
 }
 
@@ -356,14 +482,16 @@ struct AnalogClockFace: View {
     var zone: TimeZone = .current
     var tint: Color
     var showSeconds = true
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
-        Canvas { context, size in
+        let ink = self.ink
+        return Canvas { context, size in
             let side = min(size.width, size.height)
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
             let r = side / 2
             context.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: side, height: side)),
-                         with: .color(Color(white: 0.92)))
+                         with: .color(ink.well))
             for i in 0..<12 {
                 let a = Double(i) / 12 * 2 * .pi
                 let long = i % 3 == 0
@@ -372,7 +500,7 @@ struct AnalogClockFace: View {
                 var tick = Path()
                 tick.move(to: CGPoint(x: c.x + CGFloat(sin(a)) * inner, y: c.y - CGFloat(cos(a)) * inner))
                 tick.addLine(to: CGPoint(x: c.x + CGFloat(sin(a)) * outer, y: c.y - CGFloat(cos(a)) * outer))
-                context.stroke(tick, with: .color(Color.black.opacity(long ? 0.75 : 0.35)),
+                context.stroke(tick, with: .color(long ? ink.primary.opacity(0.8) : ink.secondary.opacity(0.7)),
                                style: StrokeStyle(lineWidth: max(0.8, side * (long ? 0.035 : 0.02)), lineCap: .round))
             }
             var cal = Calendar(identifier: .gregorian)
@@ -381,14 +509,14 @@ struct AnalogClockFace: View {
             let s = Double(comps.second ?? 0)
             let m = Double(comps.minute ?? 0) + s / 60
             let h = Double((comps.hour ?? 0) % 12) + m / 60
-            AnalogClockFace.hand(&context, c, angle: h / 12, length: r * 0.5, width: side * 0.06, color: .black)
-            AnalogClockFace.hand(&context, c, angle: m / 60, length: r * 0.75, width: side * 0.045, color: .black)
+            AnalogClockFace.hand(&context, c, angle: h / 12, length: r * 0.5, width: side * 0.06, color: ink.primary)
+            AnalogClockFace.hand(&context, c, angle: m / 60, length: r * 0.75, width: side * 0.045, color: ink.primary)
             if showSeconds {
                 AnalogClockFace.hand(&context, c, angle: s / 60, length: r * 0.8, width: max(0.8, side * 0.02), color: tint)
             }
             let dot = side * 0.07
             context.fill(Path(ellipseIn: CGRect(x: c.x - dot / 2, y: c.y - dot / 2, width: dot, height: dot)),
-                         with: .color(showSeconds ? tint : .black))
+                         with: .color(showSeconds ? tint : ink.primary))
         }
         .aspectRatio(1, contentMode: .fit)
     }
@@ -406,19 +534,20 @@ struct AnalogClockFace: View {
 struct FlipCard: View {
     let text: String
     let height: CGFloat
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: height * 0.16, style: .continuous)
         Text(text)
-            .font(.system(size: height * 0.72, weight: .bold, design: .rounded).monospacedDigit())
-            .foregroundStyle(Ink.primary)
+            .font(.system(size: height * 0.72, weight: .bold).monospacedDigit())
+            .foregroundStyle(ink.primary)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .frame(maxWidth: .infinity)
             .frame(height: height)
-            .background(shape.fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.16)], startPoint: .top, endPoint: .bottom)))
-            .overlay(Rectangle().fill(Color.black.opacity(0.55)).frame(height: max(0.8, height * 0.03)))
-            .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 0.6))
+            .background(shape.fill(ink.well))
+            .overlay(Rectangle().fill(ink.isLight ? Color.white.opacity(0.9) : Color.black.opacity(0.55)).frame(height: max(0.8, height * 0.03)))
+            .overlay(shape.strokeBorder(ink.divider, lineWidth: 0.6))
     }
 }
 
@@ -426,9 +555,11 @@ struct FlipCard: View {
 struct SunArc: View {
     let progress: Double
     var tint: Color
+    @Environment(\.tileInk) private var ink
 
     var body: some View {
-        Canvas { context, size in
+        let ink = self.ink
+        return Canvas { context, size in
             let rect = CGRect(x: 2, y: 2, width: size.width - 4, height: (size.height - 4) * 2)
             var arc = Path()
             let steps = 40
@@ -437,7 +568,7 @@ struct SunArc: View {
                 let p = SunArc.point(t, rect)
                 if i == 0 { arc.move(to: p) } else { arc.addLine(to: p) }
             }
-            context.stroke(arc, with: .color(Ink.tertiary), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            context.stroke(arc, with: .color(ink.tertiary), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
             let clamped = max(0, min(1, progress))
             if clamped > 0 {
                 var done = Path()
@@ -451,7 +582,7 @@ struct SunArc: View {
             var base = Path()
             base.move(to: CGPoint(x: 0, y: size.height - 1))
             base.addLine(to: CGPoint(x: size.width, y: size.height - 1))
-            context.stroke(base, with: .color(Ink.track), lineWidth: 0.8)
+            context.stroke(base, with: .color(ink.track), lineWidth: 0.8)
             if progress > 0 && progress < 1 {
                 let sun = SunArc.point(clamped, rect)
                 let d: CGFloat = max(5, size.height * 0.16)
@@ -489,11 +620,11 @@ struct StatBlock: View {
         VStack(alignment: alignment, spacing: 0) {
             Text(label)
                 .font(ctx.caption)
-                .foregroundStyle(Ink.secondary)
+                .foregroundStyle(ctx.ink.secondary)
                 .lineLimit(1)
             Text(value)
                 .font(ctx.number(valueScale))
-                .foregroundStyle(tint ?? Ink.primary)
+                .foregroundStyle(tint ?? ctx.ink.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }

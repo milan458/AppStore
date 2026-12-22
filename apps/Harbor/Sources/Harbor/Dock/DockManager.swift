@@ -127,9 +127,39 @@ final class DockManager {
     }
 
     private var lastSystemDockFrame: NSRect?
+    private var lastDockSignature = ""
+    private var dockPrefObserver: NSObjectProtocol?
+
+    /// v1.3: re-place docks when the macOS Dock's auto-hide, size, position or magnification
+    /// changes. The Dock posts `com.apple.dock.prefchanged`; the slow tick is the backstop.
+    private func observeSystemDockPrefs() {
+        guard dockPrefObserver == nil else { return }
+        dockPrefObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.dock.prefchanged"), object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                // The Dock animates into place; look again once it has settled.
+                for delay in [0.3, 1.2] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                        MainActor.assumeIsolated { DockManager.shared.checkSystemDock(force: true) }
+                    }
+                }
+            }
+        }
+    }
+
+    func checkSystemDock(force: Bool) {
+        if force { SystemDockPresence.invalidate() }
+        let signature = SystemDockPresence.signature
+        guard signature != lastDockSignature else { return }
+        lastDockSignature = signature
+        for controller in controllers.values { controller.refreshScreenGeometry() }
+    }
 
     private func slowTick() {
         guard !controllers.isEmpty else { return }
+        observeSystemDockPrefs()
+        checkSystemDock(force: false)
         if controllers.values.contains(where: { $0.model.config.besideSystemDock || $0.model.config.swapsWithSystemDock }) {
             SystemDockGeometry.invalidate()
             let frame = SystemDockGeometry.frame

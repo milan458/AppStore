@@ -31,7 +31,7 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 - **Switchboard:** the first v1.1 launch keeps `config-v1-backup.json`.
 
 ## Detailed checklists
-- [Harbor](apps/Harbor/README.md): docks, presets, previews, 56 widgets
+- [Harbor](apps/Harbor/README.md): docks, presets, previews, 90 widgets
 - [Switchboard](apps/Switchboard/README.md): 24 steps
 - [Dogear](apps/Dogear/README.md): ~30 areas
 - [Vanish](apps/Vanish/README.md): 17 steps
