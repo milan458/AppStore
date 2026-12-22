@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Debug builds only (never in the released app). With HARBOR_SNAPSHOT_DIR set, Harbor renders
 /// its tiles, popovers, gallery and settings to PNGs in every theme and both system
-/// appearances, then quits. CI uploads the images so the look can be checked without a Mac.
+/// appearances, then quits. CI publishes the images so the look can be checked without a Mac.
 @MainActor
 enum SnapshotRenderer {
     private static var folder = URL(fileURLWithPath: "/tmp")
@@ -73,7 +73,7 @@ enum SnapshotRenderer {
         window.contentView = host
         window.setFrameOrigin(NSPoint(x: 0, y: 0))
         window.orderFrontRegardless()
-        await wait(1.2)
+        await wait(0.7)
         let file = folder.appendingPathComponent(name + ".png")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
