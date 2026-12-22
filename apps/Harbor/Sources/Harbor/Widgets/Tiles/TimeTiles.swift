@@ -138,12 +138,12 @@ struct ClockTile: View {
                 Image(systemName: day ? "sun.max.fill" : "moon.fill")
                     .font(.system(size: max(7, ctx.tile * 0.12)))
                     .foregroundStyle(day ? ctx.accent : ctx.ink.secondary)
-                Text(name).font(ctx.caption).foregroundStyle(local ? ctx.accent : ctx.ink.secondary).lineLimit(1)
+                Text(name).font(ctx.caption).foregroundStyle(local ? ctx.accent : ctx.ink.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             Text(ClockFormat.time(now, zone: zone, h24: h24, seconds: false))
-                .font(ctx.number(0.3))
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
+                .font(ctx.number(0.26))
+                .fixedSize()
             Text(local ? ClockFormat.shortDate(now) : ClockFormat.offsetText(for: zone, at: now))
                 .font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
         }

@@ -194,10 +194,11 @@ enum Format {
         size(bytesPerSecond) + "/s"
     }
 
-    /// Like ByteCountFormatter.string, but "0 KB" instead of "Zero KB".
+    /// Like ByteCountFormatter.string, but "0 KB" instead of "Zero KB" or "0 bytes".
     private static func size(_ value: Double) -> String {
         let f = ByteCountFormatter()
         f.countStyle = .file
+        f.allowedUnits = [.useKB, .useMB, .useGB, .useTB]
         f.allowsNonnumericFormatting = false
         return f.string(fromByteCount: Int64(value))
     }

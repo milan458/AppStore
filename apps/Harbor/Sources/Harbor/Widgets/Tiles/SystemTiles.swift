@@ -152,9 +152,11 @@ struct SystemStatsTile: View {
 
     private func chartRow(_ label: String, _ values: [Double], _ now: Double, _ tint: Color) -> some View {
         HStack(spacing: 4) {
-            Text(label).font(ctx.text(0.12, .bold)).foregroundStyle(ctx.ink.secondary).frame(width: ctx.tile * 0.36, alignment: .leading)
+            Text(label).font(ctx.text(0.12, .bold)).foregroundStyle(ctx.ink.secondary)
+                .lineLimit(1).minimumScaleFactor(0.6).frame(width: ctx.tile * 0.4, alignment: .leading)
             Sparkline(values: values, tint: tint, lineWidth: 1.3, fill: true, showsBackground: false)
-            Text("\(Int(now * 100))%").font(ctx.number(0.14)).frame(width: ctx.tile * 0.46, alignment: .trailing)
+            Text("\(Int(now * 100))%").font(ctx.number(0.14))
+                .lineLimit(1).minimumScaleFactor(0.6).frame(width: ctx.tile * 0.46, alignment: .trailing)
         }
         .frame(maxHeight: .infinity)
     }

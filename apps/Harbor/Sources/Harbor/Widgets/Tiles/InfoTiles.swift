@@ -177,7 +177,7 @@ struct CurrencyTile: View {
                 pairBlock(from, to)
             case .wide:
                 HStack(spacing: ctx.pad) {
-                    pairBlock(from, to)
+                    pairBlock(from, to, stacked: true)
                     TileDivider()
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(others(from, to), id: \.self) { code in
@@ -190,20 +190,23 @@ struct CurrencyTile: View {
                             .lineLimit(1)
                         }
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: ctx.tile * 1.05)
                 }
             }
         }
         .onAppear { service.refreshIfStale() }
     }
 
-    private func pairBlock(_ from: String, _ to: String) -> some View {
+    /// `stacked` moves the target code to the first line, for the narrow half of a wide tile.
+    private func pairBlock(_ from: String, _ to: String, stacked: Bool = false) -> some View {
         HStack(spacing: ctx.pad) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("1 \(from) =").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
+                Text(stacked ? "1 \(from) in \(to)" : "1 \(from) =").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(rate(from, to)).font(ctx.number(0.3)).lineLimit(1).minimumScaleFactor(0.5)
-                    Text(to).font(ctx.caption).foregroundStyle(ctx.accent).fixedSize()
+                    if !stacked {
+                        Text(to).font(ctx.caption).foregroundStyle(ctx.accent).fixedSize()
+                    }
                 }
             }
             .layoutPriority(1)

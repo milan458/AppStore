@@ -629,7 +629,7 @@ struct StatBlock: View {
                 .font(ctx.number(valueScale))
                 .foregroundStyle(tint ?? ctx.ink.primary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.5)
         }
     }
 }

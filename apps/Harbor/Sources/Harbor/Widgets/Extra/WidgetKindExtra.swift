@@ -155,13 +155,14 @@ struct SimpleTile: View {
         case .wide:
             HStack(spacing: ctx.pad) {
                 glyph
-                valueBlock.layoutPriority(1)
+                // A bar takes all the width it is offered, so only bare values go first.
+                valueBlock.layoutPriority(progress == nil ? 1 : 0)
                 TileDivider()
                 Text(detail.isEmpty ? ctx.kind.blurb : detail)
                     .font(ctx.caption)
                     .foregroundStyle(ctx.ink.secondary)
                     .lineLimit(3)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .frame(minWidth: ctx.tile * 0.95, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }
     }

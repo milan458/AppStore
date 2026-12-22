@@ -395,6 +395,14 @@ struct MoonDisc: View {
             }
             path.closeSubpath()
             context.fill(path, with: .color(lit))
+            // A few maria, so a full moon doesn't read as an empty circle.
+            var seas = context
+            seas.clip(to: path)
+            for sea in [(-0.32, -0.30, 0.30), (0.24, -0.08, 0.20), (-0.12, 0.38, 0.22), (0.42, 0.40, 0.12)] {
+                let s = r * CGFloat(sea.2)
+                let rect = CGRect(x: c.x + r * CGFloat(sea.0) - s, y: c.y + r * CGFloat(sea.1) - s, width: s * 2, height: s * 2)
+                seas.fill(Path(ellipseIn: rect), with: .color(Color.black.opacity(0.16)))
+            }
             context.stroke(disc, with: .color(edge), lineWidth: 1)
         }
         .accessibilityHidden(true)
@@ -406,7 +414,7 @@ extension MoonDisc {
     init(phase: Double, ctx: TileContext) {
         let ink = ctx.ink
         self.init(phase: phase, lit: ink.isLight ? Color.white : ctx.accent,
-                  shade: ink.isLight ? ink.primary : ink.track,
+                  shade: ink.isLight ? ink.primary : ink.secondary.opacity(0.35),
                   edge: ink.isLight ? ink.primary : Color.clear)
     }
 }

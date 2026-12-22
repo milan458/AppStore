@@ -485,3 +485,10 @@ Every new tile reads its colours and weights from `ctx.ink` / `ctx.accent`, so i
 Bold ones are the second batch. Still later: context-menu actions for the new widgets, bespoke wide layouts for the tool widgets, and more account-connected widgets.
 
 Not run on a Mac yet: compiled in CI only.
+
+### 12.5 Light and dark behaviour
+
+- A tile sets its own colour scheme from its ink, so its glass, system colours and accents never follow macOS or the dock around it.
+- Popovers and the widget browser take their scheme from the theme. Settings follows macOS.
+- Accents are adaptive tokens (`HarborTheme.adaptive`): bright on dark surfaces, deep on light ones. Don't add fixed accent colours or `.orange` / `.green` text.
+- Drink Water uses paler water with a navy label on light tiles and panels. The moon is drawn, because a one-colour symbol inverts the lit side on light panels.

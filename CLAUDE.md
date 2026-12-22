@@ -28,3 +28,4 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 - `gh` GraphQL commands (e.g. `gh release view`) are blocked here; use `gh api`.
 - Testing guide for humans: `TESTING.md`.
 - Parallel feature branches: `app/<App>--<topic>` (e.g. `app/Harbor--widgets`) build only that app and report to `results/<App>--<topic>.md`, publishing prerelease `nightly-<App>--<topic>`.
+- Harbor visual check: put `[snapshots]` in a commit message on an `app/Harbor*` branch. CI then renders every tile and popover, the gallery and Settings in all themes, light and dark, and publishes prerelease `snapshots-<branch suffix>` with `snapshots.zip`. Look at the images after any theme, tile or icon change.
