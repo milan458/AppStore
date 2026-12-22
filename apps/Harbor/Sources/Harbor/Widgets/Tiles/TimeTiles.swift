@@ -91,29 +91,29 @@ struct ClockTile: View {
             }
             .tileFill()
         default:
+            let time = ClockFormat.time(now, h24: w.clock24Hour, seconds: w.clockShowSeconds)
+            // "11:05" and "11:05:30" leave no room for AM/PM beside them; it moves up to the date.
+            let long = time.count > 4
+            let date = ClockFormat.shortDate(now) + (long && !w.clock24Hour ? " " + ClockFormat.ampm(now) : "")
             HStack(alignment: .center, spacing: ctx.pad) {
                 VStack(alignment: .leading, spacing: -1) {
-                    Text(ClockFormat.shortDate(now)).font(ctx.caption).foregroundStyle(ctx.accent)
+                    Text(date).font(ctx.caption).foregroundStyle(ctx.accent).lineLimit(1).minimumScaleFactor(0.7)
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        let time = ClockFormat.time(now, h24: w.clock24Hour, seconds: w.clockShowSeconds)
-                        // "9:05" can be larger than "11:05" or "11:05:30" in the same space.
                         Text(time)
-                            .font(ctx.number(time.count > 5 ? 0.26 : (time.count > 4 ? 0.33 : 0.4)))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                        if !w.clock24Hour {
+                            .font(ctx.number(time.count > 5 ? 0.26 : (long ? 0.34 : 0.4)))
+                            .fixedSize()
+                        if !w.clock24Hour && !long {
                             Text(ClockFormat.ampm(now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).fixedSize()
                         }
                     }
                 }
-                .layoutPriority(1)
                 Spacer(minLength: 0)
                 if let first = w.worldClocks.first, let zone = TimeZone(identifier: first) {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(ClockFormat.city(for: first)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
                         Text(ClockFormat.time(now, zone: zone, h24: w.clock24Hour, seconds: false))
                             .font(ctx.number(0.24))
-                            .lineLimit(1)
+                            .fixedSize()
                         Text(ClockFormat.offsetText(for: zone, at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                     }
                 }
