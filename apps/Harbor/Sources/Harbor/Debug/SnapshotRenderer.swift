@@ -13,6 +13,7 @@ enum SnapshotRenderer {
 
     static func startIfRequested() -> Bool {
         guard let path = ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_DIR"], !path.isEmpty else { return false }
+        setvbuf(stdout, nil, _IOLBF, 0) // keep the log if the run is cut off
         folder = URL(fileURLWithPath: path)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
@@ -204,9 +205,10 @@ enum SnapshotRenderer {
                 check("\(name): a second click closes it", !flyout.isOpen)
             }
         }
-        film.waitUntilExit()
+        _ = await finish(film, within: 40)
         HarborMotion.debugReduced = false
-        await filmLiquid(screen)
+        let filmed = await filmLiquid(screen)
+        if !filmed { _ = await filmLiquid(screen) }
         backdrop.orderOut(nil)
         store.state.settings.widgetHoverPanels = false
         store.state.docks = []
@@ -229,7 +231,7 @@ enum SnapshotRenderer {
     }
 
     /// The liquid panels on a bottom dock: once at normal speed, once at a quarter of it.
-    private static func filmLiquid(_ screen: NSScreen) async {
+    private static func filmLiquid(_ screen: NSScreen) async -> Bool {
         let store = HarborStore.shared
         store.state.widgets.theme = .darkGlass
         var dock = DockConfig()
@@ -243,7 +245,7 @@ enum SnapshotRenderer {
         let away = NSPoint(x: screen.frame.midX, y: screen.frame.maxY - 60)
         DockManager.debugMouse = away
         await wait(1.5)
-        guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { return }
+        guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { return true }
         let film = Process()
         film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         film.arguments = ["-x", "-V", "30", folder.appendingPathComponent("liquid.mov").path]
@@ -260,8 +262,19 @@ enum SnapshotRenderer {
             DockManager.debugMouse = away
             await wait(speed == 1 ? 1.6 : 4)
         }
-        film.waitUntilExit()
+        let finished = await finish(film, within: 20)
         HarborMotion.speed = 1
+        return finished
+    }
+
+    /// Waits for a recording without blocking the app, and stops a recorder that hangs.
+    private static func finish(_ film: Process, within seconds: Double) async -> Bool {
+        let start = Date()
+        while film.isRunning && Date().timeIntervalSince(start) < seconds { await wait(0.1) }
+        guard film.isRunning else { return true }
+        print("film: the recorder hung and was stopped")
+        kill(film.processIdentifier, SIGKILL)
+        return false
     }
 
     private static func shootScreen(_ name: String) async {
