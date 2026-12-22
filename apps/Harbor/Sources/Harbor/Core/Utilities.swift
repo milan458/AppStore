@@ -183,6 +183,24 @@ enum AppleScriptRunner {
     }
 }
 
+// MARK: - Motion
+
+@MainActor
+enum HarborMotion {
+    #if DEBUG
+    /// Lets the snapshot run film both ways, whatever the Mac is set to.
+    static var debugReduced: Bool?
+    #endif
+
+    /// System Settings › Accessibility › Reduce Motion.
+    static var reduced: Bool {
+        #if DEBUG
+        if let forced = debugReduced { return forced }
+        #endif
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+}
+
 // MARK: - Formatting
 
 enum Format {

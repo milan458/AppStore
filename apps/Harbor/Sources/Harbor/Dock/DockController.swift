@@ -660,7 +660,7 @@ final class DockController {
         let dragging = dragStartMouse != nil
             || (buttonDown && (abs(mouse.x - pressLocation.x) > 4 || abs(mouse.y - pressLocation.y) > 4))
         let magnify = (!popoverOpen || DockFlyout.shared.isHoverOpen) && !DockManager.shared.menuOpen && !dragging
-            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && !HarborMotion.reduced
         if model.widgetMagnifyActive != magnify { model.widgetMagnifyActive = magnify }
 
         tickHoverPanel(mouse: mouse, now: now, visible: visible, busy: DockManager.shared.menuOpen || dragging)

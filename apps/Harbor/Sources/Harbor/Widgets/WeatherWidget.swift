@@ -222,6 +222,36 @@ final class WeatherService: ObservableObject {
     }
 }
 
+/// A weather symbol whose clouds, sun and rain can be seen on light panels too: the system's
+/// multicolour version draws clouds in white.
+struct WeatherGlyph: View {
+    let symbol: String
+
+    private static let cloud = HarborTheme.adaptive(dark: 0xF5F5F7, light: 0x64748B)
+    private static let sun = HarborTheme.adaptive(dark: 0xFACC15, light: 0xD97706)
+    private static let moon = HarborTheme.adaptive(dark: 0xCBD5E1, light: 0x4F46E5)
+
+    var body: some View {
+        let image = Image(systemName: symbol).symbolRenderingMode(.palette)
+        switch symbol {
+        case "sun.max.fill":
+            image.foregroundStyle(WeatherGlyph.sun, WeatherGlyph.sun)
+        case "moon.stars.fill":
+            image.foregroundStyle(WeatherGlyph.moon, WeatherGlyph.sun)
+        case "cloud.sun.fill":
+            image.foregroundStyle(WeatherGlyph.cloud, WeatherGlyph.sun)
+        case "cloud.moon.fill":
+            image.foregroundStyle(WeatherGlyph.cloud, WeatherGlyph.moon)
+        case "cloud.bolt.rain.fill":
+            image.foregroundStyle(WeatherGlyph.cloud, WeatherGlyph.sun, HarborTheme.accentWater)
+        case "cloud.fill", "cloud.fog.fill":
+            image.foregroundStyle(WeatherGlyph.cloud, WeatherGlyph.cloud)
+        default:
+            image.foregroundStyle(WeatherGlyph.cloud, HarborTheme.accentWater)
+        }
+    }
+}
+
 struct WeatherDetail: View {
     @ObservedObject private var service = WeatherService.shared
     @ObservedObject private var store = HarborStore.shared
@@ -254,8 +284,7 @@ struct WeatherDetail: View {
             if let f = service.forecast {
                 let day = (f.current.is_day ?? 1) == 1
                 HStack(spacing: 12) {
-                    Image(systemName: WeatherCode.symbol(f.current.weather_code, day: day))
-                        .symbolRenderingMode(.multicolor)
+                    WeatherGlyph(symbol: WeatherCode.symbol(f.current.weather_code, day: day))
                         .font(.system(size: 44))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(Int(f.current.temperature_2m.rounded()))\(service.unit)")
@@ -270,7 +299,7 @@ struct WeatherDetail: View {
                         ForEach(Array(service.upcomingHours.enumerated()), id: \.offset) { pair in
                             VStack(spacing: 4) {
                                 Text(pair.element.0).font(.system(size: 10)).foregroundStyle(.secondary)
-                                Image(systemName: WeatherCode.symbol(pair.element.2)).symbolRenderingMode(.multicolor)
+                                WeatherGlyph(symbol: WeatherCode.symbol(pair.element.2))
                                 Text("\(Int(pair.element.1.rounded()))°").font(.system(size: 11, weight: .semibold))
                             }
                         }
@@ -284,9 +313,9 @@ struct WeatherDetail: View {
                             if i < daily.weather_code.count && i < daily.temperature_2m_max.count && i < daily.temperature_2m_min.count {
                                 HStack {
                                     Text(dayName(daily.time[i], index: i)).frame(width: 70, alignment: .leading)
-                                    Image(systemName: WeatherCode.symbol(daily.weather_code[i])).symbolRenderingMode(.multicolor).frame(width: 24)
+                                    WeatherGlyph(symbol: WeatherCode.symbol(daily.weather_code[i])).frame(width: 24)
                                     if let probs = daily.precipitation_probability_max, i < probs.count, let p = probs[i], p > 0 {
-                                        Text("\(p)%").font(.system(size: 10)).foregroundStyle(.blue).frame(width: 32)
+                                        Text("\(p)%").font(.system(size: 10)).foregroundStyle(HarborTheme.accentWater).frame(width: 32)
                                     } else {
                                         Spacer().frame(width: 32)
                                     }

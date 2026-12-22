@@ -242,17 +242,14 @@ struct DockTileView: View {
                 }
             }
             .overlay(alignment: labelAlignment(m.anchor)) {
-                if hovered && model.config.showLabels && item.kind != .separator && item.kind != .spacer && !display.isPlaceholder {
-                    labelView
-                        .fixedSize()
-                        .alignmentGuide(labelGuide(m.anchor).horizontal) { d in
-                            horizontalGuide(d, anchor: m.anchor, extra: m.tile * (scale - 1) + 8)
-                        }
-                        .alignmentGuide(labelGuide(m.anchor).vertical) { d in
-                            verticalGuide(d, anchor: m.anchor, extra: m.tile * (scale - 1) + 8)
-                        }
-                        .allowsHitTesting(false)
-                }
+                // A point at the middle of the tile's open side; the label grows away from it.
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .overlay(alignment: labelGrowth(m.anchor)) {
+                        if hovered && showsLabel { labelView.fixedSize() }
+                    }
+                    .offset(labelOffset(m.anchor, by: m.tile * (scale - 1) + 8))
+                    .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
             .onTapGesture {
@@ -494,29 +491,28 @@ struct DockTileView: View {
         }
     }
 
-    private func labelGuide(_ a: AnchorSide) -> (horizontal: HorizontalAlignment, vertical: VerticalAlignment) {
+    private func labelGrowth(_ a: AnchorSide) -> Alignment {
         switch a {
-        case .bottom: return (.center, .top)
-        case .top: return (.center, .bottom)
-        case .left: return (.trailing, .center)
-        case .right: return (.leading, .center)
+        case .bottom: return .bottom
+        case .top: return .top
+        case .left: return .leading
+        case .right: return .trailing
         }
     }
 
-    private func horizontalGuide(_ d: ViewDimensions, anchor: AnchorSide, extra: CGFloat) -> CGFloat {
-        switch anchor {
-        case .bottom, .top: return d[HorizontalAlignment.center]
-        case .left: return d[HorizontalAlignment.leading] - extra
-        case .right: return d[HorizontalAlignment.trailing] + extra
+    private func labelOffset(_ a: AnchorSide, by distance: CGFloat) -> CGSize {
+        switch a {
+        case .bottom: return CGSize(width: 0, height: -distance)
+        case .top: return CGSize(width: 0, height: distance)
+        case .left: return CGSize(width: distance, height: 0)
+        case .right: return CGSize(width: -distance, height: 0)
         }
     }
 
-    private func verticalGuide(_ d: ViewDimensions, anchor: AnchorSide, extra: CGFloat) -> CGFloat {
-        switch anchor {
-        case .bottom: return d[VerticalAlignment.bottom] + extra
-        case .top: return d[VerticalAlignment.top] - extra
-        case .left, .right: return d[VerticalAlignment.center]
-        }
+    /// Widgets that open on hover show their name in the panel instead.
+    private var showsLabel: Bool {
+        guard model.config.showLabels, item.kind != .separator, item.kind != .spacer, !display.isPlaceholder else { return false }
+        return !(item.kind == .widget && !display.isAddWidget && HarborStore.shared.settings.widgetHoverPanels)
     }
 }
 

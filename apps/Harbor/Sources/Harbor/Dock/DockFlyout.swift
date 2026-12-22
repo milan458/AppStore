@@ -163,11 +163,12 @@ final class DockFlyout {
         if panel.frame != screen { panel.setFrame(screen, display: false) }
 
         let page = DockFlyoutModel.Page(id: pageCount, size: target.size, view: AnyView(view))
-        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let calm = HarborMotion.reduced
         model.theme = theme
 
         if morph {
-            withAnimation(calm ? .easeOut(duration: 0.12) : DockFlyout.spring) { model.page = page }
+            // Reduce Motion swaps at once: fading the old content would leave it out of place.
+            if calm { model.page = page } else { withAnimation(DockFlyout.spring) { model.page = page } }
             move(to: target, calm: calm)
         } else {
             isOpen = true
@@ -259,7 +260,7 @@ final class DockFlyout {
         let current = generation
         removeMonitors()
         panel?.ignoresMouseEvents = true
-        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let calm = HarborMotion.reduced
         withAnimation(.easeOut(duration: 0.18)) {
             model.visible = false
             if !calm { model.frame = local(tileRect) }

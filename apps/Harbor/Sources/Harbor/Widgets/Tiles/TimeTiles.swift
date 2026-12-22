@@ -95,19 +95,22 @@ struct ClockTile: View {
                 VStack(alignment: .leading, spacing: -1) {
                     Text(ClockFormat.shortDate(now)).font(ctx.caption).foregroundStyle(ctx.accent)
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(ClockFormat.time(now, h24: w.clock24Hour, seconds: w.clockShowSeconds))
-                            .font(ctx.number(0.4))
+                        let time = ClockFormat.time(now, h24: w.clock24Hour, seconds: w.clockShowSeconds)
+                        // "9:05" can be larger than "11:05" or "11:05:30" in the same space.
+                        Text(time)
+                            .font(ctx.number(time.count > 5 ? 0.26 : (time.count > 4 ? 0.33 : 0.4)))
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         if !w.clock24Hour {
-                            Text(ClockFormat.ampm(now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
+                            Text(ClockFormat.ampm(now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).fixedSize()
                         }
                     }
                 }
+                .layoutPriority(1)
                 Spacer(minLength: 0)
                 if let first = w.worldClocks.first, let zone = TimeZone(identifier: first) {
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(ClockFormat.city(for: first)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                        Text(ClockFormat.city(for: first)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
                         Text(ClockFormat.time(now, zone: zone, h24: w.clock24Hour, seconds: false))
                             .font(ctx.number(0.24))
                             .lineLimit(1)

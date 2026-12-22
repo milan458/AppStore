@@ -84,6 +84,7 @@ enum SnapshotRenderer {
             ("Dentist tomorrow at 3 for 45 minutes", .event, "Dentist", at(1, 15), true, 45),
             ("Review tomorrow at 14:30 for 2 hours", .event, "Review", at(1, 14, 30), true, 120),
             ("Dinner on Friday with Ana at 7pm", .event, "Dinner with Ana", at(friday, 19), true, 60),
+            ("Friday lunch with Bo at noon", .event, "Lunch with Bo", at(friday, 12), true, 60),
             ("Remind me to pay rent tomorrow", .reminder, "Pay rent", at(1, 0), false, 60),
             ("remind me to call the bank tomorrow at 10 am", .reminder, "Call the bank", at(1, 10), true, 60),
             ("Buy milk", .reminder, "Buy milk", nil, false, 60),
@@ -151,6 +152,8 @@ enum SnapshotRenderer {
             let away = NSPoint(x: screen.frame.midX + (edge == .left ? 500 : 0),
                                y: edge == .top ? screen.frame.minY + 20 : screen.frame.maxY - 60)
             let name = edge.rawValue
+            // The full animation in the film, the calm one on the left edge.
+            HarborMotion.debugReduced = edge == .left
             if edge == .bottom { try? film.run(); await wait(2) }
 
             check("\(name): closed at rest", !flyout.isOpen)
@@ -201,6 +204,7 @@ enum SnapshotRenderer {
         store.state.settings.widgetHoverPanels = false
         store.state.docks = []
         DockManager.debugMouse = nil
+        HarborMotion.debugReduced = nil
         print("hover-check failures: \(failures)")
     }
 

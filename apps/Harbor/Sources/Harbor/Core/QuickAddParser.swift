@@ -110,7 +110,13 @@ enum QuickAddParser {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return (nil, false) }
         let source = text as NSString
         struct Hit { let range: NSRange; let date: Date; let timed: Bool; let words: String }
-        let hits = detector.matches(in: text, options: [], range: NSRange(location: 0, length: source.length)).compactMap { m -> Hit? in
+        // "Dinner" counts as a time of day for the detector, but it is the title here.
+        let meals = try? NSRegularExpression(pattern: #"\b(?:breakfast|brunch|lunch|dinner|supper)\b"#, options: [.caseInsensitive])
+        let masked = NSMutableString(string: text)
+        for m in meals?.matches(in: text, options: [], range: NSRange(location: 0, length: source.length)) ?? [] {
+            masked.replaceCharacters(in: m.range, with: String(repeating: "x", count: m.range.length))
+        }
+        let hits = detector.matches(in: masked as String, options: [], range: NSRange(location: 0, length: source.length)).compactMap { m -> Hit? in
             guard let d = m.date else { return nil }
             var range = m.range
             // The detector can leave the "at" or "on" behind.
