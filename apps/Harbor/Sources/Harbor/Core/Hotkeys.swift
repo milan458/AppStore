@@ -17,7 +17,8 @@ final class HotkeyCenter {
         ("⌃⌥⌘1 … 9", "Apply macOS Dock preset 1 to 9"),
         ("⌃⌥⌘0", "Restore the Original Dock backup"),
         ("⌃⌥⌘P", "Switch to the next Harbor profile"),
-        ("⌃⌥⌘,", "Open Harbor Settings")
+        ("⌃⌥⌘,", "Open Harbor Settings"),
+        ("⌃⌥⌘A", "Open Quick Add (when it's on a dock)")
     ]
 
     func installHandler() {
@@ -75,6 +76,9 @@ final class HotkeyCenter {
         }
         register(keyCode: kVK_ANSI_Comma, modifiers: HotkeyCenter.hyper, id: 3) {
             AppDelegate.shared?.showSettings(section: .general, dockID: nil)
+        }
+        register(keyCode: kVK_ANSI_A, modifiers: HotkeyCenter.hyper, id: 4) {
+            if !DockManager.shared.openWidget(.quickAdd) { NSSound.beep() }
         }
         register(keyCode: kVK_ANSI_0, modifiers: HotkeyCenter.hyper, id: 10) {
             if let backup = HarborStore.shared.state.presets.first {

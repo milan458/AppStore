@@ -133,16 +133,6 @@ final class CalendarService: ObservableObject {
         reminders.removeAll { $0.id == reminder.id }
     }
 
-    func addReminder(_ title: String) {
-        let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let calendar = store.defaultCalendarForNewReminders() else { return }
-        let reminder = EKReminder(eventStore: store)
-        reminder.title = text
-        reminder.calendar = calendar
-        try? store.save(reminder, commit: true)
-        loadReminders()
-    }
-
     var nextEvent: EventInfo? {
         events.first { !$0.allDay } ?? events.first
     }
@@ -169,6 +159,7 @@ enum EventFormat {
 }
 
 struct CalendarDetail: View {
+    @State private var newEvent = ""
     @ObservedObject private var service = CalendarService.shared
     @ObservedObject private var store = HarborStore.shared
 
@@ -178,6 +169,9 @@ struct CalendarDetail: View {
                 Stepper("\(store.state.widgets.calendarDaysAhead) days", value: $store.state.widgets.calendarDaysAhead, in: 1...14)
                     .controlSize(.small)
                     .onChange(of: store.state.widgets.calendarDaysAhead) { _, _ in service.reload() }
+            }
+            if service.eventsAllowed {
+                QuickAddField(prefer: .event, prompt: "Meeting tomorrow at 8 am", text: $newEvent)
             }
             if !service.eventsAllowed {
                 PermissionPrompt(kind: .calendars)
@@ -286,12 +280,7 @@ struct RemindersDetail: View {
             if !service.remindersAllowed {
                 PermissionPrompt(kind: .reminders)
             } else {
-                HStack {
-                    TextField("New reminder", text: $newTitle)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit(add)
-                    Button("Add", action: add).disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+                QuickAddField(prefer: .reminder, prompt: "Call the bank Friday at 10", text: $newTitle)
                 if service.reminders.isEmpty {
                     Spacer()
                     Text("All done 🎉").foregroundStyle(.secondary).frame(maxWidth: .infinity)
@@ -332,10 +321,5 @@ struct RemindersDetail: View {
         }
         .padding(14)
         .onAppear { service.reload() }
-    }
-
-    private func add() {
-        service.addReminder(newTitle)
-        newTitle = ""
     }
 }

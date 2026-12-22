@@ -492,3 +492,30 @@ Not run on a Mac yet: compiled in CI only.
 - Popovers and the widget browser take their scheme from the theme. Settings follows macOS.
 - Accents are adaptive tokens (`HarborTheme.adaptive`): bright on dark surfaces, deep on light ones. Don't add fixed accent colours or `.orange` / `.green` text.
 - Drink Water uses paler water with a navy label on light tiles and panels. The moon is drawn, because a one-colour symbol inverts the lit side on light panels.
+
+---
+
+## 13. v1.6 hover panels and Quick Add (version 1.6.0, build 7)
+
+Milan shared a reel of a widget dock whose panels open on hover and asked for that behaviour in Harbor's docks. The behaviour is borrowed; layout, icons, colours and wording are Harbor's own.
+
+### 13.1 Hover panels
+- `Dock/DockFlyout.swift` owns one transparent, display-sized panel. Inside it the visible panel animates from the tile's rect to its full size (spring, response 0.34, damping 0.80), and between widgets it keeps its frame and reshapes. Reduce Motion fades instead.
+- Opening waits for `settings.widgetHoverDelay` (0.3 s); moving to another widget while one is open takes 0.12 s. It closes 0.28 s after the pointer leaves the tile, the gap and the panel, unless a menu, dialog, drag or text field in it is in use.
+- A click pins the panel: it takes the keyboard and stays until a second click, a click elsewhere, or Esc. A panel closed that way doesn't reopen until the pointer has left the tile.
+- The window ignores the mouse except over the visible panel (`DockFlyout.tick`, driven by the docks' 30 Hz pointer tick), so everything around it stays clickable.
+- `PopoverController` stays the only API widgets use (`isShown`, `close()`). With **Settings › General › Widget panels** off, clicks open the old popovers and nothing opens on hover.
+
+### 13.2 Quick Add
+- `Core/QuickAddParser.swift` reads one line with `NSDataDetector` plus rules for ranges ("1-2pm"), lengths ("for 45 minutes") and offsets ("in 20 minutes"). It all runs on the Mac. English only for the rules.
+- A time makes an event (60 minutes unless said otherwise); a bare day, no date, or "remind me to" makes a reminder. The reading is shown while typing and can be switched. "at 3" with no am or pm means 15:00 for hours 1 to 6.
+- The field is in the Quick Add widget and in the Calendar and Reminders panels. Saved items go to the default calendar or list, with Undo. ⌃⌥⌘A opens the Quick Add widget when it's on a dock.
+
+### 13.3 Panels
+- Now Playing: position (drag to seek), the player's volume, shuffle and repeat, through the same AppleScript as before.
+- Weather: feels like, humidity, chance of rain, wind, peak UV, sunrise and sunset.
+
+### 13.4 Later
+Live lyrics (needs a licensed source), an earnings widget (Stripe or Shopify), repeating events in Quick Add, dictation.
+
+CI drives a real dock with a scripted pointer (`Debug/SnapshotRenderer.swift`, `hover-check` and `quickadd-check` lines in the snapshot log) and films it.

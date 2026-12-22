@@ -4,7 +4,7 @@ Extra docks on every display, a library of live widgets (all local, except the o
 
 - **Product spec, research and scope:** [SPEC.md](SPEC.md)
 - **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
-- **Version:** 1.5.0 (build 6). v1.5 widgets and icons: [SPEC.md §12](SPEC.md#12-v15-more-widgets-themed-with-harbors-own-icons-version-150-build-6). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
+- **Version:** 1.6.0 (build 7). v1.6 hover panels and Quick Add: [SPEC.md §13](SPEC.md#13-v16-hover-panels-and-quick-add-version-160-build-7). v1.5 widgets and icons: [SPEC.md §12](SPEC.md#12-v15-more-widgets-themed-with-harbors-own-icons-version-150-build-6). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
 - **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`; v1.4 adds `github-cache.json` and `github-avatar.png`, never the token). Voice memos go to `~/Music/Harbor Memos/`.
 
 ## Build
@@ -146,6 +146,17 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - [ ] Add enough items to a bottom dock that it would be wider than the screen (e.g. Items › Add Item › Copy Apps from macOS Dock twice, or set icon size 100). The dock stops at the screen width minus margins; moving the pointer left and right along it pans the row smoothly, with faded ends when more items lie beyond.
 - [ ] While panned, hover an app (magnification and label line up with the icon under the pointer), click it, open a widget popover (anchored to the right tile) and a window preview (above the right icon).
 - [ ] Same on a left- or right-edge dock with many items (pans vertically).
+
+### 6g. New in v1.6: hover panels and Quick Add
+
+- [ ] Rest the pointer on a widget: after about 0.3 s its panel grows out of the tile. Move along the dock: the panel reshapes into each widget. Move up into the panel: it stays open. Move away: it shrinks back into the tile.
+- [ ] Click a widget: the panel stays when the pointer leaves. Click it again, click elsewhere, or press Esc to close it. Try it on bottom, left, right and top docks, and on a second display.
+- [ ] Windows and desktop icons beside an open panel can still be clicked.
+- [ ] Sliders, menus and text fields inside a hover panel don't make it close while you use them.
+- [ ] **Settings › General › Widget panels**: change the delay; switch it off and clicks open popovers as before.
+- [ ] **Quick Add** (add it from the gallery, or use the field in Calendar): `Lunch with Sam Friday 1-2pm` shows the right day and time; Return saves it to Calendar; **Undo** removes it. `Remind me to stretch in 20 minutes` lands in Reminders. ⌃⌥⌘A opens it.
+- [ ] **Now Playing** with Music and with Spotify: the position moves, dragging it seeks, volume, shuffle and repeat match the player.
+- [ ] **Weather**: six facts for today; sunrise and sunset are in the city's own time.
 
 ### 6f. New in v1.5: 62 more widgets (90 in total) and new icons
 

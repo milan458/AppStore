@@ -18,6 +18,7 @@ enum SnapshotRenderer {
         Task { @MainActor in
             seed()
             await wait(3)
+            quickAddChecks()
             await hoverPanels()
             await run()
             NSApp.terminate(nil)
@@ -62,6 +63,51 @@ enum SnapshotRenderer {
         }
     }
 
+    // MARK: Quick Add, read back
+
+    private static func quickAddChecks() {
+        let calendar = Calendar.current
+        let now = Date()
+        let today = calendar.startOfDay(for: now)
+        func at(_ days: Int, _ h: Int, _ m: Int = 0) -> Date {
+            let day = calendar.date(byAdding: .day, value: days, to: today) ?? today
+            return calendar.date(bySettingHour: h, minute: m, second: 0, of: day) ?? day
+        }
+        // Days until the next Friday, not counting today.
+        let friday = (6 - calendar.component(.weekday, from: now) + 6) % 7 + 1
+        // line, kind, title, date, has a time, minutes
+        let cases: [(String, QuickAddDraft.Kind, String, Date?, Bool, Int)] = [
+            ("Add a meeting tomorrow at 8 am", .event, "Meeting", at(1, 8), true, 60),
+            ("Lunch with Sam tomorrow 1-2pm", .event, "Lunch with Sam", at(1, 13), true, 60),
+            ("Standup tomorrow from 9:30 to 9:45", .event, "Standup", at(1, 9, 30), true, 15),
+            ("Workshop tomorrow 11-1pm", .event, "Workshop", at(1, 11), true, 120),
+            ("Dentist tomorrow at 3 for 45 minutes", .event, "Dentist", at(1, 15), true, 45),
+            ("Review tomorrow at 14:30 for 2 hours", .event, "Review", at(1, 14, 30), true, 120),
+            ("Dinner on Friday with Ana at 7pm", .event, "Dinner with Ana", at(friday, 19), true, 60),
+            ("Remind me to pay rent tomorrow", .reminder, "Pay rent", at(1, 0), false, 60),
+            ("remind me to call the bank tomorrow at 10 am", .reminder, "Call the bank", at(1, 10), true, 60),
+            ("Buy milk", .reminder, "Buy milk", nil, false, 60),
+            ("Book flights to Lisbon", .reminder, "Book flights to Lisbon", nil, false, 60),
+            ("Buy 2 to 3 lemons", .reminder, "Buy 2 to 3 lemons", nil, false, 60)
+        ]
+        var failures = 0
+        for c in cases {
+            let d = QuickAddParser.parse(c.0, now: now)
+            let ok = d?.kind == c.1 && d?.title == c.2 && d?.date == c.3 && d?.hasTime == c.4 && d?.minutes == c.5
+            if !ok { failures += 1 }
+            var got = "nil"
+            if let d = d {
+                let when = d.date?.description ?? "none"
+                got = [d.kind.rawValue, d.title, when, String(d.hasTime), String(d.minutes)].joined(separator: " | ")
+            }
+            print("quickadd-check " + (ok ? "ok   " : "FAIL ") + c.0 + " -> " + got)
+        }
+        let soon = QuickAddParser.parse("Remind me to stretch in 20 minutes", now: now)
+        let soonOK = soon?.title == "Stretch" && soon?.date == now.addingTimeInterval(1200) && soon?.kind == .reminder
+        if !soonOK { failures += 1 }
+        print("quickadd-check \(soonOK ? "ok  " : "FAIL") in 20 minutes; failures: \(failures)")
+    }
+
     // MARK: Hover panels, live
 
     /// Drives a real dock with a scripted pointer, checks what opens and closes, and films it.
@@ -88,7 +134,7 @@ enum SnapshotRenderer {
             dock.edge = edge
             dock.alignment = .center
             dock.tileSize = 56
-            let kinds: [WidgetKind] = [.clock, .weather, .nowPlaying, .systemStats, .search, .moonPhase]
+            let kinds: [WidgetKind] = [.clock, .weather, .nowPlaying, .systemStats, .quickAdd, .moonPhase]
             dock.items = kinds.map { DockItem.widget($0) }
             store.state.docks = [dock]
             DockManager.debugMouse = NSPoint(x: screen.frame.midX, y: screen.frame.midY)
@@ -145,6 +191,7 @@ enum SnapshotRenderer {
                 DockActions.primaryClick(display, controller: controller)
                 await wait(1)
                 check("\(name): a click keeps it open", shows(4) && flyout.pinned)
+                await shootScreen("hover-\(name)-quickadd")
                 DockActions.primaryClick(display, controller: controller)
                 await wait(0.4)
                 check("\(name): a second click closes it", !flyout.isOpen)
@@ -311,7 +358,7 @@ private struct MenuIconSheet: View {
     var body: some View {
         let kinds = WidgetKind.allCases
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(0..<9, id: \.self) { row in
+            ForEach(0..<((kinds.count + 9) / 10), id: \.self) { row in
                 HStack(spacing: 8) {
                     ForEach(Array((row * 10)..<min(kinds.count, (row + 1) * 10)), id: \.self) { i in
                         Label { Text(kinds[i].title).lineLimit(1) } icon: { Image(nsImage: HarborIcons.menuImage(kinds[i])) }

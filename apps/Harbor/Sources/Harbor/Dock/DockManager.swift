@@ -118,6 +118,14 @@ final class DockManager {
         Array(controllers.values)
     }
 
+    /// Opens a widget's panel from a shortcut, on the display with the pointer if it has one there.
+    func openWidget(_ kind: WidgetKind) -> Bool {
+        let mouse = NSEvent.mouseLocation
+        let here = NSScreen.screens.first { $0.frame.contains(mouse) }?.harborID
+        let ordered = controllers.values.sorted { a, b in a.screenID == here && b.screenID != here }
+        return ordered.contains { $0.openWidget(kind) }
+    }
+
     #if DEBUG
     /// Stands in for the real pointer while snapshots are recorded.
     static var debugMouse: NSPoint?

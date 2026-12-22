@@ -499,6 +499,20 @@ final class DockController {
 
     // MARK: Hover panels (v1.6)
 
+    /// Brings the dock out if it is hidden or collapsed, then opens the widget's panel to type in.
+    func openWidget(_ kind: WidgetKind) -> Bool {
+        guard !fullscreenHidden, !swapHidden,
+              let display = model.items.first(where: { $0.item.kind == .widget && $0.item.widget == kind }) else { return false }
+        if collapseOn { model.collapsed = false }
+        if autoHideOn && !revealed {
+            revealed = true
+            updateVisibility(animated: true)
+        }
+        lastInside = Date()
+        DockActions.openDetail(display, controller: self)
+        return true
+    }
+
     /// The hovered item, and whether its panel has been open since the pointer arrived. A panel
     /// closed with Esc or a click stays closed until the pointer comes back.
     private var flyoutHoverID: String?

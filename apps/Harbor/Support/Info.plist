@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.0</string>
+	<string>1.6.0</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -59,13 +59,13 @@
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Harbor talks to Music, Spotify and System Events to show what is playing and to run quick toggles such as Dark Mode.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Harbor shows your upcoming events in the Calendar widget.</string>
+	<string>Harbor shows your upcoming events and adds the ones you type.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Harbor shows your upcoming events in the Calendar widget.</string>
+	<string>Harbor shows your upcoming events and adds the ones you type.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>Harbor shows and completes your reminders in the Reminders widget.</string>
+	<string>Harbor shows and completes your reminders and adds the ones you type.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Harbor shows and completes your reminders in the Reminders widget.</string>
+	<string>Harbor shows and completes your reminders and adds the ones you type.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Harbor lists your most recent downloads in the Downloads widget.</string>
 	<key>NSDesktopFolderUsageDescription</key>

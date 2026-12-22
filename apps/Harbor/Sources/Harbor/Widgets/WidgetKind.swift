@@ -42,6 +42,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case timeTracker, alarm, dateCalc, meetingPlanner, snippets, goals, journal, flashcards, expenses, drives, macInfo
     case processes, photoFrame, ambient, recentFiles, folderPeek, quickLinks, mood, sleepCalc, fasting, intervals, caffeine
     case tipSplit, loan, decider, aspectRatio, contrast, gradient, regex, jwt, httpStatus, unicode
+    // v1.6
+    case quickAdd
 
     var id: String { rawValue }
 

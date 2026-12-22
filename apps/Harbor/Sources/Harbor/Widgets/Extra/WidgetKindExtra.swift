@@ -114,6 +114,7 @@ extension WidgetKind {
         case .jwt: return WidgetMeta.make("JWT Decoder", "checkmark.shield", .developer, "Read a token locally", w: 400, h: 480, keyboard: true)
         case .httpStatus: return WidgetMeta.make("HTTP Status", "server.rack", .developer, "What each status code means", w: 360, h: 460, keyboard: true)
         case .unicode: return WidgetMeta.make("Unicode Inspector", "character", .developer, "Code points and names of any text", w: 360, h: 440, keyboard: true)
+        case .quickAdd: return WidgetMeta.make("Quick Add", "text.badge.plus", .time, "Type an event or reminder in plain words", w: 380, h: 250, keyboard: true)
         default: return nil
         }
     }
@@ -367,6 +368,7 @@ struct ExtraWidgetTile: View {
         case .jwt: return "JWT"
         case .httpStatus: return "HTTP"
         case .unicode: return "Unicode"
+        case .quickAdd: return "Add"
         default: return kind.title
         }
     }
@@ -436,6 +438,7 @@ struct ExtraWidgetDetail: View {
         case .jwt: JWTDetail()
         case .httpStatus: HTTPStatusDetail()
         case .unicode: UnicodeDetail()
+        case .quickAdd: QuickAddDetail()
         default: GenericDetail(kind: kind)
         }
     }

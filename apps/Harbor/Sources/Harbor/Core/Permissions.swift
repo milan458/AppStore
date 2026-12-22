@@ -48,9 +48,9 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         case .automation:
             return "Control Music and Spotify in Now Playing, and switch Dark Mode or Dock auto-hide from Quick Toggles."
         case .calendars:
-            return "List today's and upcoming events in the Calendar widget."
+            return "List your upcoming events, and add the ones you type."
         case .reminders:
-            return "Show and tick off reminders in the Reminders widget."
+            return "Show and tick off your reminders, and add the ones you type."
         case .notifications:
             return "Alert you when a Pomodoro ends and remind you to drink water."
         case .microphone:
