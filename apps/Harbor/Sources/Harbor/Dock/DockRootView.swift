@@ -44,7 +44,7 @@ struct DockRootView: View {
             ? base.magnified(items: model.items, mouseMain: model.mouseMain) : base
         ZStack(alignment: .topLeading) {
             Color.clear
-            DockBandBackground(config: model.config, targeted: model.dropTargeted, metrics: m) // v1.2: notch hang
+            DockBandBackground(config: model.config, targeted: model.dropTargeted, metrics: m, joined: model.flyoutJoined) // v1.2: notch hang
                 .animation(HarborTheme.magnify, value: m.bandRect)
                 .gesture(
                     DragGesture(minimumDistance: 2, coordinateSpace: .global)
@@ -112,6 +112,8 @@ struct CollapsedPill: View {
 struct DockBackgroundView: View {
     let config: DockConfig
     let targeted: Bool
+    /// v1.7: one surface with an open widget panel, so it takes the panel's colour and outline.
+    var joined = false
     @ObservedObject private var store = HarborStore.shared
 
     var body: some View {
@@ -137,11 +139,19 @@ struct DockBackgroundView: View {
                 // Nearly transparent so the band still receives drops and drags.
                 shape.fill(Color.black.opacity(0.001))
             }
+            if config.background != .invisible {
+                ZStack {
+                    shape.fill(HarborTheme.panelBackground(theme))
+                    shape.strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1)
+                }
+                .opacity(joined ? 1 : 0)
+                .animation(.easeOut(duration: 0.14), value: joined)
+            }
             if targeted {
                 shape.strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            } else if config.showBorder && config.background == .theme {
+            } else if config.showBorder && config.background == .theme && !joined {
                 shape.strokeBorder(HarborTheme.dockBorder(theme), lineWidth: 1)
-            } else if config.showBorder && config.background != .invisible {
+            } else if config.showBorder && config.background != .invisible && !joined {
                 shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
             }
         }
@@ -215,7 +225,7 @@ struct DockTileView: View {
 
     var body: some View {
         let m = model.metrics
-        let magnifiable = !display.isPlaceholder && item.kind != .widget && item.kind != .separator && item.kind != .spacer
+        let magnifiable = !model.flyoutJoined && !display.isPlaceholder && item.kind != .widget && item.kind != .separator && item.kind != .spacer
         let scale = m.scale(for: display.id, mouseMain: model.mouseMain, magnifiable: magnifiable)
         let hovered = model.hoveredID == display.id
         let runningApp = running.runningApp(for: item)

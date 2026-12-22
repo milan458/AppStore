@@ -162,6 +162,7 @@ enum SnapshotRenderer {
             check("\(name): waits for the delay", !flyout.isOpen)
             await wait(1)
             check("\(name): opens the hovered widget", shows(1))
+            check("\(name): is one surface with the dock", flyout.debugJoined)
             check("\(name): inside the display", screen.frame.contains(flyout.debugTarget))
             let rects = dock.items.compactMap { controller.screenRect(forItem: $0.id.uuidString) }
             check("\(name): covers no tile", !rects.contains { $0.intersects(flyout.debugTarget) })

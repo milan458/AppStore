@@ -41,7 +41,7 @@ struct GeneralSettingsView: View {
                     LabeledSlider(title: "Hover delay", value: $store.state.settings.widgetHoverDelay, range: 0.1...1.5, unit: "s")
                 }
                 Text(store.state.settings.widgetHoverPanels
-                     ? "The panel grows out of the widget and closes when you move away. Click the widget to keep it open."
+                     ? "The panel flows out of the dock and closes when you move away. Click the widget to keep it open."
                      : "Click a widget to open it.")
                     .font(.caption).foregroundStyle(.secondary)
             }

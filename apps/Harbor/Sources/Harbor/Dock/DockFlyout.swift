@@ -1,8 +1,9 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
-// v1.6 hover panels: a widget's panel grows out of its tile, reshapes into the next widget's
-// panel as the pointer moves along the dock, and shrinks back into the tile when it leaves.
+// v1.6 hover panels, v1.7 liquid: the dock's surface swells up into a widget's panel, flows into
+// the next widget's panel as the pointer moves along the dock, and is drawn back in when it leaves.
 
 final class DockFlyoutPanel: NSPanel {
     init() {
@@ -39,8 +40,10 @@ final class DockFlyoutModel: ObservableObject {
     }
 
     @Published var page: Page?
-    @Published var frame: CGRect = .zero
+    @Published var surface = LiquidState()
     @Published var visible = false
+    /// The surface fades too, instead of only its content: panels that float, and Reduce Motion.
+    @Published var surfaceFades = true
     @Published var theme: HarborThemeID = .darkGlass
 }
 
@@ -48,32 +51,84 @@ struct DockFlyoutView: View {
     @ObservedObject var model: DockFlyoutModel
 
     var body: some View {
-        let f = model.frame
-        let shape = RoundedRectangle(cornerRadius: HarborTheme.tileRadius, style: .continuous)
+        let f = model.surface.frame
         ZStack(alignment: .topLeading) {
             Color.clear
-            ZStack(alignment: .top) {
+            LiquidSurface(state: model.surface, theme: model.theme)
+                .opacity(model.visible || !model.surfaceFades ? 1 : 0)
+            // The content rides on the panel's far edge, so it rises out of the dock with it.
+            ZStack(alignment: farEdge) {
                 Color.clear
                 if let page = model.page {
-                    page.view
-                        .frame(width: page.size.width, height: page.size.height, alignment: .top)
+                    FlyoutPageView(page: page)
+                        .equatable()
                         .id(page.id)
                         // The old content clears before the new one appears, so they don't overlap.
                         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.07)),
                                                 removal: .opacity.animation(.easeOut(duration: 0.09))))
                 }
             }
-            .frame(width: f.width, height: f.height, alignment: .top)
-            .background(HarborTheme.panelBackground(model.theme))
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(HarborTheme.panelBorder(model.theme), lineWidth: 1).allowsHitTesting(false))
-            .background(shape.fill(HarborTheme.panelBackground(model.theme)).shadow(color: .black.opacity(0.35), radius: 14, y: 5))
+            .frame(width: max(1, f.width), height: max(1, f.height), alignment: farEdge)
+            .clipShape(RoundedRectangle(cornerRadius: max(HarborTheme.tileRadius, model.surface.radius - 4), style: .continuous))
             .opacity(model.visible ? 1 : 0)
             .offset(x: f.minX, y: f.minY)
         }
         .monospacedDigit()
         .environment(\.colorScheme, HarborTheme.colorScheme(model.theme))
         .ignoresSafeArea()
+    }
+
+    private var farEdge: Alignment {
+        switch model.surface.side {
+        case .bottom: return .top
+        case .top: return .bottom
+        case .left: return .trailing
+        case .right: return .leading
+        }
+    }
+}
+
+/// Keeps a page from being rebuilt on every frame of the panel's movement.
+private struct FlyoutPageView: View, Equatable {
+    let page: DockFlyoutModel.Page
+
+    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.page.id == b.page.id }
+
+    var body: some View {
+        page.view.frame(width: page.size.width, height: page.size.height, alignment: .top)
+    }
+}
+
+/// Calls back once per display refresh.
+@MainActor
+private final class FrameTicker: NSObject {
+    private var link: CADisplayLink?
+    private var last: CFTimeInterval = 0
+    private let action: (CGFloat) -> Void
+
+    init(action: @escaping (CGFloat) -> Void) {
+        self.action = action
+        super.init()
+    }
+
+    func start(in view: NSView) {
+        guard link == nil else { return }
+        last = CACurrentMediaTime()
+        let link = view.displayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func tick() {
+        let now = CACurrentMediaTime()
+        let dt = min(0.05, max(0, now - last))
+        last = now
+        action(CGFloat(dt))
     }
 }
 
@@ -99,6 +154,10 @@ final class DockFlyout {
     private var tileRect = NSRect.zero
     private var targetRect = NSRect.zero
     private var gap: CGFloat = 8
+    /// The dock whose surface the panel is part of; nil while it floats.
+    private weak var joinedDock: DockViewModel?
+    private var minX = LiquidSpring(), maxX = LiquidSpring(), minY = LiquidSpring(), maxY = LiquidSpring()
+    private lazy var ticker = FrameTicker { [weak self] dt in self?.advance(dt) }
     private var lastInside = Date()
     private var monitors: [Any] = []
 
@@ -111,6 +170,7 @@ final class DockFlyout {
     #if DEBUG
     var debugWindowNumber: Int { panel?.windowNumber ?? 0 }
     var debugTarget: NSRect { targetRect }
+    var debugJoined: Bool { joinedDock != nil }
     #endif
 
     func isShowing(_ id: String, for controller: DockController) -> Bool {
@@ -126,7 +186,8 @@ final class DockFlyout {
 
     /// `key` tells apart the different panels one tile can open (its widget, its settings).
     func open<V: View>(_ view: V, size: CGSize, itemID id: String, key: String, controller: DockController,
-                       screen: NSRect, visible: NSRect, tile: NSRect, side: AnchorSide, overflow: CGFloat,
+                       screen: NSRect, visible: NSRect, tile: NSRect, band: NSRect?, bandRadius: CGFloat,
+                       side: AnchorSide, overflow: CGFloat,
                        pin: Bool, activate: Bool) {
         if isShowing(id, for: controller) && contentKey == key {
             // A click on the tile of an open panel keeps it open; the next click closes it.
@@ -140,13 +201,28 @@ final class DockFlyout {
         }
 
         let theme = HarborStore.shared.state.widgets.theme
-        let morph = isOpen && screenFrame == screen
         generation += 1
         let current = generation
         pageCount += 1
 
-        gap = 8 + overflow
-        let target = DockFlyout.place(size: size, tile: tile, side: side, gap: gap, screen: screen, visible: visible)
+        // Joined to the band where the panel can sit against it, floating beside it otherwise.
+        var target = NSRect.zero
+        var pull: CGFloat = 32
+        var joins = false
+        if let band = band {
+            pull = min(32, max(8, (side.isVertical ? band.width : band.height) / 2 - 4))
+            gap = DockFlyout.margin(of: tile, in: band, side: side)
+            target = DockFlyout.place(size: size, tile: tile, side: side, gap: gap, screen: screen, visible: visible)
+            target = DockFlyout.along(band, target, side: side, inset: pull + bandRadius * 0.6)
+            joins = DockFlyout.touches(target, band, side: side) && screen.insetBy(dx: 7, dy: 7).contains(target)
+        }
+        if !joins {
+            gap = 8 + overflow
+            target = DockFlyout.place(size: size, tile: tile, side: side, gap: gap, screen: screen, visible: visible)
+        }
+        // Carry on from wherever the liquid is now, even if it was on its way back in.
+        let morph = model.page != nil && screenFrame == screen && owner === controller
+            && (joinedDock != nil) == joins && (isOpen || joins)
         owner = controller
         itemID = id
         contentKey = key
@@ -168,23 +244,35 @@ final class DockFlyout {
         let calm = HarborMotion.reduced
         model.theme = theme
 
+        join(joins ? controller.model : nil)
+        model.surfaceFades = calm || !joins
+        var surface = model.surface
+        surface.band = joins ? band.map { local($0) } : nil
+        surface.bandRadius = bandRadius
+        surface.side = side
+        surface.pull = pull
+        restingPull = pull
+        model.surface = surface
+
         if morph {
+            isOpen = true
             // Reduce Motion swaps at once: fading the old content would leave it out of place.
-            if calm { model.page = page } else { withAnimation(DockFlyout.spring) { model.page = page } }
-            move(to: target, calm: calm)
+            if calm { model.page = page } else { withAnimation(.easeOut(duration: 0.2)) { model.page = page } }
+            withAnimation(.easeOut(duration: 0.12)) { model.visible = true }
+            flow(to: target, opening: false, calm: calm)
         } else {
             isOpen = true
             model.page = page
             model.visible = false
-            model.frame = local(calm ? target : tile)
+            jump(to: calm ? target : seed(tile, side: side))
             panel.contentView?.layoutSubtreeIfNeeded()
             panel.orderFrontRegardless()
             // Let the starting frame reach the screen before growing from it.
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self = self, self.generation == current, self.isOpen else { return }
-                    withAnimation(.easeOut(duration: 0.12)) { self.model.visible = true }
-                    self.move(to: target, calm: calm)
+                    withAnimation(.easeOut(duration: joins && !calm ? 0.2 : 0.12)) { self.model.visible = true }
+                    self.flow(to: target, opening: true, calm: calm)
                 }
             }
         }
@@ -193,14 +281,107 @@ final class DockFlyout {
         if pin { takeKeyboard(activate: activate) }
     }
 
-    private static let spring = Animation.spring(response: 0.34, dampingFraction: 0.80)
+    // MARK: Liquid
 
-    private func move(to target: NSRect, calm: Bool) {
+    private var restingPull: CGFloat = 32
+
+    /// The dock takes on the panel's colour while they are one surface.
+    private func join(_ dock: DockViewModel?) {
+        if let old = joinedDock, old !== dock { old.flyoutJoined = false }
+        joinedDock = dock
+        if let dock = dock, !dock.flyoutJoined { dock.flyoutJoined = true }
+    }
+
+    /// Where the liquid starts and ends: a sliver in the middle of the tile, deep enough inside
+    /// the band that nothing shows on its surface.
+    private func seed(_ tile: NSRect, side: AnchorSide) -> NSRect {
+        guard joinedDock != nil else { return tile }
+        return side.isVertical
+            ? NSRect(x: tile.midX - 2, y: tile.minY + tile.height * 0.2, width: 4, height: tile.height * 0.6)
+            : NSRect(x: tile.minX + tile.width * 0.2, y: tile.midY - 2, width: tile.width * 0.6, height: 4)
+    }
+
+    private func jump(to rect: NSRect) {
+        let r = local(rect)
+        minX.jump(to: r.minX)
+        maxX.jump(to: r.maxX)
+        minY.jump(to: r.minY)
+        maxY.jump(to: r.maxY)
+        ticker.stop()
+        publish()
+    }
+
+    private func flow(to rect: NSRect, opening: Bool, calm: Bool) {
         if calm {
-            model.frame = local(target)
-        } else {
-            withAnimation(DockFlyout.spring) { model.frame = local(target) }
+            jump(to: rect)
+            return
         }
+        let r = local(rect)
+        let vertical = model.surface.side.isVertical
+        // Along the dock: rising, the column spreads after it has broken out; moving sideways,
+        // the leading side runs ahead and the other one is dragged after it.
+        let ahead = vertical ? r.midY > (minY.value + maxY.value) / 2 : r.midX > (minX.value + maxX.value) / 2
+        let low: CGFloat = opening ? 0.44 : (ahead ? 0.46 : 0.30)
+        let high: CGFloat = opening ? 0.44 : (ahead ? 0.30 : 0.46)
+        let away: CGFloat = 0.36
+        if vertical {
+            minY.aim(at: r.minY, response: low, damping: 0.78)
+            maxY.aim(at: r.maxY, response: high, damping: 0.78)
+            minX.aim(at: r.minX, response: away, damping: model.surface.side == .left ? 1 : 0.7)
+            maxX.aim(at: r.maxX, response: away, damping: model.surface.side == .left ? 0.7 : 1)
+        } else {
+            minX.aim(at: r.minX, response: low, damping: 0.78)
+            maxX.aim(at: r.maxX, response: high, damping: 0.78)
+            minY.aim(at: r.minY, response: away, damping: model.surface.side == .bottom ? 0.7 : 1)
+            maxY.aim(at: r.maxY, response: away, damping: model.surface.side == .bottom ? 1 : 0.7)
+        }
+        if let view = panel?.contentView { ticker.start(in: view) }
+    }
+
+    private func drain(to rect: NSRect) {
+        let r = local(rect)
+        minX.aim(at: r.minX, response: 0.26, damping: 1)
+        maxX.aim(at: r.maxX, response: 0.26, damping: 1)
+        minY.aim(at: r.minY, response: 0.24, damping: 1)
+        maxY.aim(at: r.maxY, response: 0.24, damping: 1)
+        if let view = panel?.contentView { ticker.start(in: view) }
+    }
+
+    private func advance(_ dt: CGFloat) {
+        var left = dt
+        while left > 0 {
+            let step = min(left, 1 / 240)
+            minX.step(step)
+            maxX.step(step)
+            minY.step(step)
+            maxY.step(step)
+            left -= step
+        }
+        if minX.settled && maxX.settled && minY.settled && maxY.settled {
+            minX.jump(to: minX.target)
+            maxX.jump(to: maxX.target)
+            minY.jump(to: minY.target)
+            maxY.jump(to: maxY.target)
+            ticker.stop()
+        }
+        publish()
+    }
+
+    private func publish() {
+        var s = model.surface
+        s.frame = CGRect(x: minX.value, y: minY.value, width: max(1, maxX.value - minX.value), height: max(1, maxY.value - minY.value))
+        // Fast liquid clings to the dock more than still liquid does.
+        let speed: CGFloat
+        switch s.side {
+        case .bottom: speed = abs(minY.velocity)
+        case .top: speed = abs(maxY.velocity)
+        case .left: speed = abs(maxX.velocity)
+        case .right: speed = abs(minX.velocity)
+        }
+        s.pull = restingPull + min(26, speed * 0.014)
+        // Its front is a dome that flattens out as it comes to rest.
+        s.radius = 20 + (s.band == nil ? 0 : min(110, speed * 0.045))
+        if s != model.surface { model.surface = s }
     }
 
     private func takeKeyboard(activate: Bool) {
@@ -251,6 +432,38 @@ final class DockFlyout {
         return NSRect(x: x.rounded(), y: y.rounded(), width: w, height: h)
     }
 
+    /// From the tile's edge to the band's, on the dock's open side.
+    private static func margin(of tile: NSRect, in band: NSRect, side: AnchorSide) -> CGFloat {
+        switch side {
+        case .bottom: return band.maxY - tile.maxY
+        case .top: return tile.minY - band.minY
+        case .left: return band.maxX - tile.maxX
+        case .right: return tile.minX - band.minX
+        }
+    }
+
+    private static func touches(_ r: NSRect, _ band: NSRect, side: AnchorSide) -> Bool {
+        switch side {
+        case .bottom: return abs(r.minY - band.maxY) < 1.5
+        case .top: return abs(r.maxY - band.minY) < 1.5
+        case .left: return abs(r.minX - band.maxX) < 1.5
+        case .right: return abs(r.maxX - band.minX) < 1.5
+        }
+    }
+
+    /// Keeps the panel's base on the straight part of the band when the band is long enough.
+    private static func along(_ band: NSRect, _ r: NSRect, side: AnchorSide, inset: CGFloat) -> NSRect {
+        var out = r
+        if side.isVertical {
+            guard band.height >= r.height + inset * 2 else { return r }
+            out.origin.y = min(max(r.minY, band.minY + inset), band.maxY - inset - r.height).rounded()
+        } else {
+            guard band.width >= r.width + inset * 2 else { return r }
+            out.origin.x = min(max(r.minX, band.minX + inset), band.maxX - inset - r.width).rounded()
+        }
+        return out
+    }
+
     // MARK: Closing
 
     /// Called by `PopoverController.close()`, which everything else uses.
@@ -263,15 +476,15 @@ final class DockFlyout {
         removeMonitors()
         panel?.ignoresMouseEvents = true
         let calm = HarborMotion.reduced
-        withAnimation(.easeOut(duration: 0.18)) {
-            model.visible = false
-            if !calm { model.frame = local(tileRect) }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+        withAnimation(.easeOut(duration: model.surfaceFades ? 0.18 : 0.12)) { model.visible = false }
+        if !calm { drain(to: seed(tileRect, side: model.surface.side)) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (model.surfaceFades ? 0.2 : 0.32)) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self = self, self.generation == current else { return }
+                self.ticker.stop()
                 self.panel?.orderOut(nil)
                 self.model.page = nil
+                self.join(nil)
             }
         }
     }

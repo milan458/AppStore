@@ -34,6 +34,8 @@ struct NotchHangBackground: View {
     let targeted: Bool
     /// Height of the notch band at the top of the dock.
     let hangInset: CGFloat
+    /// v1.7: takes the colour of the widget panel it is one surface with.
+    var joined = false
     /// Size of the inward curve at each top corner (drawn outside the band's width).
     static let ear: CGFloat = 8
 
@@ -63,6 +65,11 @@ struct NotchHangBackground: View {
                     case .invisible:
                         Color.black.opacity(0.001)
                     }
+                }
+                .overlay {
+                    HarborTheme.panelBackground(theme)
+                        .opacity(joined ? 1 : 0)
+                        .animation(.easeOut(duration: 0.14), value: joined)
                 }
                 .frame(width: bodyWidth, height: geo.size.height)
                 .offset(x: ear)
@@ -420,16 +427,17 @@ struct DockBandBackground: View {
     let config: DockConfig
     let targeted: Bool
     let metrics: DockMetrics
+    var joined = false
 
     var body: some View {
         let m = metrics
         if m.hangInset > 0 {
             let ear = NotchHangBackground.ear
-            NotchHangBackground(config: config, targeted: targeted, hangInset: m.hangInset)
+            NotchHangBackground(config: config, targeted: targeted, hangInset: m.hangInset, joined: joined)
                 .frame(width: m.bandRect.width + ear * 2, height: m.bandRect.height)
                 .offset(x: m.bandRect.minX - ear, y: m.bandRect.minY)
         } else {
-            DockBackgroundView(config: config, targeted: targeted)
+            DockBackgroundView(config: config, targeted: targeted, joined: joined)
                 .frame(width: m.bandRect.width, height: m.bandRect.height)
                 .offset(x: m.bandRect.minX, y: m.bandRect.minY)
         }

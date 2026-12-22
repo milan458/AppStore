@@ -519,3 +519,12 @@ Milan shared a reel of a widget dock whose panels open on hover and asked for th
 Live lyrics (needs a licensed source), an earnings widget (Stripe or Shopify), repeating events in Quick Add, dictation.
 
 CI drives a real dock with a scripted pointer (`Debug/SnapshotRenderer.swift`, `hover-check` and `quickadd-check` lines in the snapshot log) and films it.
+
+## 14. v1.7 liquid panels (version 1.7.0, build 8)
+
+Milan asked for the watery feel of the reel: the panel is part of the dock instead of a card above it.
+
+- `Dock/LiquidSurface.swift` treats the band and the panel as two distance fields joined by a smooth minimum, and traces the zero line with marching squares on a 4 pt grid. The swell, the neck and the curved base all come from that one formula.
+- `DockFlyout` moves the panel's four sides on separate springs, stepped by a display link. Rising, the column spreads after it breaks out; moving sideways, the leading side runs ahead. Speed increases how far the shapes cling (`pull`) and how domed the front is (`radius`).
+- While joined, the dock takes the panel's colour and outline (`DockViewModel.flyoutJoined`) and its tiles stop magnifying. The liquid leaves the band clear, because the tiles are in the dock's own window below it.
+- Panels float with a gap when the dock's background is invisible or there is no room against the band. Reduce Motion fades.

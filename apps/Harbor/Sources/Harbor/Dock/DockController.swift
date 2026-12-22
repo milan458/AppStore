@@ -46,6 +46,8 @@ final class DockViewModel: ObservableObject {
     @Published var pressedID: String?
     /// v1.3 widget magnification: off while a popover, menu or drag is active, and with Reduce Motion.
     @Published var widgetMagnifyActive = true
+    /// v1.7: a widget panel is open and part of this dock's surface.
+    @Published var flyoutJoined = false
     /// v1.1 collapse mode: true while the dock is shrunk to its pill.
     @Published var collapsed = false
     let screenID: String
@@ -464,6 +466,10 @@ final class DockController {
     /// Screen-space rect of an item (AppKit, bottom-left origin).
     func screenRect(forItem id: String) -> NSRect? {
         guard let r = model.metrics.itemRects[id] else { return nil }
+        return screenRect(r)
+    }
+
+    private func screenRect(_ r: CGRect) -> NSRect {
         let local = containerRect(for: r)
         let frame = trackingFrame
         return NSRect(x: frame.minX + local.minX, y: frame.minY + local.minY, width: local.width, height: local.height)
@@ -525,8 +531,10 @@ final class DockController {
         // Clear the band, and the hovered tile where magnification makes it taller than the band.
         let overflow = max(m.padding, m.tile * (m.widgetMagnify - 1))
         DockFlyout.shared.open(view, size: size, itemID: id, key: key, controller: self,
-                               screen: screenFrame, visible: visibleFrame, tile: tile, side: m.anchor,
-                               overflow: overflow, pin: pin, activate: activate)
+                               screen: screenFrame, visible: visibleFrame, tile: tile,
+                               band: model.config.background == .invisible ? nil : screenRect(m.bandRect),
+                               bandRadius: model.config.effectiveCornerRadius(HarborStore.shared.state.widgets.theme),
+                               side: m.anchor, overflow: overflow, pin: pin, activate: activate)
     }
 
     private func tickHoverPanel(mouse: NSPoint, now: Date, visible: Bool, busy: Bool) {
@@ -660,7 +668,7 @@ final class DockController {
         let dragging = dragStartMouse != nil
             || (buttonDown && (abs(mouse.x - pressLocation.x) > 4 || abs(mouse.y - pressLocation.y) > 4))
         let magnify = (!popoverOpen || DockFlyout.shared.isHoverOpen) && !DockManager.shared.menuOpen && !dragging
-            && !HarborMotion.reduced
+            && !HarborMotion.reduced && !model.flyoutJoined // v1.7: tiles lie flat under a joined panel
         if model.widgetMagnifyActive != magnify { model.widgetMagnifyActive = magnify }
 
         tickHoverPanel(mouse: mouse, now: now, visible: visible, busy: DockManager.shared.menuOpen || dragging)
