@@ -1,7 +1,7 @@
 # Harbor--more-widgets: PASSED
 branch: app/Harbor--more-widgets
-commit: 61b03524f49a590b6a3f0e741b9b7dfd98fceed4
-date: 2026-12-22T05:11:51Z
+commit: 9f57da90ca1e43962ee4503091726b2fa160b38a
+date: 2026-12-22T05:19:28Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: bc076e327facb2e40934d50db3197592
+Build description signature: 603e88f0fc52241b234fd20213eac1b4
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/bc076e327facb2e40934d50db3197592.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/603e88f0fc52241b234fd20213eac1b4.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -22,20 +22,20 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
-0%: Write Harbor_const_extract_protocols.json (x86_64)
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Write Harbor.SwiftFileList (x86_64)
-0%: Write Harbor.LinkFileList (x86_64)
-0%: Write Harbor-OutputFileMap.json (x86_64)
-0%: Write Harbor.SwiftFileList (arm64)
-0%: Write Harbor_const_extract_protocols.json (arm64)
-0%: Write Harbor.LinkFileList (arm64)
-0%: Write Harbor-OutputFileMap.json (arm64)
-0%: Write Harbor.DependencyStaticMetadataFileList
-0%: Write Harbor.DependencyMetadataFileList
-51%: Planning Swift module Harbor (arm64)
+24%: Write Harbor_const_extract_protocols.json (x86_64)
+24%: Write Harbor.LinkFileList (x86_64)
+24%: Write Harbor-OutputFileMap.json (x86_64)
+24%: Write Harbor_const_extract_protocols.json (arm64)
+24%: Write Harbor.SwiftFileList (arm64)
+24%: Write Harbor.LinkFileList (arm64)
+24%: Write Harbor-OutputFileMap.json (arm64)
+24%: Write Harbor.DependencyStaticMetadataFileList
+24%: Write Harbor.DependencyMetadataFileList
 51%: Planning Swift module Harbor (x86_64)
+51%: Planning Swift module Harbor (arm64)
 92%: Link Harbor (x86_64)
 95%: Link Harbor (arm64)
 98%: Create universal binary Harbor
