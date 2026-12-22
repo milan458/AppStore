@@ -97,7 +97,7 @@ struct LiquidState: Equatable {
     var region: CGRect {
         let b = body
         var x0 = b.minX, x1 = b.maxX, y0 = b.minY, y1 = b.maxY
-        let along = pull + 28 + abs(lean) + abs(belly)
+        let along = pull + LiquidState.fade + 4 + abs(lean) + abs(belly)
         let out = 36 + abs(slosh) + abs(belly)
         if let band = band {
             switch side {
@@ -125,6 +125,9 @@ struct LiquidState: Equatable {
         y0 = (y0 / c).rounded(.down) * c
         return CGRect(x: x0, y: y0, width: ((x1 - x0) / c).rounded(.up) * c, height: ((y1 - y0) / c).rounded(.up) * c)
     }
+
+    /// How far from its two ends along the dock the drawing fades out, so its shadow meets the dock's own without a step.
+    static let fade: CGFloat = 56
 
     /// What may be painted: beside the band, plus a two-point rim that hides the dock's own border.
     /// The tiles are in the dock's own window underneath, so the band itself has to stay clear.
@@ -279,7 +282,23 @@ struct LiquidSurface: View {
         }
         .frame(width: region.width, height: region.height, alignment: .topLeading)
         .mask(alignment: .topLeading) { state.paintable(in: region).applying(shift).fill(Color.black) }
+        .mask { ends }
         .offset(x: region.minX, y: region.minY)
         .allowsHitTesting(false)
+    }
+
+    /// Clear at both ends along the dock, solid between them. A floating panel isn't faded.
+    private var ends: LinearGradient {
+        let vertical = state.side.isVertical
+        let length = max(1, vertical ? region.height : region.width)
+        let start = state.band == nil ? 0 : min(0.5, LiquidState.cell * 2 / length)
+        let full = state.band == nil ? 0 : min(0.5, LiquidState.fade / length)
+        let clear = state.band == nil ? Color.black : Color.clear
+        return LinearGradient(stops: [
+            Gradient.Stop(color: clear, location: start),
+            Gradient.Stop(color: .black, location: full),
+            Gradient.Stop(color: .black, location: 1 - full),
+            Gradient.Stop(color: clear, location: 1 - start)
+        ], startPoint: vertical ? .top : .leading, endPoint: vertical ? .bottom : .trailing)
     }
 }
