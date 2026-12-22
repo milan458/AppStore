@@ -64,8 +64,8 @@ struct DockFlyoutView: View {
                         .equatable()
                         .id(page.id)
                         // The old content clears before the new one appears, so they don't overlap.
-                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.07)),
-                                                removal: .opacity.animation(.easeOut(duration: 0.09))))
+                        .transition(.asymmetric(insertion: .opacity.animation(HarborMotion.ease(0.18).delay(0.07 / HarborMotion.speed)),
+                                                removal: .opacity.animation(HarborMotion.ease(0.09))))
                 }
             }
             .frame(width: max(1, f.width), height: max(1, f.height), alignment: farEdge)
@@ -91,8 +91,14 @@ struct DockFlyoutView: View {
 /// Keeps a page from being rebuilt on every frame of the panel's movement.
 private struct FlyoutPageView: View, Equatable {
     let page: DockFlyoutModel.Page
+    nonisolated let id: Int
 
-    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.page.id == b.page.id }
+    init(page: DockFlyoutModel.Page) {
+        self.page = page
+        self.id = page.id
+    }
+
+    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.id == b.id }
 
     var body: some View {
         page.view.frame(width: page.size.width, height: page.size.height, alignment: .top)
@@ -257,8 +263,8 @@ final class DockFlyout {
         if morph {
             isOpen = true
             // Reduce Motion swaps at once: fading the old content would leave it out of place.
-            if calm { model.page = page } else { withAnimation(.easeOut(duration: 0.2)) { model.page = page } }
-            withAnimation(.easeOut(duration: 0.12)) { model.visible = true }
+            if calm { model.page = page } else { withAnimation(HarborMotion.ease(0.2)) { model.page = page } }
+            withAnimation(HarborMotion.ease(0.12)) { model.visible = true }
             flow(to: target, opening: false, calm: calm)
         } else {
             isOpen = true
@@ -271,7 +277,7 @@ final class DockFlyout {
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self = self, self.generation == current, self.isOpen else { return }
-                    withAnimation(.easeOut(duration: joins && !calm ? 0.2 : 0.12)) { self.model.visible = true }
+                    withAnimation(HarborMotion.ease(joins && !calm ? 0.2 : 0.12)) { self.model.visible = true }
                     self.flow(to: target, opening: true, calm: calm)
                 }
             }
@@ -348,7 +354,7 @@ final class DockFlyout {
     }
 
     private func advance(_ dt: CGFloat) {
-        var left = dt
+        var left = dt * CGFloat(HarborMotion.speed)
         while left > 0 {
             let step = min(left, 1 / 240)
             minX.step(step)
@@ -476,9 +482,9 @@ final class DockFlyout {
         removeMonitors()
         panel?.ignoresMouseEvents = true
         let calm = HarborMotion.reduced
-        withAnimation(.easeOut(duration: model.surfaceFades ? 0.18 : 0.12)) { model.visible = false }
+        withAnimation(HarborMotion.ease(model.surfaceFades ? 0.18 : 0.08)) { model.visible = false }
         if !calm { drain(to: seed(tileRect, side: model.surface.side)) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (model.surfaceFades ? 0.2 : 0.32)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (model.surfaceFades ? 0.2 : 0.32) / HarborMotion.speed) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self = self, self.generation == current else { return }
                 self.ticker.stop()

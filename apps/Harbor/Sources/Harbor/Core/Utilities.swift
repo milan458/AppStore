@@ -190,7 +190,15 @@ enum HarborMotion {
     #if DEBUG
     /// Lets the snapshot run film both ways, whatever the Mac is set to.
     static var debugReduced: Bool?
+    /// Slows the panels down for the film.
+    static var speed: Double = 1
+    #else
+    static let speed: Double = 1
     #endif
+
+    static func ease(_ seconds: Double) -> Animation {
+        .easeOut(duration: seconds / speed)
+    }
 
     /// System Settings › Accessibility › Reduce Motion.
     static var reduced: Bool {

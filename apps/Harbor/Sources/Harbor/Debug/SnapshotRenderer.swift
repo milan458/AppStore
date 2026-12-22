@@ -124,6 +124,7 @@ enum SnapshotRenderer {
             if !ok { failures += 1 }
         }
         let flyout = DockFlyout.shared
+        let backdrop = makeBackdrop(screen)
         let film = Process()
         film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         film.arguments = ["-x", "-V", "24", folder.appendingPathComponent("hover.mov").path]
@@ -157,9 +158,11 @@ enum SnapshotRenderer {
             if edge == .bottom { try? film.run(); await wait(2) }
 
             check("\(name): closed at rest", !flyout.isOpen)
+            // Timed, not sampled: a busy test Mac can stretch a short wait past the delay.
+            let pointed = Date()
             DockManager.debugMouse = center(1)
-            await wait(0.15)
-            check("\(name): waits for the delay", !flyout.isOpen)
+            while !flyout.isOpen && Date().timeIntervalSince(pointed) < 4 { await wait(0.01) }
+            check("\(name): waits for the delay", Date().timeIntervalSince(pointed) >= store.settings.widgetHoverDelay)
             await wait(1)
             check("\(name): opens the hovered widget", shows(1))
             check("\(name): is one surface with the dock", flyout.debugJoined)
@@ -202,11 +205,63 @@ enum SnapshotRenderer {
             }
         }
         film.waitUntilExit()
+        HarborMotion.debugReduced = false
+        await filmLiquid(screen)
+        backdrop.orderOut(nil)
         store.state.settings.widgetHoverPanels = false
         store.state.docks = []
         DockManager.debugMouse = nil
         HarborMotion.debugReduced = nil
         print("hover-check failures: \(failures)")
+    }
+
+    /// A colourful wallpaper, so the outline of dark panels can be seen.
+    private static func makeBackdrop(_ screen: NSScreen) -> NSWindow {
+        let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: LinearGradient(
+            colors: [Color(hex: "#F9A8D4"), Color(hex: "#C084FC"), Color(hex: "#60A5FA")],
+            startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
+        window.setFrame(screen.frame, display: true)
+        window.orderFrontRegardless()
+        return window
+    }
+
+    /// The liquid panels on a bottom dock: once at normal speed, once at a quarter of it.
+    private static func filmLiquid(_ screen: NSScreen) async {
+        let store = HarborStore.shared
+        store.state.widgets.theme = .darkGlass
+        var dock = DockConfig()
+        dock.name = "Film"
+        dock.edge = .bottom
+        dock.alignment = .center
+        dock.tileSize = 56
+        let kinds: [WidgetKind] = [.clock, .weather, .nowPlaying, .systemStats, .quickAdd, .moonPhase]
+        dock.items = kinds.map { DockItem.widget($0) }
+        store.state.docks = [dock]
+        let away = NSPoint(x: screen.frame.midX, y: screen.frame.maxY - 60)
+        DockManager.debugMouse = away
+        await wait(1.5)
+        guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { return }
+        let film = Process()
+        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        film.arguments = ["-x", "-V", "28", folder.appendingPathComponent("liquid.mov").path]
+        try? film.run()
+        await wait(2)
+        for speed in [1.0, 0.25] {
+            HarborMotion.speed = speed
+            let hold = speed == 1 ? 1.3 : 3.0
+            for i in [1, 2, 4] {
+                let r = controller.screenRect(forItem: dock.items[i].id.uuidString) ?? .zero
+                DockManager.debugMouse = NSPoint(x: r.midX, y: r.midY)
+                await wait(hold)
+            }
+            DockManager.debugMouse = away
+            await wait(speed == 1 ? 1.3 : 2.5)
+        }
+        film.waitUntilExit()
+        HarborMotion.speed = 1
     }
 
     private static func shootScreen(_ name: String) async {
