@@ -58,7 +58,9 @@ struct DockFlyoutView: View {
                     page.view
                         .frame(width: page.size.width, height: page.size.height, alignment: .top)
                         .id(page.id)
-                        .transition(.opacity)
+                        // The old content clears before the new one appears, so they don't overlap.
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.07)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.09))))
                 }
             }
             .frame(width: f.width, height: f.height, alignment: .top)
