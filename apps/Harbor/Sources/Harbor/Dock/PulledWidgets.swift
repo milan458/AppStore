@@ -38,12 +38,35 @@ final class PulledCardModel: ObservableObject {
     @Published var card: FloatingWidget
     @Published var config = DockConfig()
     @Published var skin = PanelSkin(theme: .darkGlass)
-    @Published var scale = CGSize(width: 1, height: 1)
-    @Published var opacity: Double = 1
-    /// Off while the water draws the widget's body.
-    @Published var dry = true
+    let motion = PulledCardMotion()
 
     init(card: FloatingWidget) { self.card = card }
+}
+
+/// What changes with every frame, apart from the rest so the widget itself isn't made again each time.
+@MainActor
+final class PulledCardMotion: ObservableObject {
+    @Published private(set) var scale = CGSize(width: 1, height: 1)
+    @Published private(set) var opacity: Double = 1
+    /// Off while the water draws the widget's body.
+    @Published private(set) var dry = true
+
+    func set(scale: CGSize? = nil, opacity: Double? = nil, dry: Bool? = nil) {
+        if let scale = scale, scale != self.scale { self.scale = scale }
+        if let opacity = opacity, opacity != self.opacity { self.opacity = opacity }
+        if let dry = dry, dry != self.dry { self.dry = dry }
+    }
+}
+
+private struct PulledScale: ViewModifier {
+    @ObservedObject var motion: PulledCardMotion
+    func body(content: Content) -> some View { content.scaleEffect(x: motion.scale.width, y: motion.scale.height) }
+}
+
+private struct PulledFade: ViewModifier {
+    @ObservedObject var motion: PulledCardMotion
+    let isBody: Bool
+    func body(content: Content) -> some View { content.opacity(isBody ? (motion.dry ? 1 : 0) : motion.opacity) }
 }
 
 enum PulledSize {
@@ -71,7 +94,7 @@ struct PulledCardView: View {
         let size = PulledSize.size(card)
         let shape = RoundedRectangle(cornerRadius: PulledSize.radius(card), style: .continuous)
         ZStack {
-            background(shape).opacity(model.dry ? 1 : 0)
+            background(shape).modifier(PulledFade(motion: model.motion, isBody: true))
             Group {
                 if card.expanded {
                     WidgetDetailView(kind: card.item.widget)
@@ -84,11 +107,11 @@ struct PulledCardView: View {
                         .onTapGesture { PulledWidgets.shared.click(card.id) }
                 }
             }
-            .opacity(model.opacity)
+            .modifier(PulledFade(motion: model.motion, isBody: false))
         }
         .frame(width: size.width, height: size.height)
         .contextMenu { menu(card) }
-        .scaleEffect(x: model.scale.width, y: model.scale.height)
+        .modifier(PulledScale(motion: model.motion))
         .padding(PulledSize.margin)
         .monospacedDigit()
         .environment(\.dockLook, model.config.look)
@@ -185,6 +208,12 @@ struct WaterStageView: View {
 final class DockWater: ObservableObject {
     @Published var heights: [CGFloat] = []
 
+    /// Only when a tile would really move.
+    func show(_ new: [CGFloat]) {
+        if new.count == heights.count, !zip(new, heights).contains(where: { abs($0 - $1) > 0.15 }) { return }
+        heights = new
+    }
+
     func lift(at t: CGFloat) -> (rise: CGFloat, tilt: CGFloat) {
         guard heights.count > 8 else { return (0, 0) }
         let n = heights.count
@@ -268,13 +297,15 @@ final class PulledWidgets {
     func holds(_ controller: DockController) -> Bool { isActive && dock === controller }
 
     #if DEBUG
+    var debugFrames = 0
+    var debugWork: Double = 0
     var debugWater: PullWater? { water }
     func debugFrame(_ id: UUID) -> NSRect? {
         cards[id].map { $0.panel.frame.insetBy(dx: PulledSize.margin, dy: PulledSize.margin) }
     }
     var debugCount: Int { cards.count }
     /// Really on screen, not just saved.
-    func debugSeen(_ id: UUID) -> Bool { cards[id].map { $0.panel.isVisible && $0.panel.occlusionState.contains(.visible) && $0.model.dry && $0.model.opacity == 1 } ?? false }
+    func debugSeen(_ id: UUID) -> Bool { cards[id].map { $0.panel.isVisible && $0.panel.occlusionState.contains(.visible) && $0.model.motion.dry && $0.model.motion.opacity == 1 } ?? false }
     func debugLevel(_ id: UUID) -> Int { cards[id]?.panel.level.rawValue ?? 0 }
     #endif
 
@@ -339,9 +370,7 @@ final class PulledWidgets {
     }
 
     private func settle(_ card: Card, on frame: NSRect) {
-        card.model.scale = CGSize(width: 1, height: 1)
-        card.model.opacity = 1
-        if !card.model.dry { card.model.dry = true }
+        card.model.motion.set(scale: CGSize(width: 1, height: 1), opacity: 1, dry: true)
         let level: NSWindow.Level = card.model.card.above ? .floating
             : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         if card.panel.level != level { card.panel.level = level }
@@ -490,8 +519,10 @@ final class PulledWidgets {
         display = frame
         dock = controller
         // At once: a panel still flowing back would let go of the dock's surface in the middle of this.
-        PopoverController.shared.close()
-        DockFlyout.shared.vanish()
+        if panel == nil {
+            PopoverController.shared.close()
+            DockFlyout.shared.vanish()
+        }
         if wantsWater, let shore = shore(of: controller, on: frame) {
             fill(controller, shore: shore, on: frame)
             var b = body(of: card, shore: shore, controller: controller)
@@ -502,15 +533,22 @@ final class PulledWidgets {
             b.joined = true
             water?.put(b)
             wetID = saved.id
-            card.model.dry = false
-            card.model.opacity = panel == nil ? 0 : 1
+            card.model.motion.set(opacity: panel == nil ? 0 : 1, dry: false)
         } else {
-            card.model.opacity = 0.9
+            card.model.motion.set(opacity: 0.9)
         }
         raise(card)
         draw()
         card.panel.orderFrontRegardless()
         run()
+        guard panel != nil else { return }
+        // The open panel goes once its copy is on screen in the same place, so nothing blinks.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self, weak controller] in
+            PopoverController.shared.close()
+            DockFlyout.shared.vanish()
+            guard let self = self, let controller = controller else { return }
+            controller.model.flyoutJoined = self.water != nil && self.dock === controller
+        }
     }
 
     /// Picks up a widget that is already on the desktop.
@@ -654,7 +692,7 @@ final class PulledWidgets {
         dock?.model.flyoutJoined = false
         ticker.stop()
         guard let id = id, hold?.id != id else {
-            if let id = id { cards[id]?.model.dry = true; cards[id]?.model.opacity = 1; cards[id]?.model.scale = CGSize(width: 1, height: 1) }
+            if let id = id { cards[id]?.model.motion.set(scale: CGSize(width: 1, height: 1), opacity: 1, dry: true) }
             return
         }
         sync()
@@ -665,6 +703,11 @@ final class PulledWidgets {
     }
 
     private func advance(_ dt: CGFloat) {
+        #if DEBUG
+        let began = CACurrentMediaTime()
+        debugFrames += 1
+        defer { debugWork += CACurrentMediaTime() - began }
+        #endif
         let dt = dt * CGFloat(HarborMotion.speed)
         if var g = guide {
             g.t = min(1, g.t + dt / g.seconds)
@@ -687,15 +730,13 @@ final class PulledWidgets {
     private func draw() {
         guard let water = water else { return }
         stageModel.path = water.outline()
-        dock?.model.water.heights = water.heights
+        dock?.model.water.show(water.heights)
         guard let b = water.body, let id = wetID, let card = cards[id] else { return }
         card.center = water.shore.outward(CGPoint(x: b.a, y: b.o))
         let z = max(0.3, min(b.half.width / max(1, b.big.width), b.half.height / max(1, b.big.height)))
         let wide = z * (1 - b.q * 0.5), tall = z * (1 + b.q * 0.5)
-        card.model.scale = water.shore.side.isVertical ? CGSize(width: tall, height: wide) : CGSize(width: wide, height: tall)
-        card.model.opacity = Double(max(0, min(1, (b.grown - 0.15) / 0.4)))
-        let dry = !water.wetBody
-        if card.model.dry != dry { card.model.dry = dry }
+        card.model.motion.set(scale: water.shore.side.isVertical ? CGSize(width: tall, height: wide) : CGSize(width: wide, height: tall),
+                              opacity: Double(max(0, min(1, (b.grown - 0.15) / 0.4))), dry: !water.wetBody)
         place(card, on: display)
     }
 

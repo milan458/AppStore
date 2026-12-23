@@ -347,7 +347,11 @@ struct PullWater {
         return b.joined || b.gap < 60 || tails.contains { $0.onBody }
     }
 
-    private struct Rope { var p: CGPoint, q: CGPoint, r0: CGFloat, r1: CGFloat }
+    /// A neck or a tail: where it is, and how far a place is from it.
+    private struct Strand {
+        var bounds: CGRect
+        var distance: (CGFloat, CGFloat) -> CGFloat
+    }
 
     private static func waist(_ t: CGFloat, _ s: CGFloat) -> CGFloat {
         let m: CGFloat = 0.56
@@ -356,73 +360,59 @@ struct PullWater {
         return e * (1 - s * 0.35) + 0.16 * (1 - s) * (1 - s) + 0.035
     }
 
-    /// Each neck or tail, from end to end.
-    private func ropes() -> [[Rope]] {
-        var out: [[Rope]] = []
-        if let b = body, b.joined {
-            let top = b.gap + 8, bottom: CGFloat = -8
-            let length = top - bottom
-            if length > 2 {
-                let s = min(1, max(0, length / limit))
-                let from = foot(b)
-                let r0 = min(b.half.width * 0.8, 20 + min(b.half.width, 110) * 0.45 * (1 - s * 0.55))
-                var neck: [Rope] = []
-                var last = CGPoint(x: from, y: bottom), lastR = r0 * PullWater.waist(0, s)
-                for i in 1...24 {
-                    let t = CGFloat(i) / 24
-                    let e = t * t * (3 - 2 * t)
-                    let p = CGPoint(x: from + (b.a - from) * e, y: bottom + length * t)
-                    var r = r0 * PullWater.waist(t, s)
-                    if s > 0.8 { r += sin(t * 26 + time * 9) * (s - 0.8) * 7 * sin(t * .pi) }
-                    r = max(1.6, r)
-                    neck.append(Rope(p: last, q: p, r0: lastR, r1: r))
-                    last = p
-                    lastR = r
-                }
-                out.append(neck)
-            }
-        }
+    private func strands() -> [Strand] {
+        var out: [Strand] = []
+        if let b = body, b.joined, b.gap + 16 > 2 { out.append(neck(b)) }
         for t in tails {
             if t.onBody {
                 guard let b = body else { continue }
                 let y = b.gap + 6
-                out.append([Rope(p: CGPoint(x: b.a, y: y), q: CGPoint(x: b.a + t.lean, y: y - t.length), r0: min(26, 10 + 900 / (t.length + 30)), r1: 2.6)])
+                out.append(PullWater.tail(CGPoint(x: b.a, y: y), CGPoint(x: b.a + t.lean, y: y - t.length), min(26, 10 + 900 / (t.length + 30)), 2.6))
             } else {
-                out.append([Rope(p: CGPoint(x: t.a, y: -6), q: CGPoint(x: t.a + t.lean, y: t.length), r0: min(28, 11 + 900 / (t.length + 30)), r1: 2.6)])
+                out.append(PullWater.tail(CGPoint(x: t.a, y: -6), CGPoint(x: t.a + t.lean, y: t.length), min(28, 11 + 900 / (t.length + 30)), 2.6))
             }
         }
         return out
     }
 
-    /// The nearest part of a rope counts, so it stays one smooth piece however many parts it has.
-    private static func distance(_ rope: [Rope], _ x: CGFloat, _ y: CGFloat) -> CGFloat {
-        var best: CGFloat = 1000
-        for r in rope {
-            let dx = r.q.x - r.p.x, dy = r.q.y - r.p.y
-            let len = max(0.001, dx * dx + dy * dy)
-            let t = min(1, max(0, ((x - r.p.x) * dx + (y - r.p.y) * dy) / len))
-            let ex = x - r.p.x - dx * t, ey = y - r.p.y - dy * t
-            best = min(best, (ex * ex + ey * ey).squareRoot() - r.r0 - (r.r1 - r.r0) * t)
+    /// One smooth curve from the dock to the widget, wide at both ends and thin where it will break.
+    private func neck(_ b: Body) -> Strand {
+        let top = b.gap + 8, bottom: CGFloat = -8
+        let length = top - bottom, from = foot(b), across = b.a - from, now = time
+        let s = min(1, max(0, length / limit))
+        let wide = min(b.half.width * 0.8, 20 + min(b.half.width, 110) * 0.45 * (1 - s * 0.55))
+        let bounds = CGRect(x: min(from, b.a), y: bottom, width: abs(across), height: length).insetBy(dx: -wide, dy: 0)
+        return Strand(bounds: bounds) { x, y in
+            let t = min(1, max(0, (y - bottom) / length))
+            let slope = across * 6 * t * (1 - t) / length
+            let slant = min(4, (1 + slope * slope).squareRoot())
+            var r = wide * PullWater.waist(t, s)
+            if s > 0.8 { r += sin(t * 26 + now * 9) * (s - 0.8) * 7 * sin(t * .pi) }
+            // Never thinner than the grid can show.
+            let side = abs(x - from - across * t * t * (3 - 2 * t)) / slant - max(2.4, r)
+            let past = max(bottom - y, y - top)
+            let ox = max(side, 0), oy = max(past, 0)
+            return min(max(side, past), 0) + (ox * ox + oy * oy).squareRoot()
         }
-        return best
     }
 
-    private static func bounds(_ rope: [Rope]) -> CGRect {
-        var out = CGRect.null
-        for r in rope {
-            let wide = max(r.r0, r.r1)
-            out = out.union(CGRect(x: min(r.p.x, r.q.x), y: min(r.p.y, r.q.y), width: abs(r.q.x - r.p.x), height: abs(r.q.y - r.p.y))
-                .insetBy(dx: -wide, dy: -wide))
+    private static func tail(_ p: CGPoint, _ q: CGPoint, _ r0: CGFloat, _ r1: CGFloat) -> Strand {
+        let dx = q.x - p.x, dy = q.y - p.y, wide = max(r0, r1)
+        let len = max(0.001, dx * dx + dy * dy)
+        let bounds = CGRect(x: min(p.x, q.x), y: min(p.y, q.y), width: abs(dx), height: abs(dy)).insetBy(dx: -wide, dy: -wide)
+        return Strand(bounds: bounds) { x, y in
+            let t = min(1, max(0, ((x - p.x) * dx + (y - p.y) * dy) / len))
+            let ex = x - p.x - dx * t, ey = y - p.y - dy * t
+            return (ex * ex + ey * ey).squareRoot() - r0 - (r1 - r0) * t
         }
-        return out
     }
 
     /// Far enough from everything to be a drop of its own.
-    private func isFree(_ d: Drop, _ ropes: [[Rope]], _ wet: Body?) -> Bool {
+    private func isFree(_ d: Drop, _ strands: [Strand], _ wet: Body?) -> Bool {
         let clear = d.size * 1.2 + 3
         if d.o - height(at: d.a) < clear { return d.a < shore.lo - clear || d.a > shore.hi + clear }
         if let b = wet, PullWater.box(d.a - b.a, d.o - b.o, b.half.width, b.half.height * (1 + b.q), b.radius) < clear { return false }
-        return !ropes.contains { PullWater.distance($0, d.a, d.o) < clear }
+        return !strands.contains { $0.distance(d.a, d.o) < clear }
     }
 
     private static let grid: CGFloat = 4
@@ -437,20 +427,20 @@ struct PullWater {
     /// The outline of all the water, on the display.
     func outline() -> Path {
         let c = PullWater.grid
-        let ropes = ropes()
+        let strands = strands()
         let wet = wetBody ? body : nil
         var x0 = shore.lo - 24, x1 = shore.hi + 24, y0: CGFloat = -12, y1: CGFloat = 32
-        for rope in ropes {
-            let r = PullWater.bounds(rope).insetBy(dx: -12, dy: -12)
+        for strand in strands {
+            let r = strand.bounds.insetBy(dx: -12, dy: -12)
             x0 = min(x0, r.minX); x1 = max(x1, r.maxX)
             y1 = max(y1, r.maxY)
         }
         // Free drops are smaller than the grid can show, so they are drawn as what they are.
         var alone = Path(), touching: [Drop] = []
         for d in drops {
-            guard isFree(d, ropes, wet) else { touching.append(d); continue }
+            guard isFree(d, strands, wet) else { touching.append(d); continue }
             let long = 1 + min(0.45, abs(d.vo) * 0.0007), r = d.size
-            alone.addEllipse(in: CGRect(x: d.a - r / long, y: d.o - r * long, width: r * 2 / long, height: r * 2 * long))
+            alone = alone.union(Path(ellipseIn: CGRect(x: d.a - r / long, y: d.o - r * long, width: r * 2 / long, height: r * 2 * long)))
         }
         for d in touching {
             x0 = min(x0, d.a - 20); x1 = max(x1, d.a + 20)
@@ -486,9 +476,7 @@ struct PullWater {
         add(CGRect(x: shore.lo, y: -shore.depth, width: half * 2, height: shore.depth + 20), 0.001) { x, y in
             PullWater.box(x - middle, y + deep, half, deep, shore.radius) - height(at: x)
         }
-        for rope in ropes {
-            add(PullWater.bounds(rope), 14) { x, y in PullWater.distance(rope, x, y) }
-        }
+        for strand in strands { add(strand.bounds, 14, strand.distance) }
         if let b = wet {
             let hw = b.half.width * (1 - b.q * 0.8), hh = b.half.height * (1 + b.q)
             let k: CGFloat = b.joined ? 26 : max(8, min(30, 40 - b.gap * 0.4))

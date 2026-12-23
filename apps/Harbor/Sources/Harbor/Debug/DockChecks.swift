@@ -761,18 +761,25 @@ extension SnapshotRenderer {
         // The film: a widget out, a panel out, the widget back, and once more slowly.
         let film = Process()
         film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        film.arguments = ["-x", "-V", "29", folder.appendingPathComponent("pull.mov").path]
+        film.arguments = ["-x", "-V", "38", folder.appendingPathComponent("pull.mov").path]
         try? film.run()
         await wait(2)
+        pulled.debugFrames = 0
+        pulled.debugWork = 0
+        let pullBegan = Date()
         await drag(clockAt, NSPoint(x: clockAt.x + 20, y: clockAt.y + 390), controller.panel, seconds: 1)
+        print("dock-check info pull: \(Int(Double(pulled.debugFrames) / Date().timeIntervalSince(pullBegan))) frames a second, "
+              + "\(Int(pulled.debugWork / Double(max(1, pulled.debugFrames)) * 10000)) tenths of a ms of work in each (debug build)")
         await wait(2.6)
         DockManager.debugMouse = center(3)
         await wait(1.8)
         let shown = DockFlyout.shared.frame
         if let window = NSApp.windows.first(where: { $0.windowNumber == DockFlyout.shared.debugWindowNumber }) {
-            DockManager.debugMouse = away
-            let grip = NSPoint(x: shown.midX, y: shown.maxY - 20)
+            let grip = NSPoint(x: shown.midX - 40, y: shown.maxY - 20)
+            DockManager.debugMouse = grip
+            await wait(0.1)
             await drag(grip, NSPoint(x: grip.x + 260, y: grip.y + 130), window, seconds: 1.1)
+            DockManager.debugMouse = away
         }
         await wait(2.6)
         if let id = store.state.floating.first?.id, let frame = pulled.debugFrame(id),
@@ -784,7 +791,7 @@ extension SnapshotRenderer {
         await drag(clockAt, NSPoint(x: clockAt.x + 20, y: clockAt.y + 390), controller.panel, seconds: 3.2)
         await wait(6)
         HarborMotion.speed = 1
-        _ = await finish(film, within: 30)
+        _ = await finish(film, within: 40)
         await wait(0.5)
         check("pull: the film left two on the desktop", store.state.floating.count == 2 && !pulled.isActive)
         check("pull: both can be seen (\(store.state.floating.filter { pulled.debugSeen($0.id) }.count))", store.state.floating.allSatisfy { pulled.debugSeen($0.id) })
@@ -838,13 +845,15 @@ extension SnapshotRenderer {
         await wait(1.8)
         let open = DockFlyout.shared.frame
         if DockFlyout.shared.showsWidget, let window = NSApp.windows.first(where: { $0.windowNumber == DockFlyout.shared.debugWindowNumber }) {
-            DockManager.debugMouse = away
-            let grip = NSPoint(x: open.midX, y: open.maxY - 20)
+            let grip = NSPoint(x: open.midX - 40, y: open.maxY - 20)
+            DockManager.debugMouse = grip
+            await wait(0.1)
             await drag(grip, NSPoint(x: grip.x + 90, y: grip.y + 60), window, seconds: 0.5, letGo: false)
             await wait(0.4)
             await shootScreen("pull-5-panel-neck")
             // No higher than a hand could go on this small display.
             await drag(NSPoint(x: grip.x + 90, y: grip.y + 60), NSPoint(x: grip.x + 260, y: grip.y + 130), window, seconds: 0.5, press: false)
+            DockManager.debugMouse = away
             await wait(3)
             check("pull: a whole panel comes out", store.state.floating.contains { $0.expanded && $0.item.widget == .weather && pulled.debugSeen($0.id) })
             await shootScreen("pull-6-panel")
