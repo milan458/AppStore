@@ -1,7 +1,7 @@
 # Harbor--lagoondock: PASSED
 branch: app/Harbor--lagoondock
-commit: 23aced9d7e6604fdac2fd8975ed9caf8d48467e9
-date: 2026-12-23T08:33:25Z
+commit: 49c9e14de9b5226083ba88ff74baf5999007a473
+date: 2026-12-23T08:54:14Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 0dd8988c447d2d2cf210abcde8759ae7
+Build description signature: 5981c30821ff365f86d60f928412180f
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/0dd8988c447d2d2cf210abcde8759ae7.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/5981c30821ff365f86d60f928412180f.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -36,8 +36,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write LagoonDock.DependencyMetadataFileList
 51%: Planning Swift module Harbor (arm64)
 51%: Planning Swift module Harbor (x86_64)
-92%: Link LagoonDock (arm64)
-95%: Link LagoonDock (x86_64)
+92%: Link LagoonDock (x86_64)
+95%: Link LagoonDock (arm64)
 98%: Create universal binary LagoonDock
 98%: Generate LagoonDock.dSYM for LagoonDock
 99%: Register execution policy exception for LagoonDock
