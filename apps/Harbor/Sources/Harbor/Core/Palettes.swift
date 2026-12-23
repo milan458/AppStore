@@ -91,11 +91,12 @@ struct RGB: Equatable {
 // MARK: - Widget tile background
 
 enum PlateMode: String, Codable, CaseIterable, Identifiable {
-    case theme, color, image
+    case theme, glass, color, image
     var id: String { rawValue }
     var title: String {
         switch self {
         case .theme: return "Match Theme"
+        case .glass: return "Glass"
         case .color: return "Colour"
         case .image: return "Picture"
         }
@@ -132,7 +133,7 @@ struct TilePlate: Codable, Equatable, Hashable {
 
     /// Only a light colour is light; pictures are darkened instead.
     var isLight: Bool {
-        mode == .color && RGB.prefersDarkText([RGB(hex: hex), RGB(hex: hex2.isEmpty ? hex : hex2)])
+        (mode == .color || mode == .glass) && RGB.prefersDarkText([RGB(hex: hex), RGB(hex: hex2.isEmpty ? hex : hex2)])
     }
 }
 
@@ -145,6 +146,9 @@ struct DockLook: Equatable {
     var tone: DockTone?
     /// The dock's own colours, for widgets drawn without a tile. Empty when it has none.
     var backdrop: [String] = []
+    /// v1.13: for glass tiles: whether a bar is drawn behind them, and which glass they are without one.
+    var onBar = true
+    var clearTiles = false
 }
 
 /// How a panel joined to a dock is drawn: a theme's own surface, or a plain colour with that
@@ -152,6 +156,8 @@ struct DockLook: Equatable {
 struct PanelSkin: Equatable {
     var theme: HarborThemeID
     var hex: String?
+    /// v1.13: set on glass docks: how much of the colour covers the glass, so text stays readable.
+    var cover: Double?
 
     var background: Color { hex.map { Color(hex: $0) } ?? HarborTheme.panelBackground(theme) }
     var border: Color { HarborTheme.panelBorder(theme) }
@@ -186,7 +192,8 @@ extension DockConfig {
         switch background {
         case .tinted: return tintOpacity > 0.45 && RGB.prefersDarkText([RGB(hex: tintHex), RGB(hex: tintHex2.isEmpty ? tintHex : tintHex2)])
         case .image: return false
-        case .theme, .glass, .invisible: return nil
+        case .glass: return glassIsLight
+        case .theme, .invisible: return nil
         }
     }
 
@@ -197,8 +204,10 @@ extension DockConfig {
         case .theme, .invisible:
             return PanelSkin(theme: theme)
         case .glass:
-            // The blur is always dark.
-            return PanelSkin(theme: theme.isLight ? .darkGlass : theme)
+            let light = glassIsLight
+            var hex = light ? "#F3F6F9" : "#171B21"
+            if glass == .tinted { hex = PaletteMaker.readable(RGB(hex: glassSurface), dark: !light, ratio: 8).hex }
+            return PanelSkin(theme: light ? .clearGlass : .darkGlass, hex: hex, cover: 0.68)
         case .tinted:
             let light = lightBackdrop ?? false
             let mix = RGB.mix(RGB(hex: tintHex), RGB(hex: tintHex2.isEmpty ? tintHex : tintHex2))
@@ -214,6 +223,14 @@ extension DockConfig {
         var result = DockLook(plate: plate, lightBackdrop: lightBackdrop)
         if background == .tinted && tintOpacity > 0.45 && shape != .bare { result.backdrop = tintHex2.isEmpty ? [tintHex] : [tintHex, tintHex2] }
         if plate.mode == .color { result.tone = tone ?? DockTone.derived(from: plate.surface.map { RGB(hex: $0) }) }
+        if plate.mode == .glass {
+            result.tone = glassTone
+            result.plate.hex = glassSurface
+            result.plate.hex2 = ""
+            result.plate.opacity = 1
+            result.onBar = drawsBar
+            result.clearTiles = glass == .clear
+        }
         return result
     }
 
@@ -421,6 +438,8 @@ struct Palette: Identifiable, Equatable {
     static func named(_ name: String) -> Palette { all.first { $0.name == name } ?? all[0] }
 
     func apply(to config: inout DockConfig) {
+        let wasGlass = config.background == .glass
+        if config.light != .automatic { config.light = .designed }
         config.background = .tinted
         config.tintHex = dock
         config.tintHex2 = dock2
@@ -430,7 +449,7 @@ struct Palette: Identifiable, Equatable {
         config.plate.hex2 = tile2
         config.plate.opacity = 1
         var next = tone
-        next.mode = config.tone?.mode ?? .matched
+        next.mode = wasGlass ? .matched : (config.tone?.mode ?? .matched)
         next.radius = config.tone?.radius ?? next.radius
         config.tone = next
     }

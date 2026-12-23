@@ -674,8 +674,23 @@ struct DockAppearanceEditor: View {
                     if dock.background == .image {
                         PictureRow(path: $dock.imagePath)
                         LabeledSlider(title: "Darken", value: $dock.imageDim, range: 0...0.8, unit: "%", percent: true)
+                    } else if dock.background == .glass {
+                        Picker("Material", selection: $dock.glass) {
+                            ForEach(GlassKind.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        if dock.glass == .tinted {
+                            HexPicker(title: "Tint", hex: $dock.tintHex)
+                            LabeledSlider(title: "Strength", value: $dock.tintOpacity, range: 0.1...1, unit: "%", percent: true)
+                        } else {
+                            LightPicker(dock: $dock)
+                        }
+                        if !GlassBar.isReal {
+                            Text("Apple's glass needs macOS 26. This Mac shows a blur instead.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     } else {
-                        HexPicker(title: dock.background == .tinted ? "Colour" : "Tint", hex: $dock.tintHex)
+                        HexPicker(title: "Colour", hex: $dock.tintHex)
                         if dock.background == .tinted { GradientRow(first: dock.tintHex, second: $dock.tintHex2) }
                         LabeledSlider(title: "Strength", value: $dock.tintOpacity, range: 0...1, unit: "%", percent: true)
                     }
@@ -695,6 +710,9 @@ struct DockAppearanceEditor: View {
                 switch dock.plate.mode {
                 case .theme:
                     Text("Widgets look the way the theme draws them. The Looks tab has ready-made colours.")
+                        .font(.caption).foregroundStyle(.secondary)
+                case .glass:
+                    Text("Light panes on the dock's glass, or pieces of glass when the dock has no bar.")
                         .font(.caption).foregroundStyle(.secondary)
                 case .color:
                     HexPicker(title: "Colour", hex: tileHex)

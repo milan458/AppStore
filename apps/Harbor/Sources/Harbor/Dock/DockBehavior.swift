@@ -57,8 +57,8 @@ struct NotchHangBackground: View {
                         }
                     case .glass:
                         ZStack {
-                            VisualEffectBlur(material: .hudWindow, cornerRadius: 0)
-                            Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35)
+                            VisualEffectBlur(material: .hudWindow, cornerRadius: 0, light: config.glassIsLight)
+                            if config.glass == .tinted { Color(hex: config.tintHex).opacity(config.tintOpacity * 0.7) }
                         }
                     case .tinted:
                         ColorFill(hex: config.tintHex, hex2: config.tintHex2)

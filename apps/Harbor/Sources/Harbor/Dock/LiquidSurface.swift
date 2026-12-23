@@ -276,8 +276,14 @@ struct LiquidSurface: View {
         let outline = path.applying(shift)
         ZStack(alignment: .topLeading) {
             // The shadow comes from the outline itself, so it bends with it.
-            outline.fill(skin.background)
-                .shadow(color: .black.opacity(0.32), radius: 13, y: 4)
+            if let cover = skin.cover, #available(macOS 26, *) {
+                // v1.13: the same moving outline, cut from glass.
+                Color.clear.glassEffect(.regular, in: OutlineShape(path: outline))
+                outline.fill(skin.background.opacity(cover))
+            } else {
+                outline.fill(skin.background)
+                    .shadow(color: .black.opacity(0.32), radius: 13, y: 4)
+            }
             outline.stroke(skin.border, lineWidth: 1)
         }
         .frame(width: region.width, height: region.height, alignment: .topLeading)

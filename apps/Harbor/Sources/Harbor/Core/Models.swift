@@ -300,6 +300,9 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var shape: DockShape = .bar
     /// v1.11: surfaces such as water and stars drift slowly.
     var movingLight = true
+    /// v1.13: the material when the background is Glass, and which side of the look is worn.
+    var glass: GlassKind = .frosted
+    var light: DockLight = .designed
     var showMinimized = false
 
     init() {}
@@ -312,7 +315,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
         case notchMode, swapWithSystemDock, whenSystemDockVisible
-        case runningAppsFolder, showMinimized, bigWindows, tintHex2, imagePath, imageDim, plate, tone, shape, movingLight
+        case runningAppsFolder, showMinimized, bigWindows, tintHex2, imagePath, imageDim, plate, tone, shape, movingLight, glass, light
     }
 
     init(from decoder: Decoder) throws {
@@ -370,6 +373,13 @@ struct DockConfig: Codable, Identifiable, Equatable {
         tone = (try? c.decodeIfPresent(DockTone.self, forKey: .tone)) ?? nil
         shape = c.value(.shape, d.shape)
         movingLight = c.value(.movingLight, d.movingLight)
+        light = c.value(.light, d.light)
+        glass = c.value(.glass, d.glass)
+        // Before v1.13 Glass was a dark blur with a faint tint of the chosen colour.
+        if background == .glass && !c.contains(.glass) {
+            glass = .tinted
+            tintOpacity *= 0.5
+        }
     }
 
     /// Orientation of the item row.

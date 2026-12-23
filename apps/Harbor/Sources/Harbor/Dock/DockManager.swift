@@ -41,6 +41,15 @@ final class DockManager {
             }
             .store(in: &cancellables)
 
+        // v1.13: docks set to Automatic change with Light and Dark Mode.
+        NSApp.publisher(for: \.effectiveAppearance)
+            .map { _ in SystemLook.isDark }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.screensChanged(clearIcons: false) }
+            .store(in: &cancellables)
+
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -127,11 +136,12 @@ final class DockManager {
     }
 
     func sync(docks saved: [DockConfig]) {
+        let dark = SystemLook.isDark
         let docks = saved.map { dock -> DockConfig in
-            guard let trial = trial, trial.id == dock.id else { return dock }
+            guard let trial = trial, trial.id == dock.id else { return dock.resolved(dark: dark) }
             var worn = dock
             worn.takeLook(from: trial)
-            return worn
+            return worn.resolved(dark: dark)
         }
         var wanted: [String: (DockConfig, NSScreen)] = [:]
         for dock in docks where dock.enabled {

@@ -36,6 +36,12 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.13
+
+1. Settings › Widgets › **Apple Glass**: pick Clear, Frosted Dark, Frosted Light and Tinted. Every dock changes; **Undo** brings the old colours back. Move a window behind the dock: it should show through and move with it. Click another app: the glass must not go dull.
+2. Open a widget's panel on a glass dock: it pours out as before, now made of glass.
+3. Docks › Looks, with Coral on a dock: set **Light and dark** to Automatic, then switch your Mac between Light and Dark Mode.
+
 ## LagoonDock 1.12
 
 1. Give one dock a look such as Coral. Settings › Widgets › Use the theme on **Every dock**, then pick a theme: that dock changes too. **Undo** brings Coral back.

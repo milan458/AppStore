@@ -122,6 +122,7 @@ struct DockBackgroundView: View {
         let skin = config.panelSkin(theme)
         let radius = config.effectiveCornerRadius(theme)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let glass = config.drawsBar && config.background == .glass
         let glow = joined || !config.drawsBar ? "" : (config.surfaceTone?.glow ?? "")
         ZStack {
             switch config.drawsBar ? config.background : .invisible {
@@ -133,9 +134,8 @@ struct DockBackgroundView: View {
                     .clipShape(shape)
                 shape.fill(HarborTheme.dockTint(theme))
             case .glass:
-                VisualEffectBlur(material: .hudWindow, cornerRadius: CGFloat(config.cornerRadius))
-                    .clipShape(shape)
-                shape.fill(Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35))
+                // The glass itself is behind this whole stack; see `glass`.
+                shape.fill(GlassBar.veil(config))
             case .tinted:
                 ColorFill(hex: config.tintHex, hex2: config.tintHex2)
                     .overlay {
@@ -155,7 +155,7 @@ struct DockBackgroundView: View {
                     shape.fill(skin.background)
                     shape.strokeBorder(skin.border, lineWidth: 1)
                 }
-                .opacity(joined ? 1 : 0)
+                .opacity(joined ? (skin.cover ?? 1) : 0)
                 .animation(.easeOut(duration: 0.14), value: joined)
             }
             if targeted {
@@ -164,13 +164,17 @@ struct DockBackgroundView: View {
                 shape.strokeBorder(HarborTheme.dockBorder(theme), lineWidth: 1)
             } else if !glow.isEmpty {
                 shape.strokeBorder(Color(hex: glow).opacity(0.75), lineWidth: 1.2)
-            } else if config.showBorder && config.drawsBar && !joined {
+            } else if config.showBorder && config.drawsBar && !joined && !glass {
                 shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
             }
         }
         .compositingGroup()
-        .shadow(color: .black.opacity(config.showShadow && config.drawsBar ? 0.28 : 0), radius: 8, y: 2)
+        .shadow(color: .black.opacity(config.showShadow && config.drawsBar && !glass ? 0.28 : 0), radius: 8, y: 2)
         .shadow(color: glow.isEmpty ? Color.clear : Color(hex: glow).opacity(0.5), radius: glow.isEmpty ? 0 : 7)
+        .background {
+            // Outside the group above, which would flatten it into a picture.
+            if glass { GlassBar(config: config) }
+        }
     }
 }
 

@@ -16,6 +16,15 @@ struct DockLooksEditor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                group("Glass", "Apple's glass for the dock, its widgets and its panels.") {
+                    LazyVGrid(columns: cards, spacing: 12) {
+                        ForEach(GlassLook.all) { glassCard($0) }
+                    }
+                }
+                if dock.hasLightAndDark {
+                    LightPicker(dock: Binding(get: { dock }, set: { next in change { $0 = next } }))
+                        .frame(maxWidth: 420)
+                }
                 group("Looks", "Colours, type, surface and glow that belong together. Point at one to see it on your dock.") {
                     LazyVGrid(columns: cards, spacing: 12) {
                         ForEach(Look.all) { card($0) }
@@ -23,7 +32,7 @@ struct DockLooksEditor: View {
                 }
                 HStack(alignment: .top, spacing: 28) {
                     choice("Widget colours", mode.blurb, Binding(get: { mode }, set: setMode), AccentMode.allCases.map { ($0, $0.title) })
-                        .disabled(dock.plate.mode != .color)
+                        .disabled(dock.plate.mode != .color && dock.plate.mode != .glass)
                     choice("Shape", dock.shape.blurb, Binding(get: { dock.shape }, set: { shape in change { $0.shape = shape } }),
                            DockShape.allCases.map { ($0, $0.title) })
                 }
@@ -109,6 +118,15 @@ struct DockLooksEditor: View {
         .onHover { hover("palette-" + palette.name, $0) { palette.apply(to: &$0) } }
     }
 
+    private func glassCard(_ look: GlassLook) -> some View {
+        Button { change { look.apply(to: &$0) } } label: {
+            GlassLookCard(look: look, selected: look.isUsed(by: dock), trying: dock.enabled && hovered == "glass-" + look.name)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(look.name)
+        .onHover { hover("glass-" + look.name, $0) { look.apply(to: &$0) } }
+    }
+
     private func card(_ look: Look) -> some View {
         Button { change { look.apply(to: &$0) } } label: {
             LookCard(look: look, mode: mode, selected: look.isUsed(by: dock), trying: dock.enabled && hovered == "look-" + look.name)
@@ -187,6 +205,97 @@ struct DockLooksEditor: View {
         made = found
         source = found.isEmpty ? "" : name
         problem = found.isEmpty ? failure : ""
+    }
+}
+
+/// Automatic, Light or Dark, for docks whose look has both sides.
+struct LightPicker: View {
+    @Binding var dock: DockConfig
+
+    private var shown: DockLight {
+        if dock.light != .designed { return dock.light }
+        return (dock.wornLook?.isDark ?? true) ? .dark : .light
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Light and dark", selection: Binding(get: { shown }, set: { dock.light = $0 })) {
+                ForEach([DockLight.automatic, .light, .dark]) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(shown == .automatic ? "Changes with your Mac's Light and Dark Mode." : "Stays \(shown.rawValue) in both Light and Dark Mode.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// A glass dock over a little wallpaper, so there is something to see through it.
+struct GlassLookCard: View {
+    let look: GlassLook
+    let selected: Bool
+    let trying: Bool
+
+    private static let widgets: [(WidgetKind, WidgetSize)] = [(.clock, .medium), (.weather, .medium), (.calendar, .small)]
+
+    private var config: DockConfig {
+        var c = DockConfig()
+        look.apply(to: &c)
+        return c.resolved(dark: SystemLook.isDark)
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                ForEach(Array(GlassLookCard.widgets.enumerated()), id: \.offset) { index, entry in
+                    let span = CGFloat(entry.0.span(for: entry.1))
+                    WidgetTile(kind: entry.0, size: entry.1, tile: 40, isPreview: true, slot: index)
+                        .frame(width: 40 * span + 5 * (span - 1), height: 40)
+                }
+            }
+            .environment(\.dockLook, config.look)
+            .allowsHitTesting(false)
+            .padding(7)
+            .background(DockBackgroundView(config: config, targeted: false))
+            .frame(maxWidth: .infinity)
+            .frame(height: 78)
+            .background(MiniWallpaper())
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(look.name).font(.system(size: 12, weight: .semibold))
+                    Text(trying && !selected ? "On your dock now. Click to keep it." : look.blurb)
+                        .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+            }
+        }
+        .padding(10)
+        .background(shape.fill(Color.primary.opacity(trying ? 0.09 : 0.04)))
+        .overlay(shape.strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: selected ? 2 : 1))
+        .contentShape(shape)
+    }
+}
+
+/// Dusk over the sea, drawn in a few shapes.
+struct MiniWallpaper: View {
+    var body: some View {
+        Canvas { context, size in
+            let all = Path(CGRect(origin: .zero, size: size))
+            context.fill(all, with: .linearGradient(Gradient(colors: [Color(hex: "#2B4C9B"), Color(hex: "#E08A92"), Color(hex: "#FFC790")]),
+                                                    startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height * 0.7)))
+            context.fill(Path(ellipseIn: CGRect(x: size.width * 0.68, y: size.height * 0.2, width: 34, height: 34)), with: .color(Color(hex: "#FFE9BF")))
+            var hills = Path()
+            hills.move(to: CGPoint(x: 0, y: size.height * 0.62))
+            hills.addCurve(to: CGPoint(x: size.width, y: size.height * 0.5), control1: CGPoint(x: size.width * 0.35, y: size.height * 0.2),
+                           control2: CGPoint(x: size.width * 0.6, y: size.height * 0.85))
+            hills.addLine(to: CGPoint(x: size.width, y: size.height))
+            hills.addLine(to: CGPoint(x: 0, y: size.height))
+            hills.closeSubpath()
+            context.fill(hills, with: .color(Color(hex: "#574C8A")))
+            context.fill(Path(CGRect(x: 0, y: size.height * 0.68, width: size.width, height: size.height * 0.32)), with: .color(Color(hex: "#1D5480")))
+        }
     }
 }
 

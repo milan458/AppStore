@@ -329,7 +329,7 @@ struct ToolbarView: View {
 
     var body: some View {
         let theme = store.state.widgets.theme
-        let skin = store.state.docks.first { $0.id == dockID }?.panelSkin(theme) ?? PanelSkin(theme: theme)
+        let skin = store.state.docks.first { $0.id == dockID }?.resolved(dark: SystemLook.isDark).panelSkin(theme) ?? PanelSkin(theme: theme)
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         let stack = vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
         ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {

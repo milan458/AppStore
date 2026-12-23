@@ -39,7 +39,7 @@ struct TileContext {
 
     /// v1.10: the text and accent colours in use, when the tile has a colour of its own.
     var tone: DockTone? {
-        if framed { return look.plate.mode == .color ? look.tone : nil }
+        if framed { return look.plate.mode == .color || look.plate.mode == .glass ? look.tone : nil }
         guard !look.backdrop.isEmpty else { return nil }
         return look.tone ?? DockTone.derived(from: look.backdrop.map { RGB(hex: $0) })
     }
@@ -122,6 +122,8 @@ struct TileChrome<Content: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: ctx.radius, style: .continuous)
         let ink = ctx.ink
+        // Straight on the dock or on glass, whatever is behind the text can change under it.
+        let loose = !ctx.framed || (ctx.look.plate.mode == .glass && ctx.scene == nil)
         surface(shape)
             .overlay(
                 content
@@ -131,8 +133,8 @@ struct TileChrome<Content: View>: View {
                     .padding(.vertical, ctx.pad)
                     .padding(.horizontal, ctx.padX)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .shadow(color: ctx.framed ? Color.clear : (ink.isLight ? Color.white.opacity(0.5) : Color.black.opacity(0.45)),
-                            radius: ctx.framed ? 0 : 1.5, y: 0)
+                    .shadow(color: !loose ? Color.clear : (ink.isLight ? Color.white.opacity(0.5) : Color.black.opacity(0.45)),
+                            radius: loose ? 1.5 : 0, y: 0)
             )
             // Always clipped to the tile shape, also with the background off, so animated
             // fills (water) never spill past the rounded corners.
@@ -149,6 +151,8 @@ struct TileChrome<Content: View>: View {
     private func surface(_ shape: RoundedRectangle) -> some View {
         if !ctx.framed {
             Color.clear
+        } else if ctx.look.plate.mode == .glass {
+            GlassTilePlate(look: ctx.look, radius: ctx.radius)
         } else if ctx.look.plate.mode != .theme {
             ZStack {
                 if ctx.look.plate.mode == .image {

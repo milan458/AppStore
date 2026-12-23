@@ -235,6 +235,17 @@ extension SnapshotRenderer {
         check("github: search finds a number", list.groups(.all, search: "#175").flatMap { $0.items }.map { $0.number } == [175])
         check("styles: none are offered where they do nothing", WidgetKind.clock.styleOptions(for: .wide).isEmpty && WidgetKind.weather.styleOptions(for: .small).isEmpty
               && WidgetKind.calendar.styleOptions(for: .small).count == 2 && WidgetKind.calendar.styleInUse("month", size: .small) == "next")
+        var coral = worn
+        check("light and dark: docks from before stay as they are", coral.resolved(dark: true) == coral && coral.resolved(dark: false) == coral)
+        coral.light = .automatic
+        let day = coral.resolved(dark: false), night = coral.resolved(dark: true)
+        check("light and dark: Coral follows the Mac", day.tintHex == worn.tintHex && night.tintHex != worn.tintHex
+              && day.lightBackdrop == true && night.lightBackdrop == false)
+        GlassLook.all[0].apply(to: &coral)
+        check("glass: clear follows the Mac too", coral.resolved(dark: false).glassIsLight && !coral.resolved(dark: true).glassIsLight)
+        Look.named("Lagoon").apply(to: &coral)
+        check("glass: a look takes over again", coral.background == .tinted && Look.named("Lagoon").isUsed(by: coral) && coral.tone?.mode == .matched)
+        GlassLook.all[1].apply(to: &dock)
         dock.bigWindows = .shrinkWindow
         dock.imagePath = "/a.jpg"
         let copy = (try? JSONEncoder().encode(dock)).flatMap { try? JSONDecoder().decode(DockConfig.self, from: $0) }
@@ -252,6 +263,12 @@ extension SnapshotRenderer {
         }
         for look in Look.all where !readable(look.tone, [look.tile]) { print("dock-check info hard to read: \(look.name)") }
         check("looks: twenty, with text and accents that can be read", Look.all.count == 20 && Set(Look.all.map { $0.name }).count == 20 && Look.all.allSatisfy { readable($0.tone, [$0.tile]) })
+        for look in Look.all {
+            guard let other = look.opposite, other.isDark != look.isDark, readable(other.tone, [other.tile]) else {
+                check("looks: \(look.name) has another side that can be read", false)
+                continue
+            }
+        }
         for p in Palette.all where !readable(p.tone, [p.tile, p.tile2]) { print("dock-check info hard to read: \(p.name)") }
         check("looks: text and accents can be read on every palette", Palette.all.allSatisfy { readable($0.tone, [$0.tile, $0.tile2]) })
         var bad = 0
@@ -506,6 +523,7 @@ extension SnapshotRenderer {
             let name = look.name.lowercased().replacingOccurrences(of: " ", with: "")
             await shoot("look-\(name)", PlateSheet(config: config(look)), look: nil)
             await shoot("lookwide-\(name)", PlateSheet(config: config(look), wide: true), look: nil)
+            if let other = look.opposite { await shoot("other-\(name)", PlateSheet(config: config(other)), look: nil) }
         }
         for name in ["Kelp", "Coral"] {
             for mode in [AccentMode.vivid, .single] {
@@ -578,6 +596,7 @@ extension SnapshotRenderer {
         } else {
             check("try on: dock exists", false)
         }
+        await glassDocks(check, dock, screen, backdrop)
         // Moving light: two pictures a moment apart differ, and nothing moves once it is switched off.
         guard let first = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString)
         else { return check("moving light: dock exists", false) }
@@ -644,6 +663,79 @@ extension SnapshotRenderer {
         store.state.settings.widgetHoverPanels = false
         store.state.docks = []
         DockManager.debugMouse = nil
+    }
+
+    /// Glass on a real dock: every material, with and without a bar, with a panel, over a backdrop that changes.
+    private static func glassDocks(_ check: (String, Bool) -> Void, _ base: DockConfig, _ screen: NSScreen, _ backdrop: NSWindow) async {
+        let store = HarborStore.shared
+        let away = DockManager.debugMouse
+        let appearance = NSApp.appearance
+        print("dock-check info real glass here: \(GlassBar.isReal)")
+        // Something with edges in it, so bending and blurring can be seen.
+        let gradient = backdrop.contentView
+        backdrop.contentView = NSHostingView(rootView: MiniWallpaper().ignoresSafeArea())
+        defer { backdrop.contentView = gradient }
+        for (index, glass) in GlassLook.all.enumerated() {
+            var dock = base
+            glass.apply(to: &dock)
+            for shape in DockShape.allCases where shape == .bar || index == 0 {
+                dock.shape = shape
+                store.state.docks = [dock]
+                await wait(1)
+                await shootScreen("glass-\(glass.name.lowercased().replacingOccurrences(of: " ", with: ""))-\(shape.rawValue)")
+            }
+            dock.shape = .bar
+            store.state.docks = [dock]
+            await wait(0.6)
+            guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { continue }
+            let r = controller.screenRect(forItem: dock.items[3].id.uuidString) ?? .zero
+            DockManager.debugMouse = NSPoint(x: r.midX, y: r.midY)
+            await wait(1.8)
+            await shootScreen("glass-\(glass.name.lowercased().replacingOccurrences(of: " ", with: ""))-panel")
+            DockManager.debugMouse = away
+            await wait(1)
+        }
+        // Clear follows the Mac, and what is behind the glass shows through and keeps up when it changes.
+        var dock = base
+        GlassLook.all[0].apply(to: &dock)
+        store.state.docks = [dock]
+        for dark in [false, true] {
+            NSApp.appearance = NSAppearance(named: dark ? NSAppearance.Name.darkAqua : NSAppearance.Name.aqua)
+            await wait(1)
+            let worn = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.model.config
+            check("glass: changes with \(dark ? "Dark" : "Light") Mode", worn?.glassIsLight == !dark)
+            await shootScreen("glass-clear-\(dark ? "dark" : "light")mode")
+        }
+        if let first = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString) {
+            let strip = CGRect(x: first.minX, y: screen.frame.maxY - first.maxY - 6, width: 300, height: 5)
+            let old = backdrop.contentView
+            var seen: [Data?] = []
+            for color in [NSColor.systemRed, NSColor.systemBlue] {
+                let plain = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
+                plain.wantsLayer = true
+                plain.layer?.backgroundColor = color.cgColor
+                backdrop.contentView = plain
+                await wait(1)
+                let name = "glass-over-\(seen.count)"
+                await shootScreen(name)
+                seen.append(pixels(name, in: strip, of: screen))
+            }
+            check("glass: shows what is behind it, live", seen[0] != nil && seen[0] != seen[1])
+            backdrop.contentView = old
+        }
+        for name in ["Lagoon", "Coral", "Driftwood"] {
+            for light in [DockLight.light, .dark] {
+                var dock = base
+                Look.named(name).apply(to: &dock)
+                dock.light = light
+                store.state.docks = [dock]
+                await wait(0.9)
+                await shootScreen("daynight-\(name.lowercased())-\(light.rawValue)")
+            }
+        }
+        NSApp.appearance = appearance
+        store.state.docks = [base]
+        await wait(0.8)
     }
 
     /// The colours of one part of a saved picture of the display.

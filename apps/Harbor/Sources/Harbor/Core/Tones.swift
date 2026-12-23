@@ -274,7 +274,6 @@ struct Look: Identifiable, Equatable {
 
     /// Keeps how the owner likes accents and the dock's shape; everything else is the look's.
     func apply(to config: inout DockConfig) {
-        config.background = .tinted
         config.tintHex = dock
         config.tintHex2 = dock2
         config.tintOpacity = 1
@@ -284,8 +283,11 @@ struct Look: Identifiable, Equatable {
         config.plate.hex2 = ""
         config.plate.opacity = 1
         var next = tone
-        next.mode = config.tone?.mode ?? .matched
+        // Vivid is what glass starts with, not something the owner picked.
+        next.mode = config.background == .glass ? .matched : (config.tone?.mode ?? .matched)
+        config.background = .tinted
         config.tone = next
+        if config.light != .automatic { config.light = .designed }
     }
 
     func isUsed(by config: DockConfig) -> Bool {
@@ -307,6 +309,8 @@ extension DockConfig {
         plate = other.plate
         tone = other.tone
         shape = other.shape
+        glass = other.glass
+        light = other.light
     }
 
     /// Drops this dock's own colours for the theme's. Shape, size and a hidden bar stay.

@@ -32,13 +32,25 @@ struct WidgetsSettingsView: View {
                 githubSection
             }
             Section("Tiles") {
+                Text("Apple Glass, on every dock").font(.system(size: 13, weight: .medium))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], spacing: 10) {
+                    ForEach(GlassLook.all) { glass in
+                        Button {
+                            if let old = HarborThemeSwitch.wear(glass) { before = old }
+                        } label: {
+                            GlassLookCard(look: glass, selected: !store.state.docks.isEmpty && store.state.docks.allSatisfy { glass.isUsed(by: $0) }, trying: false)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Text("Themes").font(.system(size: 13, weight: .medium))
                 Picker("Use the theme on", selection: $everyDock) {
                     Text("Every dock").tag(true)
                     Text("Docks without their own colours").tag(false)
                 }
                 if let old = before {
                     HStack {
-                        Text("The theme replaced the colours of docks that had their own.")
+                        Text("Your docks changed colours.")
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button("Undo") {

@@ -412,6 +412,19 @@ enum HarborThemeSwitch {
         return before
     }
 
+    /// Glass for every dock, whatever it wears now.
+    static func wear(_ glass: GlassLook) -> Before? {
+        let store = HarborStore.shared
+        let old = store.state.docks
+        var docks = old
+        for i in docks.indices { glass.apply(to: &docks[i]) }
+        guard docks != old else { return nil }
+        let before = Before(theme: store.state.widgets.theme, docks: old)
+        store.state.docks = docks
+        apply(before.theme)
+        return before
+    }
+
     static func restore(_ before: Before) {
         let store = HarborStore.shared
         for old in before.docks {
