@@ -1,7 +1,7 @@
 # Harbor--dock-basics: PASSED
 branch: app/Harbor--dock-basics
-commit: ea4d7add0187babc96558939b4d713b508eabc40
-date: 2026-12-22T21:42:52Z
+commit: 7176acd59d23af33b9072fb28f59a069fec5e804
+date: 2026-12-23T00:02:02Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,20 +12,20 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 56c737d773ca341a0697dff53204dbbd
+Build description signature: f131128f5d67508cd33f30369621e522
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/56c737d773ca341a0697dff53204dbbd.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/f131128f5d67508cd33f30369621e522.xcbuilddata
 
-0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
+0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
-0%: Write Harbor_const_extract_protocols.json (x86_64)
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Write Harbor.SwiftFileList (x86_64)
+0%: Write Harbor_const_extract_protocols.json (x86_64)
 0%: Write Harbor.LinkFileList (x86_64)
 0%: Write Harbor-OutputFileMap.json (x86_64)
 0%: Write Harbor_const_extract_protocols.json (arm64)
@@ -36,8 +36,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 0%: Write Harbor.DependencyMetadataFileList
 51%: Planning Swift module Harbor (x86_64)
 51%: Planning Swift module Harbor (arm64)
-92%: Link Harbor (arm64)
-95%: Link Harbor (x86_64)
+92%: Link Harbor (x86_64)
+95%: Link Harbor (arm64)
 98%: Create universal binary Harbor
 98%: Generate Harbor.dSYM for Harbor
 99%: Register execution policy exception for Harbor
