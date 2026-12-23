@@ -215,6 +215,12 @@ struct LiquidState: Equatable {
             }
         }
 
+        return LiquidState.contour(field, nx: nx, ny: ny).applying(CGAffineTransform(translationX: region.minX, y: region.minY))
+    }
+
+    /// The zero line of a field of distances, one point every `cell`, with its origin at zero.
+    static func contour(_ field: [CGFloat], nx: Int, ny: Int) -> Path {
+        let c = LiquidState.cell, w = nx + 1
         // Each cell links the edge where its corners go from inside to outside to the next edge
         // where they come back; following the links walks round the outline.
         var next: [Int: Int] = [:]
@@ -260,7 +266,7 @@ struct LiquidState: Equatable {
                 path.closeSubpath()
             }
         }
-        return path.applying(CGAffineTransform(translationX: region.minX, y: region.minY))
+        return path
     }
 }
 

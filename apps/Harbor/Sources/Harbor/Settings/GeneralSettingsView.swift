@@ -53,6 +53,16 @@ struct GeneralSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            Section("Widgets on the desktop") {
+                Toggle("Water effect when a widget is pulled out", isOn: $store.state.settings.waterEffect)
+                Text("Drag a widget away from the dock to keep a copy on the desktop. Drag it back to put it away. "
+                     + (store.state.settings.waterEffect ? "It comes out of the dock like out of water." : "It moves without the water."))
+                    .font(.caption).foregroundStyle(.secondary)
+                if !store.state.floating.isEmpty {
+                    Button("Put All Back (\(store.state.floating.count))") { store.state.floating = [] }
+                }
+            }
+
             Section("Window previews") {
                 LabeledSlider(title: "Hover delay", value: $store.state.settings.previewHoverDelay, range: 0.1...1.5, unit: "s")
                 Picker("Layout", selection: $store.state.settings.previewLayout) {

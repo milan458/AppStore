@@ -75,6 +75,9 @@ struct DockRootView: View {
                 if let rect = m.itemRects[display.id] {
                     DockTileView(display: display, model: model, widgetScale: m.widgetScales[display.id] ?? 1)
                         .frame(width: rect.width, height: rect.height)
+                        .modifier(WaterBob(water: model.water, place: m.anchor.isVertical
+                            ? (rect.midY - m.bandRect.minY) / max(1, m.bandRect.height) : (rect.midX - m.bandRect.minX) / max(1, m.bandRect.width),
+                                           side: m.anchor))
                         .offset(x: rect.minX, y: rect.minY)
                         .animation(base.widgetMagnify > 1.001 ? HarborTheme.magnify : nil, value: rect)
                         .zIndex(model.hoveredID == display.id ? 10 : 0)

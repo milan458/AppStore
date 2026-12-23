@@ -140,6 +140,7 @@ struct WidgetContextMenuItems: View {
         Button(item.widget == .water ? "Reminders & Goal…" : (item.widget == .github ? "Show GitHub Panel" : "Open \(item.widget.title)")) {
             DockActions.openDetail(display, controller: controller)
         }
+        Button("Place on Desktop") { PulledWidgets.shared.placeOnDesktop(display, from: controller) }
         WidgetKindMenuItems(kind: item.widget, item: item, dockID: dockID, display: display, controller: controller)
         Divider()
         Menu("Size") {

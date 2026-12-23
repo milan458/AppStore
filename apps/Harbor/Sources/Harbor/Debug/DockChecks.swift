@@ -596,6 +596,7 @@ extension SnapshotRenderer {
         } else {
             check("try on: dock exists", false)
         }
+        await pullChecks(check, dock, screen)
         await glassDocks(check, dock, screen, backdrop)
         // Moving light: two pictures a moment apart differ, and nothing moves once it is switched off.
         guard let first = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString)
@@ -676,6 +677,209 @@ extension SnapshotRenderer {
         store.state.settings.widgetHoverPanels = false
         store.state.docks = []
         DockManager.debugMouse = nil
+    }
+
+    /// Pulling widgets out of the dock: the water by itself, then on a real dock with real mouse events.
+    private static func pullChecks(_ check: (String, Bool) -> Void, _ base: DockConfig, _ screen: NSScreen) async {
+        let bar = CGRect(x: 100, y: 700, width: 900, height: 72)
+        func body() -> PullWater.Body {
+            PullWater.Body(a: 400, o: -36, ta: 400, to: -36, small: CGSize(width: 55, height: 26), big: CGSize(width: 84, height: 45),
+                           radius: 26, rootA: 400, rootO: -36)
+        }
+        for (side, band) in [(AnchorSide.bottom, bar), (.top, CGRect(x: 100, y: 8, width: 900, height: 72)),
+                             (.left, CGRect(x: 8, y: 20, width: 72, height: 700)), (.right, CGRect(x: 1100, y: 20, width: 72, height: 700))] {
+            let shore = WaterShore(side: side, band: band, radius: 24)
+            let p = CGPoint(x: 321, y: 87)
+            let back = shore.inward(shore.outward(p))
+            check("water \(side): there and back is the same place", hypot(back.x - p.x, back.y - p.y) < 0.01)
+            var water = PullWater(shore: shore, display: CGSize(width: 1180, height: 800))
+            water.put(body())
+            water.pull(to: CGPoint(x: 430, y: 40))
+            for _ in 0..<40 { water.advance(1 / 60) }
+            check("water \(side): a short pull holds on", water.snaps == 0 && water.body?.joined == true)
+            check("water \(side): and is drawn as one piece", !water.outline().isEmpty)
+            check("water \(side): and goes back", !water.release(settleAt: .zero))
+            for _ in 0..<300 where !water.sunk { water.advance(1 / 60) }
+            check("water \(side): and sinks in", water.sunk && water.body == nil)
+            water.put(body())
+            var rippled: CGFloat = 0
+            for i in 0..<120 {
+                water.pull(to: CGPoint(x: 430, y: min(420, CGFloat(i) * 8)))
+                water.advance(1 / 60)
+                if water.landings > 0 { rippled = max(rippled, water.heights.map { abs($0) }.max() ?? 0) }
+            }
+            check("water \(side): a long pull breaks free once", water.snaps == 1 && water.body?.joined == false)
+            check("water \(side): the drops land and ripple the dock (\(water.landings), \(Int(rippled)))", water.landings >= 5 && rippled > 1.5)
+            check("water \(side): and stays where it is put", water.release(settleAt: CGPoint(x: 430, y: 420)))
+            var frames = 0
+            while !water.calm && frames < 600 { water.advance(1 / 60); frames += 1 }
+            check("water \(side): then everything comes to rest (\(frames) frames)", frames < 420)
+        }
+        var clock = PullWater(shore: WaterShore(side: .bottom, band: bar, radius: 24), display: CGSize(width: 1180, height: 800))
+        clock.put(body())
+        let began = Date()
+        for i in 0..<60 { clock.pull(to: CGPoint(x: 430, y: CGFloat(i) * 8)); clock.advance(1 / 60); _ = clock.outline() }
+        print("dock-check info water: \(Int(Date().timeIntervalSince(began) / 60 * 10000)) tenths of a ms a frame (debug build)")
+
+        // On a real dock.
+        let store = HarborStore.shared
+        let pulled = PulledWidgets.shared
+        let away = DockManager.debugMouse
+        HarborMotion.debugReduced = false
+        defer { HarborMotion.debugReduced = nil; HarborMotion.speed = 1 }
+        store.state.floating = []
+        store.state.settings.waterEffect = true
+        var dock = base
+        let film = Process()
+        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        film.arguments = ["-x", "-V", "26", folder.appendingPathComponent("pull.mov").path]
+        try? film.run()
+        await wait(2)
+        guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { return check("pull: dock exists", false) }
+        func center(_ i: Int) -> NSPoint {
+            let r = controller.screenRect(forItem: dock.items[i].id.uuidString) ?? .zero
+            return NSPoint(x: r.midX, y: r.midY)
+        }
+        func send(_ type: NSEvent.EventType, _ p: NSPoint, _ window: NSWindow) {
+            guard let e = NSEvent.mouseEvent(with: type, location: window.convertPoint(fromScreen: p), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) else { return }
+            NSApp.postEvent(e, atStart: false)
+        }
+        func drag(_ from: NSPoint, _ to: NSPoint, _ window: NSWindow, seconds: Double, letGo: Bool = true) async {
+            send(.leftMouseDown, from, window)
+            await wait(0.05)
+            let n = max(4, Int(seconds * 60))
+            for i in 1...n {
+                let t = CGFloat(i) / CGFloat(n)
+                send(.leftMouseDragged, NSPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t), window)
+                await wait(1 / 60)
+            }
+            if letGo { send(.leftMouseUp, to, window) }
+        }
+        let clockAt = center(2)
+        // Held halfway, for a look at the neck; then let go.
+        await drag(clockAt, NSPoint(x: clockAt.x + 20, y: clockAt.y + 175), controller.panel, seconds: 0.6, letGo: false)
+        await wait(0.5)
+        check("pull: the mouse pulls it, still joined", pulled.isActive && pulled.debugWater?.body?.joined == true)
+        await shootScreen("pull-1-neck")
+        send(.leftMouseUp, NSPoint(x: clockAt.x + 20, y: clockAt.y + 175), controller.panel)
+        await wait(2.5)
+        check("pull: a short pull goes back", store.state.floating.isEmpty && !pulled.isActive && pulled.debugCount == 0)
+        check("pull: the dock is itself again", !controller.model.flyoutJoined && controller.model.water.heights.isEmpty)
+
+        await drag(clockAt, NSPoint(x: clockAt.x + 60, y: clockAt.y + 400), controller.panel, seconds: 0.8)
+        HarborMotion.speed = 0.15
+        await wait(0.25)
+        await shootScreen("pull-2-drops")
+        await wait(1.2)
+        await shootScreen("pull-3-ripples")
+        HarborMotion.speed = 1
+        await wait(3)
+        check("pull: it stays on the desktop", store.state.floating.count == 1 && pulled.debugCount == 1 && !pulled.isActive)
+        check("pull: the dock keeps its own", store.state.docks[0] == dock)
+        let first = store.state.floating.first
+        if let first = first, let frame = pulled.debugFrame(first.id) {
+            check("pull: near where it was let go", hypot(frame.midX - clockAt.x - 60, frame.midY - clockAt.y - 400) < 40)
+            check("pull: rests behind windows", pulled.debugLevel(first.id) < 0)
+            pulled.change(first.id) { $0.above = true }
+            await wait(0.3)
+            check("pull: comes in front when asked", pulled.debugLevel(first.id) >= NSWindow.Level.floating.rawValue)
+        }
+        await shootScreen("pull-4-rest")
+
+        // Sideways is still the dock's own dragging.
+        send(.leftMouseDown, clockAt, controller.panel)
+        await wait(0.05)
+        send(.leftMouseDragged, NSPoint(x: clockAt.x + 9, y: clockAt.y), controller.panel)
+        await wait(0.1)
+        check("pull: sideways does not pull", !pulled.isActive)
+        send(.leftMouseUp, clockAt, controller.panel)
+        await wait(0.3)
+
+        // A whole panel, by its top.
+        let weatherAt = center(3)
+        DockManager.debugMouse = weatherAt
+        await wait(1.8)
+        let open = DockFlyout.shared.frame
+        if DockFlyout.shared.showsWidget, let window = NSApp.windows.first(where: { $0.windowNumber == DockFlyout.shared.debugWindowNumber }) {
+            DockManager.debugMouse = away
+            let grip = NSPoint(x: open.midX, y: open.maxY - 20)
+            await drag(grip, NSPoint(x: grip.x + 220, y: grip.y + 90), window, seconds: 0.5, letGo: false)
+            await wait(0.4)
+            await shootScreen("pull-5-panel-neck")
+            await drag(grip, NSPoint(x: grip.x + 200, y: grip.y + 230), window, seconds: 0.5)
+            await wait(3)
+            check("pull: a whole panel comes out", store.state.floating.contains { $0.expanded && $0.item.widget == .weather })
+            await shootScreen("pull-6-panel")
+        } else {
+            check("pull: the weather panel opened", false)
+        }
+
+        // Saved, and back after a restart.
+        let saved = (try? JSONEncoder().encode(store.state)).flatMap { try? JSONDecoder().decode(HarborState.self, from: $0) }
+        check("pull: saved with the settings", saved?.floating == store.state.floating && !store.state.floating.isEmpty)
+
+        // Dragged back.
+        if let first = first, let frame = pulled.debugFrame(first.id), let window = NSApp.windows.first(where: { ($0 as? PulledPanel)?.cardID == first.id }) {
+            await drag(NSPoint(x: frame.midX, y: frame.midY), NSPoint(x: clockAt.x, y: clockAt.y + 60), window, seconds: 0.8)
+            await wait(0.12)
+            await shootScreen("pull-7-back")
+            await wait(3)
+            check("pull: dragged back, it sinks in", !store.state.floating.contains { $0.id == first.id } && !pulled.isActive)
+        }
+        store.state.floating = []
+        await wait(0.4)
+
+        // By the menu, and without the water.
+        if let display = controller.model.items.first(where: { $0.id == dock.items[6].id.uuidString }) {
+            pulled.placeOnDesktop(display, from: controller)
+            await wait(5)
+            check("pull: Place on Desktop does the same", store.state.floating.count == 1 && !pulled.isActive)
+        }
+        _ = await finish(film, within: 30)
+        store.state.settings.waterEffect = false
+        await drag(clockAt, NSPoint(x: clockAt.x - 80, y: clockAt.y + 300), controller.panel, seconds: 0.4)
+        await wait(0.6)
+        check("pull: works with the water off", store.state.floating.count == 2 && pulled.debugWater == nil && !controller.model.flyoutJoined)
+        store.state.settings.waterEffect = true
+        store.state.floating = []
+
+        // The other edges, and glass.
+        for (edge, look) in [(DockEdge.left, "Coral"), (.top, "Night Swim")] {
+            dock.edge = edge
+            Look.named(look).apply(to: &dock)
+            store.state.docks = [dock]
+            await wait(1)
+            guard let c = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID),
+                  let display = c.model.items.first(where: { $0.id == dock.items[2].id.uuidString }), let r = c.screenRect(forItem: display.id) else { continue }
+            let from = NSPoint(x: r.midX, y: r.midY)
+            pulled.grab(display, from: c, at: from, panel: nil)
+            pulled.move(to: NSPoint(x: from.x + (edge == .left ? 190 : 20), y: from.y - (edge == .left ? 20 : 175)))
+            await wait(0.8)
+            await shootScreen("pull-\(edge.rawValue)")
+            pulled.drop()
+            await wait(2.5)
+            check("pull: \(edge.rawValue) goes back too", store.state.floating.isEmpty && !pulled.isActive)
+        }
+        dock = base
+        GlassLook.all[1].apply(to: &dock)
+        store.state.docks = [dock]
+        await wait(1)
+        if let c = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID),
+           let display = c.model.items.first(where: { $0.id == dock.items[2].id.uuidString }), let r = c.screenRect(forItem: display.id) {
+            pulled.grab(display, from: c, at: NSPoint(x: r.midX, y: r.midY), panel: nil)
+            pulled.move(to: NSPoint(x: r.midX + 30, y: r.midY + 175))
+            await wait(0.8)
+            await shootScreen("pull-glass-neck")
+            pulled.move(to: NSPoint(x: r.midX + 30, y: r.midY + 380))
+            await wait(1.2)
+            pulled.drop()
+            await wait(3)
+            await shootScreen("pull-glass-rest")
+        }
+        store.state.floating = []
+        store.state.docks = [base]
+        await wait(1)
     }
 
     /// Glass on a real dock: every material, with and without a bar, with a panel, over a backdrop that changes.

@@ -453,6 +453,8 @@ struct AppSettings: Codable, Equatable {
     // v1.11
     /// Docks and panels stay out of screenshots and screen sharing.
     var hiddenFromCapture = false
+    /// v1.14: widgets come out of the dock like out of water. Off, they are simply placed.
+    var waterEffect = true
 
     init() {}
 
@@ -460,7 +462,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect
     }
 
     init(from decoder: Decoder) throws {
@@ -486,6 +488,7 @@ struct AppSettings: Codable, Equatable {
         toolbarOpen = c.value(.toolbarOpen, d.toolbarOpen)
         toolbarHidden = c.value(.toolbarHidden, d.toolbarHidden)
         hiddenFromCapture = c.value(.hiddenFromCapture, d.hiddenFromCapture)
+        waterEffect = c.value(.waterEffect, d.waterEffect)
     }
 }
 
@@ -706,6 +709,22 @@ struct AutomationRule: Codable, Identifiable, Equatable {
 
 // MARK: - Whole persisted state
 
+/// v1.14: a widget that was pulled out of a dock and left on the desktop.
+struct FloatingWidget: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var item: DockItem
+    /// The dock it came from, whose colours it keeps.
+    var dockID: UUID
+    var displayID: String
+    /// Its middle, from the top left of the display.
+    var x: Double
+    var y: Double
+    /// Its whole panel instead of the small widget.
+    var expanded = false
+    /// In front of other windows instead of on the desktop.
+    var above = false
+}
+
 struct HarborState: Codable, Equatable {
     var settings = AppSettings()
     var docks: [DockConfig] = []
@@ -714,11 +733,12 @@ struct HarborState: Codable, Equatable {
     var presets: [SystemDockPreset] = []
     var rules: [AutomationRule] = []
     var widgets = WidgetSettings()
+    var floating: [FloatingWidget] = []
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case settings, docks, profiles, activeProfileID, presets, rules, widgets
+        case settings, docks, profiles, activeProfileID, presets, rules, widgets, floating
     }
 
     init(from decoder: Decoder) throws {
@@ -731,5 +751,6 @@ struct HarborState: Codable, Equatable {
         presets = c.value(.presets, d.presets)
         rules = c.value(.rules, d.rules)
         widgets = c.value(.widgets, d.widgets)
+        floating = c.value(.floating, d.floating)
     }
 }

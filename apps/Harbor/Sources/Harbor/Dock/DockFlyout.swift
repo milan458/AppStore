@@ -121,7 +121,7 @@ private struct FlyoutPageView: View, Equatable {
 
 /// Calls back once per display refresh.
 @MainActor
-private final class FrameTicker: NSObject {
+final class FrameTicker: NSObject {
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private let action: (CGFloat) -> Void
@@ -198,6 +198,19 @@ final class DockFlyout {
 
     func isShowing(_ id: String, for controller: DockController) -> Bool {
         isOpen && owner === controller && itemID == id
+    }
+
+    /// Where the panel is, and whether it is a widget's own (not its settings).
+    var frame: NSRect { targetRect }
+    var showsWidget: Bool { isOpen && contentKey == "detail" }
+
+    /// Gone at once, when the panel has been pulled out and is drawn by the water instead.
+    func vanish() {
+        generation += 1
+        ticker.stop()
+        panel?.orderOut(nil)
+        model.page = nil
+        join(nil)
     }
 
     /// True while the pointer is over the panel, which sits on top of the dock.

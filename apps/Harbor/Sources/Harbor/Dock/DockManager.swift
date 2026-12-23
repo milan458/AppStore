@@ -18,6 +18,7 @@ final class DockManager {
     private(set) var menuOpen = false
 
     func start() {
+        PulledWidgets.shared.start()
         HarborStore.shared.$state
             .map { $0.settings.hiddenFromCapture }
             .removeDuplicates()
@@ -162,6 +163,7 @@ final class DockManager {
             }
         }
         // v1.2: the macOS Dock auto-hides while any shown dock swaps with it.
+        PulledWidgets.shared.sync()
         SystemDockSwap.shared.update(wanted: docks.contains { $0.enabled && $0.swapsWithSystemDock })
     }
 
@@ -197,6 +199,7 @@ final class DockManager {
             controller.tick(mouse: mouse, now: now)
         }
         DockFlyout.shared.tick(mouse: mouse, now: now)
+        PulledWidgets.shared.tick(mouse: mouse)
     }
 
     private var lastSystemDockFrame: NSRect?

@@ -49,6 +49,8 @@ final class DockViewModel: ObservableObject {
     @Published var widgetMagnifyActive = true
     /// v1.7: a widget panel is open and part of this dock's surface.
     @Published var flyoutJoined = false
+    /// v1.14: the dock's surface while a widget is pulled out of it.
+    let water = DockWater()
     /// v1.1 collapse mode: true while the dock is shrunk to its pill.
     @Published var collapsed = false
     let screenID: String
@@ -650,6 +652,7 @@ final class DockController {
         let frame = trackingFrame
         let local = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
         var m = model.metrics
+        if PulledWidgets.shared.holds(self) { lastInside = now }
 
         // Collapse mode: while shrunk, only the pill is live; reaching it expands the dock.
         if collapseOn && model.collapsed {
@@ -721,7 +724,8 @@ final class DockController {
             if model.mouseMain != nil { model.mouseMain = nil }
             if model.hoveredID != nil { model.hoveredID = nil }
             previewSuppressedID = nil
-            if !panel.ignoresMouseEvents { panel.ignoresMouseEvents = true }
+            // A widget being pulled out still gets its mouse events from this window.
+            if !panel.ignoresMouseEvents && !PulledWidgets.shared.holds(self) { panel.ignoresMouseEvents = true }
         }
 
         // v1.3 press feedback: latch the tile under the pointer when the button goes down.
@@ -735,7 +739,7 @@ final class DockController {
         if model.pressedID != pressed { model.pressedID = pressed }
 
         // v1.3 widget magnification: a held button that has moved is a drag.
-        let dragging = dragStartMouse != nil
+        let dragging = dragStartMouse != nil || PulledWidgets.shared.isActive
             || (buttonDown && (abs(mouse.x - pressLocation.x) > 4 || abs(mouse.y - pressLocation.y) > 4))
         let magnify = (!popoverOpen || DockFlyout.shared.isHoverOpen) && !DockManager.shared.menuOpen && !dragging
             && !HarborMotion.reduced && !model.flyoutJoined // v1.7: tiles lie flat under a joined panel

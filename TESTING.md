@@ -36,6 +36,15 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.14
+
+1. Drag a widget straight away from the dock. The water stretches, breaks into drops, and each drop ripples the dock. The widget stays on the desktop; the dock keeps its own.
+2. Let go early: it goes back. Drag a widget **along** the dock: it still changes the order.
+3. Drag the one on the desktop back to the dock: it sinks in. Click it for its whole panel; drag the panel by its top. Right-click for size, style and **Keep in Front of Windows**.
+4. Open a widget's panel and drag its top: the whole panel comes out.
+5. Quit and open LagoonDock: the widgets are where you left them.
+6. Settings › General › **Water effect** off: pulling still works, without the water.
+
 ## LagoonDock 1.13
 
 1. Settings › Widgets › **Apple Glass**: pick Clear, Frosted Dark, Frosted Light and Tinted. Every dock changes; **Undo** brings the old colours back. Move a window behind the dock: it should show through and move with it. Click another app: the glass must not go dull.
