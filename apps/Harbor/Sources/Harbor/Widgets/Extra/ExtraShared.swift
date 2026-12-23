@@ -157,7 +157,7 @@ struct ToolTile: View {
                     // The description never fits here, so the name gets both lines.
                     Text(ctx.kind.title).font(ctx.title)
                         .lineLimit(ctx.kind.title.contains(" ") ? 2 : 1) // One word would break in the middle.
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.55)
                 } else {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(ctx.kind.title).font(ctx.title).lineLimit(1).minimumScaleFactor(0.7)
