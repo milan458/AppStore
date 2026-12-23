@@ -1,0 +1,47 @@
+name: Release keys
+
+# Says whether the keys for publishing LagoonDock are there and fit together. Never prints a value.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/release-keys.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check
+        env:
+          PUBLIC: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          PUBLIC_AS_SECRET: ${{ secrets.SPARKLE_PUBLIC_KEY != '' }}
+          PRIVATE: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          python3 -c 'import cryptography' 2>/dev/null || pip install -q cryptography
+          python3 - <<'PY'
+          import base64, os, urllib.request, urllib.error
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+          from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+          pub, priv, token = (os.environ[k].strip() for k in ("PUBLIC", "PRIVATE", "TOKEN"))
+          def decode(s):
+              try: return base64.b64decode(s, validate=True)
+              except Exception: return b""
+          p, k = decode(pub), decode(priv)
+          print("SPARKLE_PUBLIC_KEY:", "missing" + (" (saved as a secret, should be a variable)" if os.environ["PUBLIC_AS_SECRET"] == "true" else "") if not pub else "ok" if len(p) == 32 else "there, but not a public key")
+          print("SPARKLE_ED_PRIVATE_KEY:", "missing" if not priv else "ok" if len(k) in (32, 96) else "there, but not a private key")
+          if len(p) == 32 and len(k) in (32, 96):
+              own = k[64:] if len(k) == 96 else Ed25519PrivateKey.from_private_bytes(k).public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+              print("the two keys belong together:", "yes" if own == p else "NO")
+          if not token: print("RELEASES_TOKEN: missing")
+          else:
+              # An empty release is always refused: 422 means the token may publish, 403 or 404 that it may not.
+              r = urllib.request.Request("https://api.github.com/repos/milan458/lagoondock-releases/releases", data=b"{}", method="POST",
+                  headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "User-Agent": "release-keys"})
+              try: code = urllib.request.urlopen(r).status
+              except urllib.error.HTTPError as e: code = e.code
+              print("RELEASES_TOKEN:", {422: "ok", 401: "there, but expired or mistyped", 403: "there, but may not write to lagoondock-releases", 404: "there, but cannot see lagoondock-releases"}.get(code, f"unexpected answer {code}"))
+          PY
