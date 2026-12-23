@@ -1,7 +1,7 @@
 # Harbor--looks2: PASSED
 branch: app/Harbor--looks2
-commit: 322affc2f024a645d31bb682b20f4cd18db8b1f7
-date: 2026-12-23T13:50:39Z
+commit: e9043ab78fd2c6094701089b158edca75443a059
+date: 2026-12-23T14:17:28Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -10,22 +10,22 @@ not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/
 ## Log tail
 Fetching https://github.com/sparkle-project/Sparkle
 [1/45284] Fetching sparkle
-Fetched https://github.com/sparkle-project/Sparkle from cache (3.93s)
+Fetched https://github.com/sparkle-project/Sparkle from cache (2.15s)
 Computing version for https://github.com/sparkle-project/Sparkle
-Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (10.46s)
+Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (6.63s)
 Creating working copy for https://github.com/sparkle-project/Sparkle
 Working copy of https://github.com/sparkle-project/Sparkle resolved at 2.11.1
 Downloading binary artifact https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-[16375/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (1.16s)
+[16384/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
+Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (1.11s)
 0%: Compute target dependency graph
 Building targets in dependency order
 Target dependency graph (3 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: dda4e0a274e104b32a54b64490a4425e
+Build description signature: 5557e6f7840c4e7f3c5abe85049b4d68
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/dda4e0a274e104b32a54b64490a4425e.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/5557e6f7840c4e7f3c5abe85049b4d68.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -62,10 +62,10 @@ Build complete!
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
---prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
---validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
+--prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
+--validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
 /Users/runner/work/AppStore/AppStore/dist/LagoonDock.app: valid on disk
 /Users/runner/work/AppStore/AppStore/dist/LagoonDock.app: satisfies its Designated Requirement
