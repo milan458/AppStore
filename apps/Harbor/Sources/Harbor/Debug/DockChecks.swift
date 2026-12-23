@@ -13,6 +13,7 @@ extension SnapshotRenderer {
         trashChecks(check)
         colourChecks(check)
         renameChecks(check)
+        await licenseChecks(check)
         windowChecks(check)
         check("keys: t, [ and right are found", KeySender.keyCode("t") == 17 && KeySender.keyCode("[") == 33 && KeySender.keyCode("right") == 124)
         SystemControls.shared.refresh(devices: true)
@@ -20,6 +21,70 @@ extension SnapshotRenderer {
         await liveChecks(check)
         await sheets()
         print("dock-check failures: \(failures)")
+    }
+
+    // MARK: Licence
+
+    private final class MemoryLicense: LicenseStore {
+        var record: LicenseRecord?
+        func load() -> LicenseRecord? { record }
+        func save(_ record: LicenseRecord) -> Bool { self.record = record; return true }
+        func remove() { record = nil }
+    }
+
+    private final class FakeLicenses: LicenseServer {
+        var valid: Bool? = true
+        var freed: [String] = []
+        func activate(key: String, device: String) async throws -> LicenseActivation {
+            if key == "full" { return try DodoLicenseServer.activation(Data(), status: 422) }
+            let product = key == "wrong-app" ? "FileCaddy · 2 Macs" : "LagoonDock · 2 Macs"
+            return try DodoLicenseServer.activation(Data("{\"id\":\"lki_1\",\"product\":{\"product_id\":\"p\",\"name\":\"\(product)\"}}".utf8), status: 201)
+        }
+        func validate(key: String, instance: String) async throws -> Bool {
+            guard let valid = valid else { throw LicenseError(text: "offline") }
+            return valid
+        }
+        func deactivate(key: String, instance: String) async throws {
+            if valid == nil { throw LicenseError(text: "offline") }
+            freed.append(key)
+        }
+    }
+
+    private static func licenseChecks(_ check: (String, Bool) -> Void) async {
+        let server = FakeLicenses(), store = MemoryLicense()
+        var today = Date()
+        func center() -> LicenseCenter { LicenseCenter(server: server, store: store, testBuild: false, now: { today }) }
+        let c = center()
+        check("licence: locked without a key", !c.isUnlocked && c.state == .unlicensed)
+        await c.activate("wrong-app")
+        check("licence: another app's key is refused and freed", !c.isUnlocked && server.freed == ["wrong-app"] && store.record == nil)
+        await c.activate("full")
+        check("licence: a full key says so", !c.isUnlocked && c.message?.contains("all of its Macs") == true)
+        await c.activate("  good-key-1234\n")
+        check("licence: a good key unlocks", c.isUnlocked && c.state == .licensed(maskedKey: "••••1234") && store.record?.key == "good-key-1234")
+        check("licence: it is still there after a restart", center().isUnlocked)
+        server.valid = nil
+        today = today.addingTimeInterval(59 * 86_400)
+        await c.refreshIfDue()
+        check("licence: works offline for 30 days after a check is due", c.isUnlocked && center().isUnlocked)
+        await c.deactivate()
+        check("licence: deactivating offline keeps the licence", c.isUnlocked && store.record != nil)
+        today = today.addingTimeInterval(2 * 86_400)
+        await c.refreshIfDue()
+        check("licence: then it locks", !c.isUnlocked)
+        server.valid = true
+        await c.refreshIfDue()
+        check("licence: and comes back once online", c.isUnlocked)
+        today = today.addingTimeInterval(31 * 86_400)
+        server.valid = false
+        await c.refreshIfDue()
+        check("licence: a refunded key locks", !c.isUnlocked && store.record == nil)
+        server.valid = true
+        await c.activate("good-key-1234")
+        await c.deactivate()
+        check("licence: deactivating frees the Mac", !c.isUnlocked && server.freed.last == "good-key-1234")
+        check("licence: a test build runs without one", LicenseCenter(server: server, store: MemoryLicense(), testBuild: true).isUnlocked)
+        check("licence: every plan has a test checkout", LicensePlan.all.allSatisfy { $0.checkout != nil })
     }
 
     // MARK: Settings from Harbor
@@ -358,6 +423,12 @@ extension SnapshotRenderer {
             HarborStore.shared.state.widgets.theme = .darkGlass
             await shoot("looks-\(mode)", LookSheet().frame(width: 700, height: 2500), look: nil)
             await shoot("editor-\(mode)", EditorSheet(), look: nil)
+            let locked = LicenseCenter(server: FakeLicenses(), store: MemoryLicense(), testBuild: false)
+            await shoot("licence-locked-\(mode)", LicenseSettingsView(license: locked).frame(width: 700, height: 560), look: nil)
+            await locked.activate("wrong-app")
+            await shoot("licence-error-\(mode)", LicenseSettingsView(license: locked).frame(width: 700, height: 560), look: nil)
+            await locked.activate("good-key-1234")
+            await shoot("licence-active-\(mode)", LicenseSettingsView(license: locked).frame(width: 700, height: 560), look: nil)
         }
         for name in ["Ember", "Sky"] {
             var config = DockConfig()

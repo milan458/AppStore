@@ -21,8 +21,9 @@ final class DockManager {
         // An app that has stopped answering must not hold LagoonDock up for the default six seconds.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
         HarborStore.shared.$state
-            .map { state -> [DockConfig] in
-                state.settings.docksHidden ? [] : state.docks
+            .combineLatest(LicenseCenter.shared.$isUnlocked)
+            .map { state, unlocked -> [DockConfig] in
+                state.settings.docksHidden || !unlocked ? [] : state.docks
             }
             .removeDuplicates()
             .receive(on: RunLoop.main)
@@ -73,7 +74,7 @@ final class DockManager {
 
     func screensChanged() {
         IconCache.clear()
-        let docks = HarborStore.shared.settings.docksHidden ? [] : HarborStore.shared.state.docks
+        let docks = HarborStore.shared.settings.docksHidden || !LicenseCenter.shared.isUnlocked ? [] : HarborStore.shared.state.docks
         sync(docks: docks)
     }
 

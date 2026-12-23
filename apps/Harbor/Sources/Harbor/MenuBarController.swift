@@ -30,6 +30,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         header.isEnabled = false
         menu.addItem(header)
 
+        if !LicenseCenter.shared.isUnlocked {
+            menu.addItem(item("Enter Licence or Buy…", #selector(openLicense)))
+            menu.addItem(.separator())
+            let undo = item("Undo Last Dock Switch", #selector(undoPreset))
+            undo.isEnabled = DockBackups.latest() != nil
+            menu.addItem(undo)
+            menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+            menu.addItem(.separator())
+            menu.addItem(item("Quit LagoonDock", #selector(quit), key: "q"))
+            return
+        }
+
         let hidden = store.settings.docksHidden
         menu.addItem(item(hidden ? "Show Docks" : "Hide Docks", #selector(toggleDocks), key: "d", mods: [.control, .option, .command]))
 
@@ -98,6 +110,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         if !key.isEmpty { i.keyEquivalentModifierMask = mods }
         i.target = self
         return i
+    }
+
+    @objc private func openLicense() {
+        AppDelegate.shared?.showSettings(section: .license, dockID: nil)
     }
 
     @objc private func toggleDocks() {

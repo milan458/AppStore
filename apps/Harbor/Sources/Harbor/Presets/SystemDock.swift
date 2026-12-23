@@ -256,6 +256,11 @@ final class PresetManager: ObservableObject {
 
     func apply(id: UUID, automatic: Bool = false) {
         guard let preset = HarborStore.shared.state.presets.first(where: { $0.id == id }) else { return }
+        // Without a licence, only the first preset (the original Dock) can be put back.
+        if !LicenseCenter.shared.isUnlocked, id != HarborStore.shared.state.presets.first?.id {
+            if !automatic { AppDelegate.shared?.showSettings(section: .license, dockID: nil) }
+            return
+        }
         if automatic {
             // Never restart the Dock twice in a row for the same preset, and not more than every 5 s.
             if activePresetID == id { return }

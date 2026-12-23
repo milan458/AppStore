@@ -21,11 +21,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar = MenuBarController()
         SystemDockSwap.shared.recoverOnLaunch()
         DockManager.shared.start()
-        BadgeService.shared.start()
-        ClipboardStore.shared.start()
-        AutomationEngine.shared.start()
-        WidgetServices.startAll()
-        HotkeyCenter.shared.applySettings()
+        LicenseCenter.shared.$isUnlocked
+            .removeDuplicates()
+            .sink { [weak self] unlocked in
+                // Next turn: isUnlocked still holds its old value while it publishes.
+                DispatchQueue.main.async {
+                    if unlocked { self?.startServices() }
+                    HotkeyCenter.shared.applySettings()
+                }
+            }
+            .store(in: &cancellables)
+        LicenseCenter.shared.start()
 
         HarborStore.shared.$state
             .map { $0.settings.hotkeysEnabled }
@@ -44,7 +50,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             FormerName.explain()
         } else if !HarborStore.shared.settings.onboardingDone {
             showOnboarding()
+        } else if !LicenseCenter.shared.isUnlocked {
+            showSettings(section: .license, dockID: nil)
         }
+    }
+
+    /// Nothing is watched (clipboard, badges, apps) before there is a licence.
+    private var servicesStarted = false
+    private func startServices() {
+        guard !servicesStarted else { return }
+        servicesStarted = true
+        BadgeService.shared.start()
+        ClipboardStore.shared.start()
+        AutomationEngine.shared.start()
+        WidgetServices.startAll()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -64,6 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             let name = comps?.queryItems?.first(where: { $0.name == "name" })?.value ?? ""
             switch host {
+            case "activate":
+                LicenseCenter.shared.draftKey = comps?.queryItems?.first(where: { $0.name == "key" })?.value ?? ""
+                showSettings(section: .license, dockID: nil)
             case "preset":
                 PresetManager.shared.apply(named: name)
             case "profile":
@@ -133,5 +155,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HarborStore.shared.state.settings.onboardingDone = true
         PermissionCenter.shared.stopPolling()
         onboardingWindow?.close()
+        if !LicenseCenter.shared.isUnlocked { showSettings(section: .license, dockID: nil) }
     }
 }

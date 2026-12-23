@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, docks, widgets, presets, automation, permissions, about
+    case general, docks, widgets, presets, automation, permissions, license, about
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .presets: return "macOS Dock Presets"
         case .automation: return "Automation"
         case .permissions: return "Permissions"
+        case .license: return "Licence"
         case .about: return "About"
         }
     }
@@ -25,6 +26,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .presets: return "rectangle.stack"
         case .automation: return "wand.and.stars"
         case .permissions: return "hand.raised"
+        case .license: return "key"
         case .about: return "info.circle"
         }
     }
@@ -37,6 +39,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .presets: return .orange
         case .automation: return .pink
         case .permissions: return .green
+        case .license: return .teal
         case .about: return .secondary
         }
     }
@@ -84,6 +87,7 @@ struct SettingsView: View {
                 case .presets: PresetsSettingsView(model: model)
                 case .automation: AutomationSettingsView()
                 case .permissions: PermissionsSettingsView()
+                case .license: LicenseSettingsView()
                 case .about: AboutView()
                 }
             }

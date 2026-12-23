@@ -66,7 +66,7 @@ final class HotkeyCenter {
 
     func applySettings() {
         unregisterAll()
-        guard HarborStore.shared.settings.hotkeysEnabled else { return }
+        guard HarborStore.shared.settings.hotkeysEnabled, LicenseCenter.shared.isUnlocked else { return }
         installHandler()
         register(keyCode: kVK_ANSI_D, modifiers: HotkeyCenter.hyper, id: 1) {
             HarborStore.shared.state.settings.docksHidden.toggle()
