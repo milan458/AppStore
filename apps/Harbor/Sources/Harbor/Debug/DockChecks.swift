@@ -665,7 +665,6 @@ private struct EditorSheet: View {
     }
 }
 
-/// Every widget over one dock's own colours.
 /// Every style of every widget that has more than one.
 private struct StyleSheet: View {
     let config: DockConfig
@@ -676,8 +675,8 @@ private struct StyleSheet: View {
                 HStack(spacing: 14) {
                     ForEach(kind.styleOptions) { option in
                         HStack(spacing: 6) {
-                            WidgetTile(kind: kind, size: .small, tile: 60, style: option.id).frame(width: 60, height: 60)
-                            WidgetTile(kind: kind, size: .medium, tile: 60, style: option.id).frame(width: 126, height: 60)
+                            WidgetTile(kind: kind, size: .small, style: option.id, tile: 60, vertical: false).frame(width: 60, height: 60)
+                            WidgetTile(kind: kind, size: .medium, style: option.id, tile: 60, vertical: false).frame(width: 126, height: 60)
                         }
                     }
                 }
@@ -685,9 +684,9 @@ private struct StyleSheet: View {
             HStack(spacing: 14) {
                 BatteryStyles(charging: false, level: 0.64)
                 BatteryStyles(charging: true, level: 0.18)
-                WidgetTile(kind: .nowPlaying, size: .wide, tile: 60, style: "cover").frame(width: 192, height: 60)
-                WidgetTile(kind: .nowPlaying, size: .wide, tile: 60, style: "record").frame(width: 192, height: 60)
-                WidgetTile(kind: .notes, size: .wide, tile: 60, style: "paper").frame(width: 192, height: 60)
+                WidgetTile(kind: .nowPlaying, size: .wide, style: "cover", tile: 60, vertical: false).frame(width: 192, height: 60)
+                WidgetTile(kind: .nowPlaying, size: .wide, style: "record", tile: 60, vertical: false).frame(width: 192, height: 60)
+                WidgetTile(kind: .notes, size: .wide, style: "paper", tile: 60, vertical: false).frame(width: 192, height: 60)
             }
         }
         .environment(\.dockLook, config.look)

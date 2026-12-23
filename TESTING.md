@@ -36,6 +36,10 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.11
+1. Pick Lagoon or Northern Lights: the light on the dock moves slowly. Settings › Docks › Appearance has a switch for it. It also stops in Low Power Mode and with Reduce Motion.
+2. Right-click the clock, calendar, weather, Pomodoro, music, notes, battery or system widget and try each style.
+
 ## Detailed checklists
 - [LagoonDock](apps/Harbor/README.md): docks, presets, previews, 91 widgets
 - [Switchboard](apps/Switchboard/README.md): 24 steps
