@@ -213,6 +213,7 @@ struct WaterBob: ViewModifier {
 final class PulledWidgets {
     static let shared = PulledWidgets()
 
+    @MainActor
     private final class Card {
         let model: PulledCardModel
         let panel: PulledPanel
