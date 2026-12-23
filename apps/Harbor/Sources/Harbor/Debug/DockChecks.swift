@@ -719,7 +719,7 @@ extension SnapshotRenderer {
         clock.put(body())
         let began = Date()
         for i in 0..<60 { clock.pull(to: CGPoint(x: 430, y: CGFloat(i) * 8)); clock.advance(1 / 60); _ = clock.outline() }
-        print("dock-check info water: \(Int(Date().timeIntervalSince(began) / 60 * 10000)) tenths of a ms a frame (debug build)")
+        print("dock-check info water: \(Int(Date().timeIntervalSince(began) / 60 * 10000)) tenths of a ms a frame")
 
         // On a real dock.
         let store = HarborStore.shared
@@ -769,7 +769,7 @@ extension SnapshotRenderer {
         let pullBegan = Date()
         await drag(clockAt, NSPoint(x: clockAt.x + 20, y: clockAt.y + 390), controller.panel, seconds: 1)
         print("dock-check info pull: \(Int(Double(pulled.debugFrames) / Date().timeIntervalSince(pullBegan))) frames a second, "
-              + "\(Int(pulled.debugWork / Double(max(1, pulled.debugFrames)) * 10000)) tenths of a ms of work in each (debug build)")
+              + "\(Int(pulled.debugWork / Double(max(1, pulled.debugFrames)) * 10000)) tenths of a ms of work in each")
         await wait(2.6)
         DockManager.debugMouse = center(3)
         await wait(1.8)

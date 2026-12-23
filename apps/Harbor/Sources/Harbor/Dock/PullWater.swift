@@ -344,7 +344,7 @@ struct PullWater {
     /// The widget is drawn as part of the water while it is near enough to touch it.
     var wetBody: Bool {
         guard let b = body else { return false }
-        return b.joined || b.gap < 60 || tails.contains { $0.onBody }
+        return b.joined || b.gap < 60 || b.shiver > 0.6 || tails.contains { $0.onBody }
     }
 
     /// A neck or a tail: where it is, and how far a place is from it.
