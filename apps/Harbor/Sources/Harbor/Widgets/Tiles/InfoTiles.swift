@@ -88,6 +88,7 @@ struct WeatherTile: View {
                     }
                 }
             }
+            .tileFill() // The sky behind reaches every edge.
             .foregroundStyle(ctx.ink.primary)
             .environment(\.tileInk, ctx.ink)
             .background {

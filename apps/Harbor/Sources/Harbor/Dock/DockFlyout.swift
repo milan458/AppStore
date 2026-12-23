@@ -17,6 +17,7 @@ final class DockFlyoutPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         animationBehavior = .none
+        sharingType = ScreenPrivacy.sharing
         ignoresMouseEvents = true
     }
 

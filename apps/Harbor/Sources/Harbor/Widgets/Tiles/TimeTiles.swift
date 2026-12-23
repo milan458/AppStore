@@ -105,7 +105,8 @@ struct ClockTile: View {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text(time)
                             .font(ctx.number(time.count > 5 ? 0.26 : (long ? 0.34 : 0.4)))
-                            .fixedSize()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                         if !w.clock24Hour && !long {
                             Text(ClockFormat.ampm(now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).fixedSize()
                         }
@@ -117,7 +118,8 @@ struct ClockTile: View {
                         Text(ClockFormat.city(for: first)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
                         Text(ClockFormat.time(now, zone: zone, h24: w.clock24Hour, seconds: false))
                             .font(ctx.number(0.24))
-                            .fixedSize()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                         Text(ClockFormat.offsetText(for: zone, at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                     }
                 }
@@ -229,10 +231,10 @@ struct ProgressTile: View {
             HStack(spacing: ctx.pad) {
                 grid(period, now).frame(width: ctx.inner * 1.25)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(period.label(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                    Text(period.label(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.65)
                     Text("\(Int(period.fraction(at: now) * 100))%").font(ctx.number(0.34)).foregroundStyle(ctx.accent)
                         .lineLimit(1).minimumScaleFactor(0.5)
-                    Text(period.remaining(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
+                    Text(period.remaining(at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1).minimumScaleFactor(0.65)
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -264,6 +266,7 @@ struct ProgressTile: View {
         }
         .font(ctx.caption)
         .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
 }
 
@@ -367,12 +370,14 @@ struct CalendarTile: View {
             ForEach(days, id: \.self) { day in
                 let today = cal.isDateInToday(day)
                 VStack(spacing: 0) {
-                    Text(day.formatted(.dateTime.weekday(.abbreviated)))
-                        .font(ctx.text(0.125, .semibold))
+                    Text(day.formatted(.dateTime.weekday(.narrow))) // Seven days share the width of two tiles.
+                        .font(ctx.text(0.14, .semibold))
                         .foregroundStyle(today ? ctx.onFill : ctx.ink.tertiary)
                         .lineLimit(1)
                     Text("\(cal.component(.day, from: day))")
-                        .font(ctx.number(0.22))
+                        .font(ctx.number(0.2))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(today ? ctx.onFill : ctx.ink.primary)
                     Circle()
                         .fill(busy.contains(day) ? (today ? ctx.onFill : ctx.accent) : Color.clear)

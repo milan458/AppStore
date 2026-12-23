@@ -45,6 +45,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        HarborStore.shared.$state
+            .map { $0.settings.hiddenFromCapture }
+            .removeDuplicates()
+            .sink { _ in
+                DispatchQueue.main.async {
+                    ScreenPrivacy.apply()
+                }
+            }
+            .store(in: &cancellables)
+
         if FormerName.carriedOver {
             // macOS treats the renamed app as a new one, so its permissions start again.
             showOnboarding()

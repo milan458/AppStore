@@ -275,7 +275,7 @@ enum SnapshotRenderer {
     }
 
     /// Waits for a recording without blocking the app, and stops a recorder that hangs.
-    private static func finish(_ film: Process, within seconds: Double) async -> Bool {
+    static func finish(_ film: Process, within seconds: Double) async -> Bool {
         let start = Date()
         while film.isRunning && Date().timeIntervalSince(start) < seconds { await wait(0.1) }
         guard film.isRunning else { return true }

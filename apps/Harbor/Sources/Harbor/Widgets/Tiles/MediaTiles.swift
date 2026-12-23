@@ -23,6 +23,7 @@ struct NowPlayingTile: View {
     var body: some View {
         if onCover {
             tile
+                .tileFill()
                 .foregroundStyle(ctx.ink.primary)
                 .environment(\.tileInk, ctx.ink)
                 .background {
@@ -78,7 +79,7 @@ struct NowPlayingTile: View {
                         HStack(spacing: 3) {
                             Image(systemName: service.isPlaying ? "waveform" : "pause")
                                 .foregroundStyle(ctx.accent)
-                            Text(service.player).foregroundStyle(ctx.ink.tertiary)
+                            Text(service.player).foregroundStyle(ctx.ink.tertiary).lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .font(ctx.caption)
                     }
@@ -93,7 +94,7 @@ struct NowPlayingTile: View {
     @ViewBuilder
     private var cover: some View {
         if isRecord {
-            RecordDisc(image: service.artwork, side: ctx.tile - ctx.pad).padding(.vertical, -ctx.pad)
+            RecordDisc(image: service.artwork, side: ctx.inner)
         } else if !onCover {
             CoverFill(image: service.artwork, artSide: ctx.inner * 0.9)
                 .frame(width: ctx.tile * 0.86 + max(0, ctx.padX - ctx.pad))
@@ -104,8 +105,8 @@ struct NowPlayingTile: View {
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(service.hasPlayer ? service.title : "Nothing playing").font(ctx.body.weight(.semibold)).lineLimit(1)
-            Text(service.hasPlayer ? service.artist : "Music or Spotify").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+            Text(service.hasPlayer ? service.title : "Nothing playing").font(ctx.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(service.hasPlayer ? service.artist : "Music or Spotify").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.75)
         }
     }
 

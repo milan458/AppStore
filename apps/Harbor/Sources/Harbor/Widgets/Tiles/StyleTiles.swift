@@ -123,14 +123,15 @@ struct MonthDots: View {
         let rows = (lead + count + 6) / 7
         let today = cal.component(.day, from: now)
         let gap = max(1.5, ctx.tile * 0.035)
-        let dot = min((ctx.inner - gap * CGFloat(rows - 1)) / CGFloat(rows), ctx.tile * 0.12)
-        HStack(spacing: ctx.pad) {
+        let dot = min((ctx.inner - gap * CGFloat(rows - 1)) / CGFloat(rows), ctx.tile * 0.11)
+        HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: -1) {
                 Text(now.formatted(.dateTime.month(.abbreviated)).uppercased()).font(ctx.caption).foregroundStyle(ctx.accent)
                 Text("\(today)").font(ctx.number(0.42, .bold))
             }
             .lineLimit(1)
-            Spacer(minLength: 0)
+            .minimumScaleFactor(0.6)
+            Spacer(minLength: ctx.pad * 0.5)
             VStack(spacing: gap) {
                 ForEach(0..<rows, id: \.self) { row in
                     HStack(spacing: gap) {
@@ -220,6 +221,9 @@ struct StatColumns: View {
                 }
             }
         }
+        // Clear of the round corners.
+        .padding(.vertical, ctx.tile * 0.05)
+        .padding(.horizontal, ctx.size == .small ? ctx.tile * 0.07 : 0)
         .tileFill()
     }
 

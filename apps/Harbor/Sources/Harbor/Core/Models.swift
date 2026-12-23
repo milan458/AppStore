@@ -440,6 +440,9 @@ struct AppSettings: Codable, Equatable {
     var toolbarOpen = false
     /// Controls the user took off the toolbar (`SystemControl` raw values).
     var toolbarHidden: [String] = []
+    // v1.11
+    /// Docks and panels stay out of screenshots and screen sharing.
+    var hiddenFromCapture = false
 
     init() {}
 
@@ -447,7 +450,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture
     }
 
     init(from decoder: Decoder) throws {
@@ -472,6 +475,7 @@ struct AppSettings: Codable, Equatable {
         widgetHoverDelay = c.value(.widgetHoverDelay, d.widgetHoverDelay)
         toolbarOpen = c.value(.toolbarOpen, d.toolbarOpen)
         toolbarHidden = c.value(.toolbarHidden, d.toolbarHidden)
+        hiddenFromCapture = c.value(.hiddenFromCapture, d.hiddenFromCapture)
     }
 }
 

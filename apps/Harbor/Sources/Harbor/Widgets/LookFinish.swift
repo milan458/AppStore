@@ -176,13 +176,13 @@ enum FinishPictures {
 
     /// Threads four points apart, over and under.
     private static func weave(_ u: Double, _ v: Double) -> (RGB, Double) {
-        let threads = 64.0
+        let threads = 128.0
         let x = u * threads
         let y = v * threads / 2
         let over = (Int(x) + Int(y)) % 2 == 0
         let across = over ? y - floor(y) : x - floor(x)
         let round = sin(across * Double.pi)
-        return round > 0.55 ? (RGB.white, (round - 0.55) * 0.62) : (RGB(hex: "#3A2E1C"), (0.55 - round) * 0.26)
+        return round > 0.55 ? (RGB.white, (round - 0.55) * 0.5) : (RGB(hex: "#3A2E1C"), (0.55 - round) * 0.2)
     }
 
     private static func brushed(_ context: CGContext, _ w: Int, _ h: Int) {

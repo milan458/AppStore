@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import ScreenCaptureKit
 import SwiftUI
 
 /// Debug builds only: checks and pictures for the v1.8 features, run by `SnapshotRenderer`.
@@ -561,24 +562,16 @@ extension SnapshotRenderer {
             check("try on: dock exists", false)
         }
         // Moving light: two pictures a moment apart differ, and nothing moves once it is switched off.
+        guard let first = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString)
+        else { return check("moving light: dock exists", false) }
+        // The strip of dock between the first icon and the top edge, from the top left of the display.
+        let strip = CGRect(x: first.minX, y: screen.frame.maxY - first.maxY - 6, width: 300, height: 5)
         func surface(_ name: String) async -> Data? {
             await shootScreen(name)
-            let file = folder.appendingPathComponent(name + ".png")
-            guard let image = NSImage(contentsOf: file), let whole = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-                  let r = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString)
-            else { return nil }
-            let scale = CGFloat(whole.width) / screen.frame.width
-            // The strip of dock between the first icon and the top edge.
-            let strip = CGRect(x: r.minX * scale, y: (screen.frame.maxY - r.maxY - 6) * scale, width: 300 * scale, height: 5 * scale)
-            guard let part = whole.cropping(to: strip) else { return nil }
-            var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(data: &bytes, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
-                                          space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
-            context.flush()
-            return Data(bytes)
+            return pixels(name, in: strip, of: screen)
         }
+        // The test Mac has Reduce Motion on, so it is told otherwise here.
+        HarborMotion.debugReduced = false
         MotionBudget.shared.refresh()
         print("dock-check info moving light allowed here: \(MotionBudget.shared.allowed)")
         for (name, moves) in [("on", true), ("off", false)] {
@@ -588,20 +581,87 @@ extension SnapshotRenderer {
             let a = await surface("moving-\(name)-1")
             await wait(3)
             let b = await surface("moving-\(name)-2")
-            check("moving light \(name)", a != nil && b != nil && (a != b) == (moves && MotionBudget.shared.allowed))
+            check("moving light \(name)", a != nil && b != nil && (a != b) == moves)
         }
+        dock.movingLight = true
+        let film = Process()
+        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        film.arguments = ["-x", "-V", "24", folder.appendingPathComponent("moving.mov").path]
+        try? film.run()
+        for name in ["Lagoon", "Northern Lights", "Monsoon", "Night Swim"] {
+            Look.named(name).apply(to: &dock)
+            store.state.docks = [dock]
+            await wait(6)
+        }
+        _ = await finish(film, within: 20)
+        HarborMotion.debugReduced = nil
+        MotionBudget.shared.refresh()
 
-        // Does this macOS still honour a window that asks not to be shared?
-        let panels = NSApp.windows.filter { $0 is DockPanel }
-        panels.forEach { $0.sharingType = .none }
-        await wait(0.6)
-        await shootScreen("sharing-none")
-        panels.forEach { $0.sharingType = .readOnly }
+        // Kept out of screenshots, and out of the screen capture that video calls use.
+        Look.named("Lagoon").apply(to: &dock)
+        store.state.docks = [dock]
+        await wait(1)
+        var shown: [Data?] = [], hidden: [Data?] = [], empty: [Data?] = []
+        func capture(_ word: String) async -> [Data?] {
+            let still = await surface("capture-\(word)-screenshot")
+            await sharedScreen("capture-\(word)-sharing")
+            return [still, pixels("capture-\(word)-sharing", in: strip, of: screen)]
+        }
+        shown = await capture("shown")
+        store.state.settings.hiddenFromCapture = true
+        await wait(1)
+        hidden = await capture("hidden")
+        store.state.settings.hiddenFromCapture = false
+        store.state.docks = []
+        await wait(1)
+        empty = await capture("empty")
+        for (i, way) in ["screenshots", "screen sharing"].enumerated() {
+            if let a = shown[i], let b = hidden[i], let c = empty[i] {
+                check("kept out of \(way)", a != c && b == c)
+            } else {
+                print("dock-check info kept out of \(way): could not be captured here")
+            }
+        }
 
         backdrop.orderOut(nil)
         store.state.settings.widgetHoverPanels = false
         store.state.docks = []
         DockManager.debugMouse = nil
+    }
+
+    /// The colours of one part of a saved picture of the display.
+    private static func pixels(_ name: String, in part: CGRect, of screen: NSScreen) -> Data? {
+        let file = folder.appendingPathComponent(name + ".png")
+        guard let image = NSImage(contentsOf: file), let whole = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let scale = CGFloat(whole.width) / screen.frame.width
+        let area = CGRect(x: part.minX * scale, y: part.minY * scale, width: part.width * scale, height: part.height * scale).integral
+        guard let cut = whole.cropping(to: area) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: cut.width * cut.height * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: &bytes, width: cut.width, height: cut.height, bitsPerComponent: 8, bytesPerRow: cut.width * 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(cut, in: CGRect(x: 0, y: 0, width: cut.width, height: cut.height))
+        context.flush()
+        return Data(bytes)
+    }
+
+    /// Saves the display as a video call would capture it.
+    private static func sharedScreen(_ name: String) async {
+        guard CGPreflightScreenCaptureAccess() else { return print("dock-check info no permission to capture the screen here") }
+        do {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let display = content.displays.first else { return }
+            let filter = SCContentFilter(display: display, excludingWindows: [])
+            let options = SCStreamConfiguration()
+            options.width = display.width
+            options.height = display.height
+            options.showsCursor = false
+            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: options)
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+        } catch {
+            print("dock-check info capture failed: \(error.localizedDescription)")
+        }
     }
 
     // MARK: Sheets

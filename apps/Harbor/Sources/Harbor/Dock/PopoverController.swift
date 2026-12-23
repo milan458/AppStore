@@ -35,6 +35,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             NSApp.activate()
         }
         p.show(relativeTo: rect, of: anchor, preferredEdge: edge)
+        host.view.window?.sharingType = ScreenPrivacy.sharing
         popover = p
         popoverOwnerID = ownerDockID
         // Colour the popover's own frame (and its arrow) to match the content.

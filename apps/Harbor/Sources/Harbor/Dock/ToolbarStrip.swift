@@ -149,6 +149,7 @@ final class ToolbarPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         animationBehavior = .none
+        sharingType = ScreenPrivacy.sharing
     }
 
     // It must never take the keyboard: its commands go to the app that has it.

@@ -61,7 +61,7 @@ struct SystemStatsTile: View {
             HStack(spacing: ctx.pad) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(label).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
-                    Text("\(Int(value * 100))%").font(ctx.number(0.3)).lineLimit(1)
+                    Text("\(Int(value * 100))%").font(ctx.number(0.3)).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .frame(width: ctx.tile * 0.78, alignment: .leading)
                 Sparkline(values: history, tint: tint, lineWidth: 1.6, fill: true, showsBackground: false)

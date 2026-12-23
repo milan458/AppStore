@@ -32,6 +32,7 @@ struct GeneralSettingsView: View {
             }
             Section("Docks") {
                 Toggle("Hide all docks", isOn: $store.state.settings.docksHidden)
+                Toggle("Keep docks out of screenshots and screen sharing", isOn: $store.state.settings.hiddenFromCapture)
                 Toggle("Clicking the frontmost app's icon hides it", isOn: $store.state.settings.clickFrontmostAppHides)
                 Toggle("Auto-hide the macOS Dock", isOn: Binding(
                     get: { SystemDock.autohide },
