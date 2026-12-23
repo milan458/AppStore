@@ -31,7 +31,7 @@ extension SnapshotRenderer {
         try? files.createDirectory(at: old.appendingPathComponent("icons"), withIntermediateDirectories: true)
         try? Data([1, 2, 3]).write(to: old.appendingPathComponent("icons/a.png"))
         var state = HarborStore.shared.state
-        guard !state.docks.isEmpty else { return check("rename: there is a dock to copy", false) }
+        if state.docks.isEmpty { state.docks = [DockConfig()] } // the sample data can be empty here
         state.docks[0].name = "Carried over"
         state.docks[0].imagePath = old.appendingPathComponent("icons/a.png").path
         let encoder = JSONEncoder()
