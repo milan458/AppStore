@@ -5,7 +5,7 @@ let package = Package(
     name: "Harbor",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Harbor", targets: ["Harbor"])
+        .executable(name: "LagoonDock", targets: ["Harbor"])
     ],
     targets: [
         .executableTarget(

@@ -27,7 +27,7 @@ struct DockItem: Codable, Identifiable, Equatable, Hashable {
     var wide: Bool = false
     /// Apps inside an app group.
     var children: [DockItem] = []
-    /// v1.1: "" (default icon), "sf:<symbol name>", or the path of an image in Harbor's icons folder.
+    /// v1.1: "" (default icon), "sf:<symbol name>", or the path of an image in LagoonDock's icons folder.
     var customIcon: String = ""
     /// v1.1: background colour for SF Symbol icons.
     var iconTint: String = "#0A84FF"
@@ -375,7 +375,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
     }
 }
 
-// MARK: - Harbor dock profiles (which Harbor docks are on)
+// MARK: - LagoonDock dock profiles (which LagoonDock docks are on)
 
 struct DockProfile: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -513,7 +513,7 @@ struct WidgetSettings: Codable, Equatable {
     // v1.4: GitHub widget. Nothing secret here: the token itself lives only in the Keychain.
     /// The connected login, or the username for public-data mode. Empty = not connected.
     var githubLogin = ""
-    /// True while a token is stored in the Keychain (so Harbor never touches the Keychain otherwise).
+    /// True while a token is stored in the Keychain (so LagoonDock never touches the Keychain otherwise).
     var githubTokenStored = false
     var githubBaseURL = "https://api.github.com"
     /// Draw the contribution grid in GitHub's green instead of the theme's accent.

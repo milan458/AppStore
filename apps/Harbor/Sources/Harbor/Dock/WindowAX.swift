@@ -86,7 +86,7 @@ enum WindowAX {
         if bool(w, kAXMinimizedAttribute) {
             AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
         }
-        // Making the app frontmost through AX works even though Harbor itself is never the active app
+        // Making the app frontmost through AX works even though LagoonDock itself is never the active app
         // (macOS 14's cooperative activation ignores activate() calls from background apps).
         AXUIElementSetAttributeValue(appElement, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         AXUIElementPerformAction(w, kAXRaiseAction as CFString)

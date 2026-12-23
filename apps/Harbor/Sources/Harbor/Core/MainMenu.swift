@@ -1,8 +1,8 @@
 import AppKit
 
-/// Harbor is a menu-bar app with no visible menu bar of its own, but AppKit still routes
+/// LagoonDock is a menu-bar app with no visible menu bar of its own, but AppKit still routes
 /// ⌘X/⌘C/⌘V/⌘A/⌘Z to text fields through the main menu's key equivalents. Without an
-/// Edit menu, pasting into Harbor's own windows and popovers does nothing.
+/// Edit menu, pasting into LagoonDock's own windows and popovers does nothing.
 enum MainMenu {
     static func install() {
         let main = NSMenu()
@@ -11,7 +11,7 @@ enum MainMenu {
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Harbor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit LagoonDock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 

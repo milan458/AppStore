@@ -13,25 +13,25 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 ## What each app needs
 | App | Accessibility | Screen Recording | Automation | Other |
 |---|---|---|---|---|
-| Harbor | To sit beside the macOS Dock; focusing windows from previews | Window previews | Music / Spotify (Now Playing), System Events | Calendar & Reminders, Microphone (Voice Memo), Desktop folder (Screenshots) |
+| LagoonDock | To sit beside the macOS Dock; focusing windows from previews | Window previews | Music / Spotify (Now Playing), System Events | Calendar & Reminders, Microphone (Voice Memo), Desktop folder (Screenshots) |
 | Switchboard | Keystrokes, Type Text, Lock, New Window / Close All, double-tap triggers | — | System Events (dark mode, Dock) | Notifications; Input Monitoring may be needed for double-tap triggers |
 | Dogear | — | — | Each browser, once | Full Disk Access (Safari import only) |
 | Vanish | Detecting closes | Window snapshots | — | — |
 
 ## Default shortcuts
-- Harbor: ⌃⌥⌘D show/hide docks · ⌃⌥⌘P cycle profiles · ⌃⌥⌘1–9 apply Dock preset · ⌃⌥⌘0 restore original Dock
+- LagoonDock: ⌃⌥⌘D show/hide docks · ⌃⌥⌘P cycle profiles · ⌃⌥⌘1–9 apply Dock preset · ⌃⌥⌘0 restore original Dock
 - Switchboard: ⌃⌥Space search all actions · ⌃⌥K keyboard navigation of the bar
 - Dogear: ⌃⌥D save current tab · ⌃⌥B launcher
 - Vanish: none (menu-bar item)
 
 ## Watch out for
-- **Harbor:** applying a Dock preset restarts the macOS Dock (`killall Dock`). An "Original Dock (backup)" preset is saved on first launch; ⌃⌥⌘0 restores it, and the menu bar has "Undo Last Dock Switch" (last 10 Docks are kept).
+- **LagoonDock:** applying a Dock preset restarts the macOS Dock (`killall Dock`). An "Original Dock (backup)" preset is saved on first launch; ⌃⌥⌘0 restores it, and the menu bar has "Undo Last Dock Switch" (last 10 Docks are kept).
 - **Vanish:** the effect starts a frame or two after the window disappears. If the GPU Disintegrate looks wrong, turn off Settings › General › "Use the GPU". "Precise ⌘W snapshots" is experimental and off by default.
 - **Dogear:** clicking "Don't Allow" on a browser prompt has to be undone in System Settings › Privacy & Security › Automation. The first v1.1 launch keeps `library-v1-backup.json`; v1 and v1.1 Macs can share a sync folder.
 - **Switchboard:** the first v1.1 launch keeps `config-v1-backup.json`.
 
 ## Detailed checklists
-- [Harbor](apps/Harbor/README.md): docks, presets, previews, 90 widgets
+- [LagoonDock](apps/Harbor/README.md): docks, presets, previews, 90 widgets
 - [Switchboard](apps/Switchboard/README.md): 24 steps
 - [Dogear](apps/Dogear/README.md): ~30 areas
 - [Vanish](apps/Vanish/README.md): 17 steps

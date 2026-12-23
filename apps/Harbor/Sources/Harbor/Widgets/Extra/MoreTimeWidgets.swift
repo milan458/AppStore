@@ -291,7 +291,7 @@ struct AlarmDetail: View {
                     }
                 }
             }
-            Text("Alarms repeat daily and ring while Harbor is running and the Mac is awake.")
+            Text("Alarms repeat daily and ring while LagoonDock is running and the Mac is awake.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 DatePicker("", selection: $time, displayedComponents: .hourAndMinute).labelsHidden()

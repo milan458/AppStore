@@ -13,11 +13,11 @@ final class HotkeyCenter {
     static let hyper = UInt32(controlKey | optionKey | cmdKey)
 
     static let descriptions: [(String, String)] = [
-        ("⌃⌥⌘D", "Show or hide all Harbor docks"),
+        ("⌃⌥⌘D", "Show or hide all docks"),
         ("⌃⌥⌘1 … 9", "Apply macOS Dock preset 1 to 9"),
         ("⌃⌥⌘0", "Restore the Original Dock backup"),
-        ("⌃⌥⌘P", "Switch to the next Harbor profile"),
-        ("⌃⌥⌘,", "Open Harbor Settings"),
+        ("⌃⌥⌘P", "Switch to the next dock profile"),
+        ("⌃⌥⌘,", "Open LagoonDock Settings"),
         ("⌃⌥⌘A", "Open Quick Add (when it's on a dock)")
     ]
 

@@ -6,7 +6,7 @@ import SwiftUI
 // (or the `tileInk` environment value inside shared components), which comes from the
 // active theme.
 
-/// The looks Harbor ships. "Dark Glass" is Milan's written spec and the default.
+/// The looks LagoonDock ships. "Dark Glass" is Milan's written spec and the default.
 enum HarborThemeID: String, Codable, CaseIterable, Identifiable {
     case darkGlass, contrast, frostedBlue, clearGlass
     // Legacy tile surfaces from v1.2 and v1.1, kept for people who liked them.

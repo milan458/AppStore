@@ -347,7 +347,7 @@ struct KeepAwakeDetail: View {
                 .foregroundStyle(on ? Color.accentColor : Color.secondary)
             Toggle("Keep the display awake", isOn: Binding(get: { toggles.isOn(.keepAwake) }, set: { toggles.setAwake($0) }))
                 .toggleStyle(.switch)
-            Text("Stops the display and the Mac from idle sleeping while Harbor is running.")
+            Text("Stops the display and the Mac from idle sleeping while LagoonDock is running.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Spacer(minLength: 0)
         }

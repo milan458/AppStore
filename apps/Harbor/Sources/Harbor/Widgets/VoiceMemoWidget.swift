@@ -11,7 +11,7 @@ struct VoiceMemo: Identifiable, Equatable {
     var name: String { url.deletingPathExtension().lastPathComponent }
 }
 
-/// Records voice memos to ~/Music/Harbor Memos and plays them back.
+/// Records voice memos to ~/Music/LagoonDock Memos and plays them back.
 @MainActor
 final class VoiceMemoStore: NSObject, ObservableObject, AVAudioPlayerDelegate {
     static let shared = VoiceMemoStore()
@@ -34,7 +34,10 @@ final class VoiceMemoStore: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var folder: URL {
         let music = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Music")
-        let dir = music.appendingPathComponent("Harbor Memos", isDirectory: true)
+        // Memos recorded under the app's former name stay where they are.
+        let former = music.appendingPathComponent("Harbor Memos", isDirectory: true)
+        if FileManager.default.fileExists(atPath: former.path) { return former }
+        let dir = music.appendingPathComponent("LagoonDock Memos", isDirectory: true)
         if !FileManager.default.fileExists(atPath: dir.path) {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
@@ -102,7 +105,7 @@ final class VoiceMemoStore: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 }
             }
         default:
-            errorText = "Allow Harbor to use the microphone in System Settings › Privacy & Security › Microphone."
+            errorText = "Allow LagoonDock to use the microphone in System Settings › Privacy & Security › Microphone."
         }
     }
 
@@ -280,7 +283,7 @@ struct VoiceMemoDetail: View {
             .frame(maxWidth: .infinity)
             Divider()
             if store.memos.isEmpty {
-                Text("No memos yet. They're saved to Music › Harbor Memos.")
+                Text("No memos yet. They're saved to Music › \(store.folder.lastPathComponent).")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

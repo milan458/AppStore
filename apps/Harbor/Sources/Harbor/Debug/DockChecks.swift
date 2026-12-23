@@ -12,6 +12,7 @@ extension SnapshotRenderer {
         }
         trashChecks(check)
         colourChecks(check)
+        renameChecks(check)
         windowChecks(check)
         check("keys: t, [ and right are found", KeySender.keyCode("t") == 17 && KeySender.keyCode("[") == 33 && KeySender.keyCode("right") == 124)
         SystemControls.shared.refresh(devices: true)
@@ -19,6 +20,32 @@ extension SnapshotRenderer {
         await liveChecks(check)
         await sheets()
         print("dock-check failures: \(failures)")
+    }
+
+    // MARK: Settings from Harbor
+
+    private static func renameChecks(_ check: (String, Bool) -> Void) {
+        let files = FileManager.default
+        let base = files.temporaryDirectory.appendingPathComponent("rename-\(ProcessInfo.processInfo.processIdentifier)")
+        let old = base.appendingPathComponent(FormerName.bundleID), new = base.appendingPathComponent(Persistence.bundleID)
+        try? files.createDirectory(at: old.appendingPathComponent("icons"), withIntermediateDirectories: true)
+        try? Data([1, 2, 3]).write(to: old.appendingPathComponent("icons/a.png"))
+        var state = HarborStore.shared.state
+        guard !state.docks.isEmpty else { return check("rename: there is a dock to copy", false) }
+        state.docks[0].name = "Carried over"
+        state.docks[0].imagePath = old.appendingPathComponent("icons/a.png").path
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try? encoder.encode(state).write(to: old.appendingPathComponent("state.json"))
+        check("rename: files are copied", FormerName.copyFiles(from: old, to: new))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let copy = (try? Data(contentsOf: new.appendingPathComponent("state.json"))).flatMap { try? decoder.decode(HarborState.self, from: $0) }
+        check("rename: docks come along", copy?.docks.count == state.docks.count && copy?.docks.first?.name == "Carried over")
+        let picture = copy?.docks.first?.imagePath ?? ""
+        check("rename: pictures point at the new folder", picture == new.appendingPathComponent("icons/a.png").path && files.fileExists(atPath: picture))
+        check("rename: Harbor's own files stay", files.fileExists(atPath: old.appendingPathComponent("state.json").path))
+        try? files.removeItem(at: base)
     }
 
     // MARK: Trash
@@ -66,11 +93,11 @@ extension SnapshotRenderer {
 
         // What this Mac's own Trash does (information only: it depends on the runner's permissions).
         unsetenv("HARBOR_TRASH_DIR")
-        let real = home.appendingPathComponent("Harbor sample.txt")
+        let real = home.appendingPathComponent("LagoonDock sample.txt")
         try? Data("x".utf8).write(to: real)
         let failed = store.add([real])
         store.reload()
-        let found = store.entries.first { $0.url.lastPathComponent.hasPrefix("Harbor sample") }
+        let found = store.entries.first { $0.url.lastPathComponent.hasPrefix("LagoonDock sample") }
         print("dock-check info real trash: failed \(failed), denied \(store.denied), full \(store.isFull), origin known \(found?.origin != nil)")
         if let found = found {
             let returned = store.putBack(found)

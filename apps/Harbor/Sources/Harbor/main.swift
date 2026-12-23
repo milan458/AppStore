@@ -9,6 +9,7 @@ MainActor.assumeIsolated {
         return
     }
     #endif
+    FormerName.carryOver() // before anything reads the settings
     let delegate = AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.accessory)

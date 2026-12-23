@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import SwiftUI
 
 // v1.8: the Mac's own controls, for the toolbar. Screen brightness, keyboard backlight, Night Shift
-// and True Tone have no public API; Harbor looks the system frameworks up at run time and leaves
+// and True Tone have no public API; LagoonDock looks the system frameworks up at run time and leaves
 // a control out when this Mac (or this macOS) doesn't have it.
 
 enum DisplayBrightness {
@@ -278,7 +278,7 @@ final class SystemControls: ObservableObject {
     }
 
     func needAccess() {
-        notice = "Allow Harbor under Accessibility to send keys to other apps."
+        notice = "Allow LagoonDock under Accessibility to send keys to other apps."
     }
 
     private func lock() {

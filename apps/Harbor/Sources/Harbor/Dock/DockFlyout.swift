@@ -20,7 +20,7 @@ final class DockFlyoutPanel: NSPanel {
         ignoresMouseEvents = true
     }
 
-    // Text fields work without switching to Harbor.
+    // Text fields work without switching to LagoonDock.
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
@@ -465,7 +465,7 @@ final class DockFlyout {
     /// Beside the tile on the dock's open side, kept on the display; the other side if there's no room.
     static func place(size: CGSize, tile: NSRect, side: AnchorSide, gap: CGFloat, screen: NSRect, visible: NSRect) -> NSRect {
         let edge: CGFloat = 8
-        // Stay below the menu bar, but don't avoid the macOS Dock: Harbor's dock may be beside it.
+        // Stay below the menu bar, but don't avoid the macOS Dock: LagoonDock's dock may be beside it.
         let area = NSRect(x: screen.minX + edge, y: screen.minY + edge, width: screen.width - edge * 2,
                           height: max(100, visible.maxY - screen.minY - edge * 2))
         var w = min(size.width, area.width)

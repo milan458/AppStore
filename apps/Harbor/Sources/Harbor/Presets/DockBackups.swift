@@ -1,7 +1,7 @@
 import Foundation
 
 /// Rolling backups of the real macOS Dock, taken before every preset switch.
-/// Stored as plists in Application Support/com.inertiaprojects.harbor/dock-backups/ (newest 10 kept).
+/// Stored as plists in Application Support/com.inertiaprojects.lagoondock/dock-backups/ (newest 10 kept).
 @MainActor
 enum DockBackups {
     struct Backup {

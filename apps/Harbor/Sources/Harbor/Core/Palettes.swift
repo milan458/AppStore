@@ -261,7 +261,7 @@ struct PictureFill: View {
 
 // MARK: - Pictures
 
-/// Pictures people choose, copied (and scaled down) into Harbor's own folder.
+/// Pictures people choose, copied (and scaled down) into LagoonDock's own folder.
 @MainActor
 enum BackgroundImages {
     private static var cache: [String: NSImage] = [:]
@@ -314,7 +314,7 @@ enum BackgroundImages {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
-    /// Returns the path of Harbor's copy.
+    /// Returns the path of LagoonDock's copy.
     static func store(_ url: URL) -> String? {
         guard let image = thumbnail(url, side: 1800),
               let data = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.88]) else { return nil }
@@ -332,7 +332,7 @@ enum BackgroundImages {
     static func choose() -> String? {
         guard let url = pickFile(prompt: "Use Picture") else { return nil }
         guard let path = store(url) else {
-            _ = Prompt.confirm(title: "Harbor can't read this picture", message: "Try a PNG, JPEG or HEIC file.", confirm: "OK")
+            _ = Prompt.confirm(title: "LagoonDock can't read this picture", message: "Try a PNG, JPEG or HEIC file.", confirm: "OK")
             return nil
         }
         return path

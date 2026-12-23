@@ -103,7 +103,7 @@ final class TogglesService: ObservableObject {
             var id: IOPMAssertionID = 0
             let result = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                                                      IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                     "Harbor Keep Awake" as CFString, &id)
+                                                     "LagoonDock Keep Awake" as CFString, &id)
             if result == kIOReturnSuccess {
                 assertionID = id
                 awake = true

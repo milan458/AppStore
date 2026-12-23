@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Debug builds only (never in the released app). With HARBOR_SNAPSHOT_DIR set, Harbor renders
+/// Debug builds only (never in the released app). With HARBOR_SNAPSHOT_DIR set, LagoonDock renders
 /// its tiles, popovers, gallery and settings to PNGs in every theme and both system
 /// appearances, then quits. CI publishes the images so the look can be checked without a Mac.
 @MainActor

@@ -38,7 +38,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
-        if !HarborStore.shared.settings.onboardingDone {
+        if FormerName.carriedOver {
+            // macOS treats the renamed app as a new one, so its permissions start again.
+            showOnboarding()
+            FormerName.explain()
+        } else if !HarborStore.shared.settings.onboardingDone {
             showOnboarding()
         }
     }
@@ -53,9 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// harbor://preset?name=Coding · harbor://profile?name=Work · harbor://toggle-docks · harbor://settings
+    /// lagoondock://preset?name=Coding · lagoondock://profile?name=Work · lagoondock://toggle-docks · lagoondock://settings
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.scheme?.lowercased() == "harbor" {
+        for url in urls where ["lagoondock", "harbor"].contains(url.scheme?.lowercased() ?? "") {
             let host = url.host?.lowercased() ?? ""
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             let name = comps?.queryItems?.first(where: { $0.name == "name" })?.value ?? ""
@@ -90,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 640),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
-            window.title = "Harbor Settings"
+            window.title = "LagoonDock Settings"
             window.titlebarAppearsTransparent = true
             window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
@@ -110,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 640),
                                   styleMask: [.titled, .closable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
-            window.title = "Welcome to Harbor"
+            window.title = "Welcome to LagoonDock"
             window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: OnboardingView(onFinish: { [weak self] in

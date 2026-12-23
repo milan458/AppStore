@@ -5,23 +5,23 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>Harbor</string>
+	<string>LagoonDock</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.inertiaprojects.harbor</string>
+	<string>com.inertiaprojects.lagoondock</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Harbor</string>
+	<string>LagoonDock</string>
 	<key>CFBundleDisplayName</key>
-	<string>Harbor</string>
+	<string>LagoonDock</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.8.0</string>
+	<string>1.9.0</string>
 	<key>CFBundleVersion</key>
-	<string>12</string>
+	<string>13</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -36,9 +36,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.inertiaprojects.harbor</string>
+			<string>com.inertiaprojects.lagoondock</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>lagoondock</string>
 				<string>harbor</string>
 			</array>
 		</dict>
@@ -47,9 +48,9 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.inertiaprojects.harbor.dock-item</string>
+			<string>com.inertiaprojects.lagoondock.dock-item</string>
 			<key>UTTypeDescription</key>
-			<string>Harbor Dock Item</string>
+			<string>LagoonDock Dock Item</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
@@ -57,24 +58,24 @@
 		</dict>
 	</array>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Harbor talks to Music, Spotify, Finder and System Events to show what is playing, empty the Trash and run quick toggles such as Dark Mode.</string>
+	<string>LagoonDock talks to Music, Spotify, Finder and System Events to show what is playing, empty the Trash and run quick toggles such as Dark Mode.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Harbor shows your upcoming events and adds the ones you type.</string>
+	<string>LagoonDock shows your upcoming events and adds the ones you type.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Harbor shows your upcoming events and adds the ones you type.</string>
+	<string>LagoonDock shows your upcoming events and adds the ones you type.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>Harbor shows and completes your reminders and adds the ones you type.</string>
+	<string>LagoonDock shows and completes your reminders and adds the ones you type.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Harbor shows and completes your reminders and adds the ones you type.</string>
+	<string>LagoonDock shows and completes your reminders and adds the ones you type.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Harbor lists your most recent downloads in the Downloads widget.</string>
+	<string>LagoonDock lists your most recent downloads in the Downloads widget.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Harbor lists your recent screenshots, which macOS saves to the Desktop by default, in the Screenshots widget.</string>
+	<string>LagoonDock lists your recent screenshots, which macOS saves to the Desktop by default, in the Screenshots widget.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Harbor lists your recent screenshots in the Screenshots widget when they are saved in your Documents folder.</string>
+	<string>LagoonDock lists your recent screenshots in the Screenshots widget when they are saved in your Documents folder.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Harbor records voice memos with the Voice Memo widget. The microphone is only used while you are recording.</string>
+	<string>LagoonDock records voice memos with the Voice Memo widget. The microphone is only used while you are recording.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Harbor shows the battery level of your AirPods, Magic Mouse and Magic Keyboard in the Bluetooth Battery widget.</string>
+	<string>LagoonDock shows the battery level of your AirPods, Magic Mouse and Magic Keyboard in the Bluetooth Battery widget.</string>
 </dict>
 </plist>

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A read-only view of one bookmark from Dogear's library (only the fields Harbor shows).
+/// A read-only view of one bookmark from Dogear's library (only the fields LagoonDock shows).
 struct DogearBookmark: Decodable, Identifiable, Equatable {
     var id: UUID
     var url: String

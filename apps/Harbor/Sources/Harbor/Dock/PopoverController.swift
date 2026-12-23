@@ -74,8 +74,8 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
-    /// v1.3: Esc always closes the popover. The local monitor covers Harbor's own windows;
-    /// the global one covers popovers opened without activating Harbor (it only receives
+    /// v1.3: Esc always closes the popover. The local monitor covers LagoonDock's own windows;
+    /// the global one covers popovers opened without activating LagoonDock (it only receives
     /// keys when Accessibility is granted, and is harmless otherwise).
     func installEscapeMonitors() {
         removeEscapeMonitors()

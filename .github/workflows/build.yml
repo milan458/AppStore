@@ -84,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="nightly-${{ matrix.app }}${{ needs.plan.outputs.suffix }}"
-          zip="dist/${{ matrix.app }}.zip"
+          zip="$(ls dist/*.zip)"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" "$zip" --prerelease --target "$GITHUB_SHA" \
             --title "${{ matrix.app }}${{ needs.plan.outputs.suffix }} (nightly, ${GITHUB_SHA::7})" \
@@ -146,7 +146,7 @@ jobs:
           swift build 2>&1 | tail -40
           export HARBOR_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" HARBOR_DATA_DIR="$RUNNER_TEMP/snapshot-data"
           mkdir -p "$HARBOR_SNAPSHOT_DIR"
-          "$(swift build --show-bin-path)/${{ matrix.app }}" > "$HARBOR_SNAPSHOT_DIR/log.txt" 2>&1 &
+          "$(swift build --show-bin-path)/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' Support/Info.plist)" > "$HARBOR_SNAPSHOT_DIR/log.txt" 2>&1 &
           pid=$!
           for i in $(seq 1 300); do kill -0 $pid 2>/dev/null || break; sleep 2; done
           kill $pid 2>/dev/null || true

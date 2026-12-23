@@ -10,13 +10,13 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section("Startup") {
-                Toggle("Open Harbor at login", isOn: $launchAtLogin)
+                Toggle("Open LagoonDock at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, value in
                         loginError = LoginItem.set(value)
                         launchAtLogin = LoginItem.isEnabled || (value && LoginItem.needsApproval)
                     }
                 if LoginItem.needsApproval {
-                    Text("Approve Harbor in System Settings › General › Login Items.")
+                    Text("Approve LagoonDock in System Settings › General › Login Items.")
                         .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                 }
                 if let error = loginError {
@@ -25,13 +25,13 @@ struct GeneralSettingsView: View {
             }
 
             Section("Docks") {
-                Toggle("Hide all Harbor docks", isOn: $store.state.settings.docksHidden)
+                Toggle("Hide all docks", isOn: $store.state.settings.docksHidden)
                 Toggle("Clicking the frontmost app's icon hides it", isOn: $store.state.settings.clickFrontmostAppHides)
                 Toggle("Auto-hide the macOS Dock", isOn: Binding(
                     get: { SystemDock.autohide },
                     set: { SystemDock.setAutohide($0) }
                 ))
-                Text("Hiding the macOS Dock gives Harbor's docks the whole bottom edge, the way a dock replacement works.")
+                Text("Hiding the macOS Dock gives LagoonDock's docks the whole bottom edge, the way a dock replacement works.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -67,8 +67,8 @@ struct GeneralSettingsView: View {
                 PreviewExclusionsEditor()
             }
 
-            Section("Harbor profiles") {
-                Text("A profile remembers which Harbor docks are switched on, so you can flip between setups such as Work and Focus.")
+            Section("Dock profiles") {
+                Text("A profile remembers which docks are switched on, so you can flip between setups such as Work and Focus.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(store.state.profiles) { profile in
                     HStack {
@@ -90,7 +90,7 @@ struct GeneralSettingsView: View {
                     }
                 }
                 Button("Save Current Docks as New Profile…") {
-                    if let name = Prompt.text(title: "New Harbor Profile", message: "Remembers which docks are on.", placeholder: "Profile name") {
+                    if let name = Prompt.text(title: "New Dock Profile", message: "Remembers which docks are on.", placeholder: "Profile name") {
                         store.saveCurrentAsProfile(named: name)
                     }
                 }
@@ -106,9 +106,9 @@ struct GeneralSettingsView: View {
             }
 
             Section("Shortcuts app & Focus") {
-                Text("Use an “Open URL” action in the Shortcuts app (for example in a Focus automation) to drive Harbor:")
+                Text("Use an “Open URL” action in the Shortcuts app (for example in a Focus automation) to drive LagoonDock:")
                     .font(.caption).foregroundStyle(.secondary)
-                ForEach(["harbor://preset?name=Coding", "harbor://profile?name=Work", "harbor://toggle-docks", "harbor://show-docks", "harbor://hide-docks"], id: \.self) { url in
+                ForEach(["lagoondock://preset?name=Coding", "lagoondock://profile?name=Work", "lagoondock://toggle-docks", "lagoondock://show-docks", "lagoondock://hide-docks"], id: \.self) { url in
                     HStack {
                         Text(url).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                         Spacer()
@@ -124,8 +124,8 @@ struct GeneralSettingsView: View {
                     Button("Export…") { exportConfig() }
                     Button("Import…") { importConfig() }
                     Spacer()
-                    Button("Reset Harbor Docks…", role: .destructive) {
-                        if Prompt.confirm(title: "Reset Harbor docks and settings?",
+                    Button("Reset Docks…", role: .destructive) {
+                        if Prompt.confirm(title: "Reset docks and settings?",
                                           message: "Docks, profiles and widget settings go back to defaults. Your macOS Dock presets, notes, clipboard and shelf are kept.",
                                           confirm: "Reset") {
                             let presets = store.state.presets
@@ -146,7 +146,7 @@ struct GeneralSettingsView: View {
     private func exportConfig() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "Harbor Setup.json"
+        panel.nameFieldStringValue = "LagoonDock Setup.json"
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let encoder = JSONEncoder()
@@ -165,10 +165,10 @@ struct GeneralSettingsView: View {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let imported = try? decoder.decode(HarborState.self, from: data) else {
-            _ = Prompt.confirm(title: "Couldn't read that file", message: "It doesn't look like a Harbor export.", confirm: "OK")
+            _ = Prompt.confirm(title: "Couldn't read that file", message: "It doesn't look like a LagoonDock export.", confirm: "OK")
             return
         }
-        guard Prompt.confirm(title: "Import this Harbor setup?",
+        guard Prompt.confirm(title: "Import this LagoonDock setup?",
                              message: "Your docks and profiles are replaced. Presets and rules from the file are added to yours.",
                              confirm: "Import") else { return }
         var next = store.state

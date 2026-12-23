@@ -304,7 +304,7 @@ struct NowPlayingDetail: View {
             if service.duration > 0 { PlayerVolume(service: service) }
             if let error = service.lastError {
                 Text(error.contains("-1743") || error.lowercased().contains("not authorized")
-                     ? "Allow Harbor to control \(service.player) in System Settings › Privacy & Security › Automation."
+                     ? "Allow LagoonDock to control \(service.player) in System Settings › Privacy & Security › Automation."
                      : error)
                     .font(.caption).foregroundStyle(HarborTheme.accentWarn).multilineTextAlignment(.center)
             }

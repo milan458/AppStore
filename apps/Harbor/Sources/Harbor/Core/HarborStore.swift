@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 
-/// Single source of truth for everything Harbor persists in state.json.
+/// Single source of truth for everything LagoonDock persists in state.json.
 @MainActor
 final class HarborStore: ObservableObject {
     static let shared = HarborStore()

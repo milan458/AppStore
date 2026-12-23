@@ -195,7 +195,7 @@ final class GitHubService: ObservableObject {
         if hasToken {
             guard let token = await loadToken() else {
                 keychainFailed = true
-                status = .failed("Harbor couldn't read its GitHub token from the Keychain. Press Refresh to try again, or disconnect and sign in again.")
+                status = .failed("LagoonDock couldn't read its GitHub token from the Keychain. Press Refresh to try again, or disconnect and sign in again.")
                 return
             }
             keychainFailed = false
@@ -331,7 +331,7 @@ final class GitHubService: ObservableObject {
         var r = URLRequest(url: url)
         r.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         r.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        r.setValue("Harbor", forHTTPHeaderField: "User-Agent")
+        r.setValue("LagoonDock", forHTTPHeaderField: "User-Agent")
         if let token = token {
             r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         }
@@ -735,7 +735,7 @@ final class GitHubService: ObservableObject {
         components.queryItems = items
         guard let url = components.url else { return }
         var r = URLRequest(url: url)
-        r.setValue("Harbor", forHTTPHeaderField: "User-Agent")
+        r.setValue("LagoonDock", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await session.data(for: r),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let image = NSImage(data: data) else { return }
@@ -766,9 +766,9 @@ final class GitHubService: ObservableObject {
                 let f = DateFormatter()
                 f.timeStyle = .short
                 f.dateStyle = .none
-                return "Rate limited by GitHub. Harbor will try again after \(f.string(from: until))."
+                return "Rate limited by GitHub. LagoonDock will try again after \(f.string(from: until))."
             }
-            return "Rate limited by GitHub. Harbor will try again shortly."
+            return "Rate limited by GitHub. LagoonDock will try again shortly."
         case .offline: return snapshot == nil ? "Offline. Nothing saved yet." : "Offline. Showing the last saved data."
         case .failed(let text): return text
         }

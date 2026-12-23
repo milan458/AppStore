@@ -59,7 +59,7 @@ struct PresetsSettingsView: View {
                         Image(systemName: "arrow.uturn.backward")
                     }
                     .buttonStyle(.borderless)
-                    .help("Undo the last Dock switch (Harbor keeps the last 10 Dock layouts)")
+                    .help("Undo the last Dock switch (LagoonDock keeps the last 10 Dock layouts)")
                 }
                 .padding(8)
             }
@@ -213,7 +213,7 @@ struct PresetEditorView: View {
                             }
                         }
                     }
-                    Picker("Harbor profile", selection: preset.harborProfileID) {
+                    Picker("Dock profile", selection: preset.harborProfileID) {
                         Text("Unchanged").tag(UUID?.none)
                         ForEach(store.state.profiles) { p in
                             Text(p.name).tag(UUID?.some(p.id))

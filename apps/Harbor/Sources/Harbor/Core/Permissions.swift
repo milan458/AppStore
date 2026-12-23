@@ -44,7 +44,7 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         case .accessibility:
             return "Focus, close and minimize windows from previews, read notification badges from the macOS Dock, and paste from clipboard history."
         case .screenRecording:
-            return "Show live thumbnails of an app's windows when you hover its icon. Harbor never records or uploads anything."
+            return "Show live thumbnails of an app's windows when you hover its icon. LagoonDock never records or uploads anything."
         case .automation:
             return "Control Music and Spotify in Now Playing, and switch Dark Mode or Dock auto-hide from Quick Toggles."
         case .calendars:
@@ -85,7 +85,7 @@ enum PermissionState {
     }
 }
 
-/// Checks and requests each macOS permission Harbor can use.
+/// Checks and requests each macOS permission LagoonDock can use.
 @MainActor
 final class PermissionCenter: ObservableObject {
     static let shared = PermissionCenter()

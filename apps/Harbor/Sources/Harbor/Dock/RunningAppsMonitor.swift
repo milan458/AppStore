@@ -8,7 +8,7 @@ final class RunningAppsMonitor: ObservableObject {
 
     @Published private(set) var apps: [NSRunningApplication] = []
     @Published private(set) var frontmostPID: pid_t = 0
-    /// The last app that was in front, other than Harbor and system pop-ups. The toolbar's commands are for it.
+    /// The last app that was in front, other than LagoonDock and system pop-ups. The toolbar's commands are for it.
     @Published private(set) var workingApp: NSRunningApplication?
     /// Fires with the bundle ID of a newly launched app (used by automation).
     let launched = PassthroughSubject<String, Never>()

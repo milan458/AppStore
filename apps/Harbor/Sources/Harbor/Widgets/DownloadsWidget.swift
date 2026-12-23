@@ -82,7 +82,7 @@ struct DownloadsDetail: View {
             }
             if service.accessDenied {
                 VStack(spacing: 8) {
-                    Text("Harbor can't read your Downloads folder.").font(.headline)
+                    Text("LagoonDock can't read your Downloads folder.").font(.headline)
                     Text("Allow it in System Settings › Privacy & Security › Files and Folders.")
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("Open Settings") {

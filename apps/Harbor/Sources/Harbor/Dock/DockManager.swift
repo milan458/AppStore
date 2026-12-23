@@ -18,7 +18,7 @@ final class DockManager {
     private(set) var menuOpen = false
 
     func start() {
-        // An app that has stopped answering must not hold Harbor up for the default six seconds.
+        // An app that has stopped answering must not hold LagoonDock up for the default six seconds.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
         HarborStore.shared.$state
             .map { state -> [DockConfig] in

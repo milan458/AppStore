@@ -1,6 +1,6 @@
-# Harbor — product spec (v1, v1.1)
+# LagoonDock — product spec (v1, v1.1)
 
-Harbor is a native macOS menu-bar app by Inertia Projects. It merges three ideas into one app:
+LagoonDock is a native macOS menu-bar app by Inertia Projects. It merges three ideas into one app:
 
 1. **Extra docks**: any number of extra docks for apps, folders, files, links and widgets, on any screen edge or floating.
 2. **A widget dock**: live, local widgets (clock, weather, stats, music, clipboard, shelf, Pomodoro…) that sit in those docks.
@@ -51,7 +51,7 @@ This is a clean-room product. Everything below comes from public pages (product 
 
 ## 2. Competitors researched
 
-| App | What it does well (public reviews) | What Harbor takes |
+| App | What it does well (public reviews) | What LagoonDock takes |
 |---|---|---|
 | **uBar 4** | Windows-style taskbar, window previews and grouping, per-display bars, unresponsive-app hint; praised for its customisation. Criticised for having no presets. | Per-display docks and a running-apps section. We add the presets that reviewers said uBar lacks. |
 | **ActiveDock 2** | Second dock that feels native, folders and *groups*, start-menu launcher, previews, deep icon/background/theme customisation. | App Group tiles; style presets (Midnight/Frost/Ocean/Sunset); native-feeling glass background. |
@@ -60,7 +60,7 @@ This is a clean-room product. Everything below comes from public pages (product 
 | **HyperDock** | Previews for the system Dock. | Confirmed the demand for previews. |
 | **Dockey** | Simple GUI for hidden Dock defaults. | The "Auto-hide the macOS Dock" switch in General. |
 
-## 3. Harbor v1 feature list
+## 3. LagoonDock v1 feature list
 
 ### 3.1 Docks (priorities 1–2)
 - Unlimited docks. Each has a name, on/off switch, items, placement, displays, appearance and behaviour.
@@ -71,21 +71,21 @@ This is a clean-room product. Everything below comes from public pages (product 
 - **Interaction**: click to launch or activate; right-click for Open/Show, Hide, Quit, Show in Finder, Remove/Keep in Dock, Make Wide, Dock Settings. Drop files on an app to open them with it, on Trash to delete, on a folder to copy, on the shelf to stash, or on the dock to add.
 - **Running apps**: indicator (dot or line), and an optional section of running unpinned apps (dock-replacement mode).
 - **Reorder** by dragging tiles on the dock, or between docks. Drop a tile on Trash to remove it. Reordering also works in Settings.
-- **"Dock on every display" template** copies the macOS Dock's apps into a Harbor dock on every screen (ExtraDock 5's headline feature).
+- **"Dock on every display" template** copies the macOS Dock's apps into a LagoonDock dock on every screen (ExtraDock 5's headline feature).
 - **Notification badges** read from the macOS Dock through Accessibility (`AXStatusLabel`).
 - **Magnification** with a smooth cosine falloff. Hover labels.
 - **Auto-hide** (reveal at the screen edge), **hide in full-screen apps**, keep above windows.
 - **Appearance**: icon size 24–112, spacing, padding, corner radius, Glass / Tinted / **Invisible** background, tint colour and strength, border, shadow, one-click style presets.
 
-### 3.2 Harbor profiles (CoolDock "dock profiles", ExtraDock "profiles")
+### 3.2 LagoonDock profiles (CoolDock "dock profiles", ExtraDock "profiles")
 - A profile is a named set of the docks that are on. Switch from the menu bar, ⌃⌥⌘P, a URL, an automation rule, or as part of a macOS Dock preset.
 
 ### 3.3 macOS Dock presets (priority 3, DockFlow)
 - A backup "Original Dock" preset is captured automatically on first launch.
 - Save the current Dock as a preset, then edit it: reorder, remove, add apps, add spacers and small spacers. Optionally restore the right side (folders and stacks).
 - Optional Dock settings per preset: auto-hide, icon size, magnification, position, recents.
-- On apply, a preset can also open apps, set the wallpaper on every display (CoolDock-style wallpapers) and switch a Harbor profile.
-- Switch from the menu bar, ⌃⌥⌘1…9, ⌃⌥⌘0 (backup), `harbor://preset?name=…` (Shortcuts and Focus automations), or rules.
+- On apply, a preset can also open apps, set the wallpaper on every display (CoolDock-style wallpapers) and switch a LagoonDock profile.
+- Switch from the menu bar, ⌃⌥⌘1…9, ⌃⌥⌘0 (backup), `lagoondock://preset?name=…` (Shortcuts and Focus automations), or rules.
 - **Automation rules**: when an app launches, when an app comes to the front, when an external display connects, when the last external display disconnects, or at a time of day on chosen weekdays. Safety: never re-apply the active preset, and wait at least 5 seconds between automatic switches.
 
 ### 3.4 Window previews (priority 4)
@@ -134,12 +134,12 @@ This is a clean-room product. Everything below comes from public pages (product 
 - Custom icons and an icon library, notch layout, collapse mode, desktop-widget mode, reserve dock space (would need private APIs or resizing other windows).
 - Per-window app filters for previews, compact list mode, sort order.
 - Import/export of dock configs (JSON is already in Application Support, so this is easy to add).
-- Focus-mode triggers without Shortcuts (no public API; v1 uses Shortcuts → `harbor://` URLs).
+- Focus-mode triggers without Shortcuts (no public API; v1 uses Shortcuts → `lagoondock://` URLs).
 - Sparkle auto-updates, Developer ID signing and notarisation, DMG packaging (CI currently ships an ad-hoc signed zip).
 
 ## 6. Architecture
 - SwiftPM executable target, SwiftUI + AppKit, no dependencies. macOS 14+.
-- `HarborStore` holds a single `HarborState` (docks, profiles, presets, rules, settings, widget settings) saved as debounced JSON at `~/Library/Application Support/com.inertiaprojects.harbor/state.json`. Widget data has its own files: `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`. Decoding is tolerant, so files from older builds still load.
+- `HarborStore` holds a single `HarborState` (docks, profiles, presets, rules, settings, widget settings) saved as debounced JSON at `~/Library/Application Support/com.inertiaprojects.lagoondock/state.json`. Widget data has its own files: `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`. Decoding is tolerant, so files from older builds still load.
 - `DockManager` diffs (dock × screen) and keeps one `DockController` per pair. Each controller owns a non-activating borderless `NSPanel` hosting `DockRootView`. Geometry (`DockMetrics`) is computed deterministically, so hover hit-testing, popover anchors and magnification never depend on SwiftUI layout feedback. A 30 Hz pointer poll drives hover, magnification, auto-hide and previews. Panels ignore mouse events outside the visible band, so the transparent headroom never blocks clicks.
 - `WindowPreviewController` (ScreenCaptureKit + AX), `BadgeService` (Dock AX tree), `SystemDock`/`PresetManager` (CFPreferences on `com.apple.dock` + `killall Dock`), `AutomationEngine`, `HotkeyCenter` (Carbon hot keys, no permission needed), `PermissionCenter`, `LoginItem` (SMAppService).
 
@@ -152,11 +152,11 @@ v1 was built without running on a Mac, so v1.1 starts with a robustness pass. Ev
 ### 7.1 Robustness fixes
 | Area | Problem in v1 | v1.1 fix |
 |---|---|---|
-| Preset apply | An empty or broken preset could wipe the Dock; missing apps became "?" tiles; nothing was verified before `killall Dock`. | Missing apps are skipped. A preset whose apps are all missing is refused. An empty preset is never applied automatically, and a manual apply asks first. After writing, Harbor checks that `CFPreferencesAppSynchronize` succeeded and reads `persistent-apps` back. If either check fails, it does not restart the Dock. |
+| Preset apply | An empty or broken preset could wipe the Dock; missing apps became "?" tiles; nothing was verified before `killall Dock`. | Missing apps are skipped. A preset whose apps are all missing is refused. An empty preset is never applied automatically, and a manual apply asks first. After writing, LagoonDock checks that `CFPreferencesAppSynchronize` succeeded and reads `persistent-apps` back. If either check fails, it does not restart the Dock. |
 | Dock restarts | Rapid applies (hotkeys, URLs, rules, the auto-hide toggle) each ran `killall Dock`. | Restarts are coalesced: at most one every 1.5 s, and the latest request wins. |
-| Undo | No way back except the first-launch backup. | Before every switch, Harbor saves the current Dock to `dock-backups/` and keeps the newest 10. **Undo Last Dock Switch** is in the menu bar and in Presets (↶). Each undo walks one step further back. |
-| Window focus from previews | Title matching beat frame matching, so the wrong window could win. With no match, a random window was raised. `openApplication` sent a "reopen" event, which can create new windows. | Frame distance decides and title breaks ties. If nothing is close (for example, the window is on another Space), Harbor activates the app instead of raising the wrong window. The app is brought forward with AX `kAXFrontmost` (cooperative activation ignores `activate()` from background apps), then the window is raised and focused, with a fallback 0.2 s later. |
-| Menus and docks | While a tile's context menu was open, the auto-hide dock faded away and window previews could pop up over the menu. | Harbor tracks top-level menus (`NSMenu.didBeginTracking`). While a menu is open, docks don't hide or collapse and previews close. |
+| Undo | No way back except the first-launch backup. | Before every switch, LagoonDock saves the current Dock to `dock-backups/` and keeps the newest 10. **Undo Last Dock Switch** is in the menu bar and in Presets (↶). Each undo walks one step further back. |
+| Window focus from previews | Title matching beat frame matching, so the wrong window could win. With no match, a random window was raised. `openApplication` sent a "reopen" event, which can create new windows. | Frame distance decides and title breaks ties. If nothing is close (for example, the window is on another Space), LagoonDock activates the app instead of raising the wrong window. The app is brought forward with AX `kAXFrontmost` (cooperative activation ignores `activate()` from background apps), then the window is raised and focused, with a fallback 0.2 s later. |
+| Menus and docks | While a tile's context menu was open, the auto-hide dock faded away and window previews could pop up over the menu. | LagoonDock tracks top-level menus (`NSMenu.didBeginTracking`). While a menu is open, docks don't hide or collapse and previews close. |
 | Previews while clicking or dragging | Previews could open while a mouse button was held, for example while dragging a tile. | Previews open only when no mouse button is down. |
 | Preview hover corridor | Moving slowly from the icon up to the previews crossed the label headroom and closed them. | The area between the tile and the preview panel counts as inside. |
 | Automation permission pill | It showed "Not asked yet" whenever System Events wasn't running. | `procNotFound` keeps the last known state. |
@@ -187,9 +187,9 @@ v1 was built without running on a Mac, so v1.1 starts with a robustness pass. Ev
 - Account-connected widgets (Milan keeps v1.x local-only).
 - Private-API features: notch layout, reserve screen space, pinning the macOS Dock to one display.
 - Photos widget (PhotoKit permission and a picker), IP address, GIF, metronome or clicker, an app-switcher widget.
-- Writing to Dogear from Harbor (pin/unpin or save the current tab). It's read-only on purpose, so Dogear stays the only writer to its files.
+- Writing to Dogear from LagoonDock (pin/unpin or save the current tab). It's read-only on purpose, so Dogear stays the only writer to its files.
 - An icon library (bundled icon packs); v1.1 supports single images and SF Symbols.
-- Signing, notarisation, Sparkle and DMG are handled by the release pipeline, not in app code. For a hardened-runtime signature, Harbor needs `com.apple.security.device.audio-input` (Voice Memo) and `com.apple.security.automation.apple-events` (Now Playing, Dark Mode toggle).
+- Signing, notarisation, Sparkle and DMG are handled by the release pipeline, not in app code. For a hardened-runtime signature, LagoonDock needs `com.apple.security.device.audio-input` (Voice Memo) and `com.apple.security.automation.apple-events` (Now Playing, Dark Mode toggle).
 
 ---
 
@@ -212,9 +212,9 @@ Driven by Milan's first test of v1.1 on a notched MacBook (and the CoolDock scre
 
 ### 8.3 Swap with the macOS Dock (CoolDock-style)
 - Behavior › **Swap with the macOS Dock** (bottom-edge docks), plus a template **+ › Replace my Dock with widgets**. The dock is centred in the macOS Dock's slot.
-- While any shown dock swaps, Harbor turns on macOS Dock auto-hide (coalesced `killall Dock`), remembering the previous value. It restores it when the last swapping dock is turned off, deleted or hidden, and on quit (synchronously, since the coalesced restart would never run after exit). SIGTERM/SIGINT/SIGHUP are routed through a normal quit.
-- Crash safety: the "swap active" flag and the previous value are stored in UserDefaults (`v12.swap.active`, `v12.swap.previousAutohide`). On the next launch Harbor adopts that state and the first dock sync keeps or restores it.
-- Pointer hits the bottom edge where the Dock reveals (inside the Dock's AX frame when Accessibility is on, anywhere along the edge otherwise): Harbor's dock slides down out of view (ease-in, 0.26 s). It slides back up 0.45 s after the pointer leaves the Dock region: the Dock's AX frame plus a margin, or the Dock's `tilesize` (+ magnification) plus 24 pt across the display. It never leaves while a popover, preview or menu of its own is open, and stays away while a mouse button is down (dragging to the Dock).
+- While any shown dock swaps, LagoonDock turns on macOS Dock auto-hide (coalesced `killall Dock`), remembering the previous value. It restores it when the last swapping dock is turned off, deleted or hidden, and on quit (synchronously, since the coalesced restart would never run after exit). SIGTERM/SIGINT/SIGHUP are routed through a normal quit.
+- Crash safety: the "swap active" flag and the previous value are stored in UserDefaults (`v12.swap.active`, `v12.swap.previousAutohide`). On the next launch LagoonDock adopts that state and the first dock sync keeps or restores it.
+- Pointer hits the bottom edge where the Dock reveals (inside the Dock's AX frame when Accessibility is on, anywhere along the edge otherwise): LagoonDock's dock slides down out of view (ease-in, 0.26 s). It slides back up 0.45 s after the pointer leaves the Dock region: the Dock's AX frame plus a margin, or the Dock's `tilesize` (+ magnification) plus 24 pt across the display. It never leaves while a popover, preview or menu of its own is open, and stays away while a mouse button is down (dragging to the Dock).
 - Swap replaces collapse and auto-hide while it's on. It only triggers while the macOS Dock is on the bottom edge (Settings warns otherwise).
 
 ### 8.4 Auto-hide slides
@@ -228,7 +228,7 @@ Driven by Milan's first test of v1.1 on a notched MacBook (and the CoolDock scre
 
 ## 9. v1.2 widget redesign
 
-Milan tested v1.1 and asked for widgets that look like the competitor's: small, dark, data-dense tiles instead of brightly coloured squares. He chose all four parts: a new tile design system, size variants per widget, a widget gallery panel, and per-widget context menus with inline settings. Clean-room: we took the *visual language and density* from CoolDock's public widget catalogue and demo video (near-black tiles, thin lighter border, sparklines, ring gauges, dot grids, round icon buttons, a gallery with search and live previews). We did not copy their layouts, icons, copy or names. All glyphs are SF Symbols, numbers use SF Pro Rounded with tabular digits, and every layout was designed for Harbor's own data sources.
+Milan tested v1.1 and asked for widgets that look like the competitor's: small, dark, data-dense tiles instead of brightly coloured squares. He chose all four parts: a new tile design system, size variants per widget, a widget gallery panel, and per-widget context menus with inline settings. Clean-room: we took the *visual language and density* from CoolDock's public widget catalogue and demo video (near-black tiles, thin lighter border, sparklines, ring gauges, dot grids, round icon buttons, a gallery with search and live previews). We did not copy their layouts, icons, copy or names. All glyphs are SF Symbols, numbers use SF Pro Rounded with tabular digits, and every layout was designed for LagoonDock's own data sources.
 
 ### 8.1 Tile design system (`Widgets/TileKit.swift`, `Widgets/WidgetCatalog.swift`)
 - **Surface:** near-black vertical gradient (white 13.5% → 7.5%), 0.8 pt border that fades from 16% to 5% white, corner radius = 30% of tile height (9–20 pt). Settings › Widgets › Tiles › Tile surface: **Dark** (default), **Glass** (macOS 26 `glassEffect`, falls back to Dark on 14–15), **Colourful** (the v1.1 gradients, kept for people who liked them).
@@ -350,8 +350,8 @@ Approximations, all deliberate:
 ### 10.6 Added
 | Widget | Behaviour |
 |---|---|
-| **Stopwatch** (Time) | Start / stop, lap, reset; state lives in `StopwatchModel` for as long as Harbor runs. Small: time + status. Medium: + start-stop. Wide: + reset and lap. Panel: big readout, Lap / Reset, Start / Stop, lap list with lap and split times. |
-| **Stocks** (Weather & Info) | Manual watchlist (`stocks.json`). **No live quotes**: no keyless source could be confirmed as reliable and permitted, and Harbor stays account-free. Add symbols and log prices by hand (last 30 kept); the tile shows the last price, the change between the last two entries and a sparkline of the entries, or "No data source" until a price is entered. |
+| **Stopwatch** (Time) | Start / stop, lap, reset; state lives in `StopwatchModel` for as long as LagoonDock runs. Small: time + status. Medium: + start-stop. Wide: + reset and lap. Panel: big readout, Lap / Reset, Start / Stop, lap list with lap and split times. |
+| **Stocks** (Weather & Info) | Manual watchlist (`stocks.json`). **No live quotes**: no keyless source could be confirmed as reliable and permitted, and LagoonDock stays account-free. Add symbols and log prices by hand (last 30 kept); the tile shows the last price, the change between the last two entries and a sparkline of the entries, or "No data source" until a price is entered. |
 | System Stats styles | Storage ring, Battery / CPU / RAM rings, Network sparkline (see 10.5). |
 
 27 widget types in total. "Analytics" and other account-based widgets stay out (local only; v1.4 adds GitHub as the first account-connected widget, see §11).
@@ -384,7 +384,7 @@ Approximations, all deliberate:
 
 ## 11. v1.4 GitHub widget (version 1.4.0, build 5)
 
-Milan asked for a GitHub widget: Harbor's first account-connected widget (27 → 28 widget types; new gallery category **Developer**). It is built on the v1.3 tile kit, reads every colour from the active theme, and adds no dependency. Clean-room: the contribution calendar is GitHub's public concept and comes from GitHub's own API; the layouts are Harbor's, the glyph is an SF Symbol (`chevron.left.forwardslash.chevron.right`), and GitHub's logo is not used.
+Milan asked for a GitHub widget: LagoonDock's first account-connected widget (27 → 28 widget types; new gallery category **Developer**). It is built on the v1.3 tile kit, reads every colour from the active theme, and adds no dependency. Clean-room: the contribution calendar is GitHub's public concept and comes from GitHub's own API; the layouts are LagoonDock's, the glyph is an SF Symbol (`chevron.left.forwardslash.chevron.right`), and GitHub's logo is not used.
 
 Files: `Widgets/GitHubModels.swift` (Keychain, cached snapshot, API reply types), `GitHubService.swift` (fetching, states), `GitHubWidget.swift` (tiles, grid), `GitHubPanel.swift` (panel, account form, Permissions row).
 
@@ -395,8 +395,8 @@ Files: `Widgets/GitHubModels.swift` (Keychain, cached snapshot, API reply types)
 - **GitHub Enterprise.** Optional API base URL (default `https://api.github.com`; Enterprise Server `https://HOST/api/v3`, whose GraphQL endpoint is derived as `https://HOST/api/graphql`). Only `https` is accepted, and it can only be changed while disconnected.
 
 ### 11.2 Token storage and privacy
-- The token is stored **only** in the macOS Keychain: generic password, service `com.inertiaprojects.harbor.github`, account `personal-access-token`, via `SecItemAdd` (login keychain; the data-protection keychain needs entitlements an unsigned build does not have). It is read off the main thread, kept in memory while Harbor runs, and never written to `state.json`, `github-cache.json`, `NSLog` or an export.
-- `state.json` holds only `githubLogin`, `githubTokenStored` (so Harbor never touches the Keychain for people who have not connected), `githubBaseURL`, `githubGreen`.
+- The token is stored **only** in the macOS Keychain: generic password, service `com.inertiaprojects.lagoondock.github`, account `personal-access-token`, via `SecItemAdd` (login keychain; the data-protection keychain needs entitlements an unsigned build does not have). It is read off the main thread, kept in memory while LagoonDock runs, and never written to `state.json`, `github-cache.json`, `NSLog` or an export.
+- `state.json` holds only `githubLogin`, `githubTokenStored` (so LagoonDock never touches the Keychain for people who have not connected), `githubBaseURL`, `githubGreen`.
 - Requests go only to the API base (Bearer token) and to the avatar URL GitHub returns (no token). An ephemeral `URLSession` with no cookie or credential storage; a task delegate refuses redirects to another host, so the token cannot follow one.
 - **Disconnect** deletes the Keychain item, `github-cache.json` and `github-avatar.png`.
 - Settings › Permissions has a **GitHub** row under *Accounts*: Connected · @login / Public data only / Not connected, with Account….
@@ -428,7 +428,7 @@ Files: `Widgets/GitHubModels.swift` (Keychain, cached snapshot, API reply types)
 | Loading, nothing cached | "Loading…" | spinner |
 | OK | data | data + "Updated …" |
 | Bad token (401) | warning glyph + "Token invalid" | banner with Account…; cached data stays |
-| Rate limited | cached data + amber dot | "Rate limited by GitHub. Harbor will try again after hh:mm." |
+| Rate limited | cached data + amber dot | "Rate limited by GitHub. LagoonDock will try again after hh:mm." |
 | Offline | cached data + amber dot ("Offline" if nothing cached) | "Offline. Showing the last saved data." |
 | Other error (403, 5xx, Keychain unreadable) | cached data + amber dot | the message |
 | Style needs a token (username-only) | key glyph + "Needs a token" | note on what a token adds |
@@ -456,9 +456,9 @@ Files: `Widgets/GitHubModels.swift` (Keychain, cached snapshot, API reply types)
 
 ---
 
-## 12. v1.5 more widgets, themed, with Harbor's own icons (version 1.5.0, build 6)
+## 12. v1.5 more widgets, themed, with LagoonDock's own icons (version 1.5.0, build 6)
 
-Milan asked for more widgets, all in the v1.3 theme, and for new icons ("clipboard, shelf and others"). Harbor goes from 28 to **90 widget types**, each in small, medium and wide. All 62 new ones are local: no accounts, and no network except the public-IP lookup, which only runs on a click.
+Milan asked for more widgets, all in the v1.3 theme, and for new icons ("clipboard, shelf and others"). LagoonDock goes from 28 to **90 widget types**, each in small, medium and wide. All 62 new ones are local: no accounts, and no network except the public-IP lookup, which only runs on a click.
 
 ### 12.1 Code
 `Widgets/Extra/WidgetKindExtra.swift` holds one metadata table (`WidgetMeta`) and the shared layouts `SimpleTile`, `GaugeTile` and `ToolTile`. The older `switch` statements fall through to it, so a new widget touches the enum case, the table row, its icon, and its tile/detail views. `ExtraShared.swift` has the shared popover rows. New gallery category: **Focus & Health**.
@@ -467,7 +467,7 @@ Milan asked for more widgets, all in the v1.3 theme, and for new icons ("clipboa
 Every new tile reads its colours and weights from `ctx.ink` / `ctx.accent`, so it follows all six themes. Accents come from the v1.3 tokens, one per category. Popovers use the theme's panel background and light/dark scheme, like the older ones.
 
 ### 12.3 Icons
-`Widgets/Icons/HarborIconData.swift` has one icon per widget type, drawn for Harbor on a 24 × 24 grid as plain shape data: a rounded outline with a soft 22% fill. `HarborIcon` draws them in the current theme colour (thinner on Clear Glass), and `HarborIcons.menuImage` makes template images for native menus. They replace SF Symbols wherever a widget is identified: tiles, popover headers, gallery, settings, empty states. SF Symbols stay for controls (play, trash, plus) and for glyphs that carry data (weather, moon phase, gallery category chips).
+`Widgets/Icons/HarborIconData.swift` has one icon per widget type, drawn for LagoonDock on a 24 × 24 grid as plain shape data: a rounded outline with a soft 22% fill. `HarborIcon` draws them in the current theme colour (thinner on Clear Glass), and `HarborIcons.menuImage` makes template images for native menus. They replace SF Symbols wherever a widget is identified: tiles, popover headers, gallery, settings, empty states. SF Symbols stay for controls (play, trash, plus) and for glyphs that carry data (weather, moon phase, gallery category chips).
 
 ### 12.4 Widgets
 
@@ -497,7 +497,7 @@ Not run on a Mac yet: compiled in CI only.
 
 ## 13. v1.6 hover panels and Quick Add (version 1.6.0, build 7)
 
-Milan shared a reel of a widget dock whose panels open on hover and asked for that behaviour in Harbor's docks. The behaviour is borrowed; layout, icons, colours and wording are Harbor's own.
+Milan shared a reel of a widget dock whose panels open on hover and asked for that behaviour in LagoonDock's docks. The behaviour is borrowed; layout, icons, colours and wording are LagoonDock's own.
 
 ### 13.1 Hover panels
 - `Dock/DockFlyout.swift` owns one transparent, display-sized panel. Inside it the visible panel animates from the tile's rect to its full size (spring, response 0.34, damping 0.80), and between widgets it keeps its frame and reshapes. Reduce Motion fades instead.
@@ -534,7 +534,7 @@ Milan asked for the watery feel of the reel: the panel is part of the dock inste
 
 ## 15. v1.8 dock basics, colours and toolbar (version 1.8.0, build 10)
 
-- **Trash** (`Dock/TrashStore.swift`): lists `~/.Trash` (Full Disk Access). The original place comes from Finder's records in `.DS_Store` (`ptbL`/`ptbN`), else from what Harbor itself moved (`trash-origins.json`). Put Back picks a free name rather than overwrite. Emptying asks, then uses Finder.
+- **Trash** (`Dock/TrashStore.swift`): lists `~/.Trash` (Full Disk Access). The original place comes from Finder's records in `.DS_Store` (`ptbL`/`ptbN`), else from what LagoonDock itself moved (`trash-origins.json`). Put Back picks a free name rather than overwrite. Emptying asks, then uses Finder.
 - **Running-apps folder and minimised windows** (`Dock/OpenApps.swift`): tiles made at run time, never saved. Minimised windows come from Accessibility once a second, off the main thread.
 - **Folder and group panels** (`Dock/FolderPanels.swift`): Quick Look, drop to copy, and a held file opens a group after 0.6 s so it can be dropped on an app inside.
 - **Big windows** (`Dock/BigWindows.swift`): once a second, the frontmost ordinary window per display. If it fills the visible frame (20 pt tolerance), the dock hides as if on auto-hide, or the window is cut to end 6 pt before the dock. An app that restores its size three times within 10 s is left alone and the dock hides. Edge docks only.

@@ -225,7 +225,7 @@ struct ScreenshotsDetail: View {
             }
             if service.accessDenied {
                 VStack(spacing: 8) {
-                    Text("Harbor can't read your screenshot folder.").font(.headline)
+                    Text("LagoonDock can't read your screenshot folder.").font(.headline)
                     Text("Allow it in System Settings › Privacy & Security › Files and Folders.")
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("Open Settings") {
@@ -239,7 +239,7 @@ struct ScreenshotsDetail: View {
                 VStack(spacing: 6) {
                     HarborIcon(kind: .screenshots, side: 40).foregroundStyle(.secondary)
                     Text("No screenshots yet").foregroundStyle(.secondary)
-                    Text("Press ⇧⌘4 to take one. Harbor watches \(service.folder.lastPathComponent).")
+                    Text("Press ⇧⌘4 to take one. LagoonDock watches \(service.folder.lastPathComponent).")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

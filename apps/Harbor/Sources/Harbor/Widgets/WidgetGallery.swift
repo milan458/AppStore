@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Floating panel that can take keyboard focus (for the search field) without activating Harbor.
+/// Floating panel that can take keyboard focus (for the search field) without activating LagoonDock.
 final class GalleryPanel: NSPanel {
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 820, height: 520),

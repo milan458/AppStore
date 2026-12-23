@@ -179,8 +179,8 @@ enum DockActions {
 
 /// Drag-to-reorder support: tiles carry their item ID with a private type.
 enum DockDrag {
-    static let typeID = "com.inertiaprojects.harbor.dock-item"
-    static let type = UTType(exportedAs: "com.inertiaprojects.harbor.dock-item", conformingTo: .data)
+    static let typeID = "com.inertiaprojects.lagoondock.dock-item"
+    static let type = UTType(exportedAs: "com.inertiaprojects.lagoondock.dock-item", conformingTo: .data)
 
     static func provider(for itemID: UUID) -> NSItemProvider {
         let provider = NSItemProvider()
@@ -192,7 +192,7 @@ enum DockDrag {
         return provider
     }
 
-    /// Returns true if the providers carried a Harbor item (and handles the move).
+    /// Returns true if the providers carried a LagoonDock item (and handles the move).
     static func handle(_ providers: [NSItemProvider], toDock dockID: UUID, near targetID: UUID?) -> Bool {
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(typeID) }) else { return false }
         _ = provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
@@ -218,7 +218,7 @@ enum DockDrag {
 }
 
 extension DockDrag {
-    /// Dropping a Harbor tile on the Trash tile removes it from its dock.
+    /// Dropping a LagoonDock tile on the Trash tile removes it from its dock.
     static func handleRemove(_ providers: [NSItemProvider]) -> Bool {
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(typeID) }) else { return false }
         _ = provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in

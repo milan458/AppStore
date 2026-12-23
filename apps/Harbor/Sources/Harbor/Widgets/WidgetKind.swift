@@ -145,7 +145,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Widgets whose popover has text fields need Harbor to become the active app.
+    /// Widgets whose popover has text fields need LagoonDock to become the active app.
     var needsKeyboard: Bool {
         switch self {
         case .notes, .converter, .emoji, .search, .clipboard, .reminders, .weather, .clock: return true

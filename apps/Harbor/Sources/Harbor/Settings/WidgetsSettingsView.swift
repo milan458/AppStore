@@ -195,7 +195,7 @@ struct WidgetsExtraSettings: View {
                     .foregroundStyle(.secondary)
             }
             Stepper("Show \(store.state.widgets.screenshotsCount) recent screenshots", value: $store.state.widgets.screenshotsCount, in: 6...60, step: 3)
-            Text("Harbor follows the folder set in the Screenshot app (⇧⌘5 › Options › Save to). On the Desktop it shows only screen captures.")
+            Text("LagoonDock follows the folder set in the Screenshot app (⇧⌘5 › Options › Save to). On the Desktop it shows only screen captures.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         Section("Currency") {

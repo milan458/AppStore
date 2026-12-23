@@ -7,7 +7,7 @@ struct AutomationSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text("Rules switch your macOS Dock preset and/or Harbor profile automatically. The macOS Dock restarts briefly when a preset applies, so Harbor never re-applies the preset that is already active and waits at least 5 seconds between switches.")
+                Text("Rules switch your macOS Dock preset and/or dock profile automatically. The macOS Dock restarts briefly when a preset applies, so LagoonDock never re-applies the preset that is already active and waits at least 5 seconds between switches.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -106,7 +106,7 @@ struct RuleEditor: View {
             Text("Don't change").tag(UUID?.none)
             ForEach(store.state.presets) { p in Text(p.name).tag(UUID?.some(p.id)) }
         }
-        Picker("Switch Harbor profile", selection: $rule.profileID) {
+        Picker("Switch dock profile", selection: $rule.profileID) {
             Text("Don't change").tag(UUID?.none)
             ForEach(store.state.profiles) { p in Text(p.name).tag(UUID?.some(p.id)) }
         }

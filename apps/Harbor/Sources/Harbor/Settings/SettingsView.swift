@@ -99,7 +99,7 @@ struct PermissionsSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Harbor is distributed outside the Mac App Store, so it can use these macOS permissions. Each one unlocks specific features; everything else works without them.")
+                Text("LagoonDock is distributed outside the Mac App Store, so it can use these macOS permissions. Each one unlocks specific features; everything else works without them.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(PermissionKind.allCases) { kind in
@@ -107,7 +107,7 @@ struct PermissionsSettingsView: View {
                 }
                 Text("Accounts").font(.system(size: 13, weight: .semibold)).padding(.top, 6)
                 GitHubPermissionRow()
-                Text("After rebuilding or updating Harbor, macOS may ask again: unsigned test builds get a new identity each time. If a switch already looks on in System Settings but Harbor says it is missing, remove Harbor from the list with − and add it again.")
+                Text("After rebuilding or updating LagoonDock, macOS may ask again: unsigned test builds get a new identity each time. If a switch already looks on in System Settings but LagoonDock says it is missing, remove LagoonDock from the list with − and add it again.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -130,7 +130,7 @@ struct AboutView: View {
                     .frame(width: 96, height: 96)
                 Image(systemName: "dock.rectangle").font(.system(size: 46, weight: .semibold)).foregroundStyle(.white)
             }
-            Text("Harbor").font(.system(size: 28, weight: .bold))
+            Text("LagoonDock").font(.system(size: 28, weight: .bold))
             Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                 .foregroundStyle(.secondary)
             Text("Extra docks on every display, live widgets, and instant macOS Dock presets.")

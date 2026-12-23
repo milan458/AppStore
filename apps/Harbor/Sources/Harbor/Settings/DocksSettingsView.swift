@@ -739,7 +739,7 @@ struct DockBehaviorEditor: View {
                     // v1.2 swap mode
                     Toggle("Swap with the macOS Dock", isOn: $dock.swapWithSystemDock)
                     if dock.swapWithSystemDock {
-                        Text("This dock takes the macOS Dock's place. Push the pointer to the bottom edge and it slides away while the macOS Dock rises; it slides back when the Dock hides. Harbor turns on Dock auto-hide for this and puts your setting back when you turn this off or quit Harbor.")
+                        Text("This dock takes the macOS Dock's place. Push the pointer to the bottom edge and it slides away while the macOS Dock rises; it slides back when the Dock hides. LagoonDock turns on Dock auto-hide for this and puts your setting back when you turn this off or quit LagoonDock.")
                             .font(.caption).foregroundStyle(.secondary)
                         if SystemDock.orientation != "bottom" {
                             Text("Your macOS Dock is on the \(SystemDock.orientation) edge. Move it to the bottom (System Settings › Desktop & Dock) for the swap to work.")
@@ -768,7 +768,7 @@ struct DockBehaviorEditor: View {
                     if dock.bigWindows == .shrinkWindow {
                         Text(AXIsProcessTrusted()
                              ? "If an app puts its window back to full size, the dock hides for that window instead."
-                             : "Harbor needs Accessibility permission to resize windows. Until then the dock hides instead.")
+                             : "LagoonDock needs Accessibility permission to resize windows. Until then the dock hides instead.")
                             .font(.caption).foregroundStyle(AXIsProcessTrusted() ? Color.secondary : HarborTheme.accentWarn)
                     }
                 }
@@ -794,12 +794,12 @@ struct DockBehaviorEditor: View {
                 }
                 Toggle("Show minimised windows", isOn: $dock.showMinimized)
                 if dock.showMinimized && !AXIsProcessTrusted() {
-                    Text("Harbor needs Accessibility permission to find minimised windows.")
+                    Text("LagoonDock needs Accessibility permission to find minimised windows.")
                         .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                 }
                 Toggle("Window previews on hover", isOn: $dock.windowPreviews)
                 if dock.windowPreviews && !CGPreflightScreenCaptureAccess() {
-                    Text("Thumbnails need Screen Recording permission. Without it Harbor lists window titles (with Accessibility).")
+                    Text("Thumbnails need Screen Recording permission. Without it LagoonDock lists window titles (with Accessibility).")
                         .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                 }
             }

@@ -24,7 +24,7 @@ final class NotesStore: ObservableObject {
 
     private init() {
         let loaded = Persistence.load([QuickNote].self, from: NotesStore.fileName) ?? []
-        notes = loaded.isEmpty ? [QuickNote(text: "Welcome to Harbor Notes\nJot anything here. Notes save automatically.")] : loaded
+        notes = loaded.isEmpty ? [QuickNote(text: "Welcome to LagoonDock Notes\nJot anything here. Notes save automatically.")] : loaded
         selectedID = notes.first?.id
     }
 

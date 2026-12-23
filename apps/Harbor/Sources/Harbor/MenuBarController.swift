@@ -10,7 +10,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "Harbor")
+            button.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "LagoonDock")
             button.image?.isTemplate = true
         }
         menu.delegate = self
@@ -26,12 +26,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         let store = HarborStore.shared
 
-        let header = NSMenuItem(title: "Harbor", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: "LagoonDock", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
 
         let hidden = store.settings.docksHidden
-        menu.addItem(item(hidden ? "Show Harbor Docks" : "Hide Harbor Docks", #selector(toggleDocks), key: "d", mods: [.control, .option, .command]))
+        menu.addItem(item(hidden ? "Show Docks" : "Hide Docks", #selector(toggleDocks), key: "d", mods: [.control, .option, .command]))
 
         // Docks
         let docksItem = NSMenuItem(title: "Docks", action: nil, keyEquivalent: "")
@@ -48,7 +48,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(docksItem)
 
         // Profiles
-        let profilesItem = NSMenuItem(title: "Harbor Profiles", action: nil, keyEquivalent: "")
+        let profilesItem = NSMenuItem(title: "Dock Profiles", action: nil, keyEquivalent: "")
         let profilesMenu = NSMenu()
         for profile in store.state.profiles {
             let i = item(profile.name, #selector(applyProfile(_:)))
@@ -90,7 +90,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(item("Permissions & Welcome…", #selector(openOnboarding)))
         menu.addItem(.separator())
-        menu.addItem(item("Quit Harbor", #selector(quit), key: "q"))
+        menu.addItem(item("Quit LagoonDock", #selector(quit), key: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "", mods: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
@@ -124,7 +124,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func saveProfile() {
-        if let name = Prompt.text(title: "Save Harbor Profile", message: "Remembers which Harbor docks are turned on.", placeholder: "Profile name") {
+        if let name = Prompt.text(title: "Save Dock Profile", message: "Remembers which docks are turned on.", placeholder: "Profile name") {
             HarborStore.shared.saveCurrentAsProfile(named: name)
         }
     }

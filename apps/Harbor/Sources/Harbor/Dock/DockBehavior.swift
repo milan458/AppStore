@@ -124,9 +124,9 @@ struct NotchHangShape: Shape {
 
 // MARK: - Swap with the macOS Dock
 
-/// Turns macOS Dock auto-hide on while any Harbor dock swaps with it, and puts the user's own
-/// setting back when the last such dock goes away or Harbor quits. A flag in UserDefaults makes this
-/// crash-safe: if Harbor dies while the swap is on, the next launch still knows the original value.
+/// Turns macOS Dock auto-hide on while any LagoonDock dock swaps with it, and puts the user's own
+/// setting back when the last such dock goes away or LagoonDock quits. A flag in UserDefaults makes this
+/// crash-safe: if LagoonDock dies while the swap is on, the next launch still knows the original value.
 @MainActor
 final class SystemDockSwap {
     static let shared = SystemDockSwap()
@@ -147,7 +147,7 @@ final class SystemDockSwap {
     func recoverOnLaunch() {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: activeKey) {
-            // Harbor quit without restoring (crash, force quit). Adopt the stored state; the first
+            // LagoonDock quit without restoring (crash, force quit). Adopt the stored state; the first
             // dock sync either keeps the swap or restores the original auto-hide value.
             isActive = true
             previousAutohide = defaults.bool(forKey: previousKey)
@@ -248,7 +248,7 @@ final class SystemDockSwap {
 
 // MARK: - A visible macOS Dock (v1.3)
 
-/// Where the macOS Dock sits while it is always visible (auto-hide off), so Harbor docks on the
+/// Where the macOS Dock sits while it is always visible (auto-hide off), so LagoonDock docks on the
 /// same edge can stay out from under it.
 @MainActor
 enum SystemDockPresence {
@@ -342,7 +342,7 @@ enum SystemDockPresence {
 
 @MainActor
 enum FullScreenDetector {
-    /// Screens (by Harbor ID) currently showing a real full-screen window on the current Space.
+    /// Screens (by LagoonDock ID) currently showing a real full-screen window on the current Space.
     /// With Accessibility: a window that covers the display and reports `AXFullScreen`.
     /// Without it: the frontmost app's window covers the display AND that display's menu bar is
     /// not on screen (big or zoomed windows leave the menu bar showing).

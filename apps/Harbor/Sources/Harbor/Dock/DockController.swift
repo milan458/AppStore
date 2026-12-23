@@ -81,7 +81,7 @@ final class DockController {
     /// Metrics with the row unpanned; `model.metrics` is this panned by `scrollOffset`.
     private var baseMetrics = DockMetrics()
     private var scrollOffset: CGFloat = 0
-    /// Swap mode: true while Harbor's dock is away so the macOS Dock can show.
+    /// Swap mode: true while LagoonDock's dock is away so the macOS Dock can show.
     private var swapHidden = false
     private var lastInSystemDock = Date.distantPast
 

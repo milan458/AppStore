@@ -107,7 +107,7 @@ struct DockLooksEditor: View {
 
     private func fromPhoto() {
         guard let url = BackgroundImages.pickFile(prompt: "Use Its Colours") else { return }
-        use(BackgroundImages.thumbnail(url, side: 240), name: url.lastPathComponent, failure: "Harbor can't read this picture.")
+        use(BackgroundImages.thumbnail(url, side: 240), name: url.lastPathComponent, failure: "LagoonDock can't read this picture.")
     }
 
     private func fromWallpaper() {

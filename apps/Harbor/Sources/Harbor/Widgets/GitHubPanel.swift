@@ -428,7 +428,7 @@ struct GitHubAccountView: View {
 
 // MARK: - Permissions page row
 
-/// GitHub is not a macOS permission, but it is the one place Harbor talks to an account,
+/// GitHub is not a macOS permission, but it is the one place LagoonDock talks to an account,
 /// so the Permissions page shows whether it is connected.
 struct GitHubPermissionRow: View {
     @ObservedObject private var service = GitHubService.shared
@@ -461,7 +461,7 @@ struct GitHubPermissionRow: View {
                         .background(Capsule().fill(color.opacity(0.18)))
                         .foregroundStyle(color)
                 }
-                Text("Optional, for the GitHub widget. Harbor sends requests only to GitHub, with your own token, which is kept in the macOS Keychain and nowhere else. Nothing goes to Inertia Projects.")
+                Text("Optional, for the GitHub widget. LagoonDock sends requests only to GitHub, with your own token, which is kept in the macOS Keychain and nowhere else. Nothing goes to Inertia Projects.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()

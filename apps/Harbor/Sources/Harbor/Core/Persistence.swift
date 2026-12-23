@@ -1,8 +1,8 @@
 import Foundation
 
-/// JSON files in ~/Library/Application Support/com.inertiaprojects.harbor/
+/// JSON files in ~/Library/Application Support/com.inertiaprojects.lagoondock/
 enum Persistence {
-    static let bundleID = "com.inertiaprojects.harbor"
+    static let bundleID = "com.inertiaprojects.lagoondock"
 
     static var directory: URL {
         #if DEBUG
@@ -32,7 +32,7 @@ enum Persistence {
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
-            NSLog("Harbor: could not decode \(name): \(error)")
+            NSLog("LagoonDock: could not decode \(name): \(error)")
             // Keep a copy of the unreadable file so nothing is silently lost.
             let backup = url(name + ".corrupt")
             try? FileManager.default.removeItem(at: backup)

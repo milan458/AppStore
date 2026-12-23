@@ -97,7 +97,7 @@ enum SystemDock {
         }
     }
 
-    /// Apps currently pinned in the macOS Dock, as Harbor dock items.
+    /// Apps currently pinned in the macOS Dock, as LagoonDock dock items.
     static func pinnedAppItems() -> [DockItem] {
         tiles(from: persistentApps)
             .filter { $0.kind == .app && $0.path.hasSuffix(".app") && FileManager.default.fileExists(atPath: $0.path) }
@@ -172,12 +172,12 @@ enum SystemDock {
         // Read back before restarting: a Dock restart with a half-written list would lose the user's layout.
         let written = persistentApps.count
         if written != entries.count {
-            NSLog("Harbor: preset write mismatch (wanted \(entries.count), read \(written)); not restarting the Dock")
+            NSLog("LagoonDock: preset write mismatch (wanted \(entries.count), read \(written)); not restarting the Dock")
             return "The Dock settings couldn't be verified after writing, so the Dock was not restarted."
         }
         restartDock()
         if missing > 0 {
-            NSLog("Harbor: skipped \(missing) missing app(s) while applying \(preset.name)")
+            NSLog("LagoonDock: skipped \(missing) missing app(s) while applying \(preset.name)")
         }
         return nil
     }
@@ -311,7 +311,7 @@ final class PresetManager: ObservableObject {
     /// Puts back the Dock as it was before the most recent switch (from the rolling backups).
     func undoLastSwitch() {
         guard let backup = DockBackups.latest() else {
-            _ = Prompt.confirm(title: "Nothing to undo", message: "Harbor keeps a backup each time it switches the Dock. None was found.", confirm: "OK")
+            _ = Prompt.confirm(title: "Nothing to undo", message: "LagoonDock keeps a backup each time it switches the Dock. None was found.", confirm: "OK")
             return
         }
         if let error = DockBackups.restore(backup) {

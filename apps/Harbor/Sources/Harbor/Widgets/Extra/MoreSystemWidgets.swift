@@ -498,7 +498,7 @@ final class AmbientModel: ObservableObject {
             self.engine = engine
             playing = true
         } catch {
-            NSLog("Harbor: ambient sound could not start: \(error)")
+            NSLog("LagoonDock: ambient sound could not start: \(error)")
         }
     }
 

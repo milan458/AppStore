@@ -2,7 +2,7 @@ import SwiftUI
 
 // v1.3 stocks watchlist.
 //
-// Harbor has no live quote source: every free quote feed we found either needs an account or
+// LagoonDock has no live quote source: every free quote feed we found either needs an account or
 // API key, or is an unofficial endpoint with no terms that allow it. So the watchlist is
 // manual. You add symbols and log prices yourself; the sparkline and the change are drawn
 // from the prices you entered. Tiles and the panel say "No data source" plainly.
@@ -168,7 +168,7 @@ struct StocksDetail: View {
             WidgetHeader(kind: .stocks)
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(HarborTheme.accentWarn)
-                Text("No data source. Harbor does not fetch quotes: free feeds need an account or key. Enter prices yourself; the chart and change come from what you enter.")
+                Text("No data source. LagoonDock does not fetch quotes: free feeds need an account or key. Enter prices yourself; the chart and change come from what you enter.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

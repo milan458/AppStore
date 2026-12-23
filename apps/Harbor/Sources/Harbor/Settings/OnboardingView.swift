@@ -18,7 +18,7 @@ struct OnboardingView: View {
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(.white)
                 }
-                Text("Welcome to Harbor").font(.system(size: 26, weight: .bold))
+                Text("Welcome to LagoonDock").font(.system(size: 26, weight: .bold))
                 Text("Extra docks, live widgets and instant macOS Dock presets.\nEach feature asks only for what it needs, and you can skip any of these.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -37,7 +37,7 @@ struct OnboardingView: View {
                             .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.08)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Open at login").font(.system(size: 13, weight: .semibold))
-                            Text("Start Harbor automatically when you log in.").font(.caption).foregroundStyle(.secondary)
+                            Text("Start LagoonDock automatically when you log in.").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Toggle("", isOn: $launchAtLogin)
@@ -59,7 +59,7 @@ struct OnboardingView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Start Using Harbor") { onFinish() }
+                Button("Start Using LagoonDock") { onFinish() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }

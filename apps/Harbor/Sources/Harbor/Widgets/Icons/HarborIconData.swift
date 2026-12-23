@@ -1,6 +1,6 @@
 import Foundation
 
-/// Harbor's own widget icons, drawn for Harbor on a 24 × 24 grid (y points down).
+/// LagoonDock's own widget icons, drawn for LagoonDock on a 24 × 24 grid (y points down).
 ///
 /// Each icon is a list of shapes separated by ";". The first character can be a layer mark:
 /// "+" outline with a soft fill, "~" soft fill only, "*" solid. No mark means outline only.

@@ -4,7 +4,7 @@ import SwiftUI
 // distance fields; a smooth minimum joins them, which is what makes the surface swell before the
 // panel breaks out, curve inwards where the two meet, and close over again when it is pulled back.
 
-/// One value following its target like a mass on a spring. Harbor integrates these itself so
+/// One value following its target like a mass on a spring. LagoonDock integrates these itself so
 /// each side of a panel can move at its own pace, and can change its mind halfway.
 struct LiquidSpring {
     var value: CGFloat = 0

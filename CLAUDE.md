@@ -4,7 +4,7 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 
 | Dir | Product | Inspired by |
 |---|---|---|
-| `apps/Harbor` | Extra docks, widget dock, dock presets | CoolDock + ExtraDock + DockFlow |
+| `apps/Harbor` | **LagoonDock** (called Harbor up to 1.8; the folder, branches and Swift module keep that name). Extra docks, widget dock, dock presets | CoolDock + ExtraDock + DockFlow |
 | `apps/Switchboard` | Menu-bar action launcher | ExtraBar |
 | `apps/Dogear` | Bookmark manager with sync | Shiori |
 | `apps/Vanish` | Window-close animations | Kapoof Pro |
@@ -15,13 +15,14 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 - Swift 6 toolchain (CI: Xcode 26.6, macOS 26.5 SDK), `swift-tools-version:5.10` (Swift 5 language mode to avoid strict-concurrency noise). Deployment target macOS 14 unless the app says otherwise; gate newer APIs with `if #available(macOS 26, *)`.
 - SwiftUI + AppKit. No third-party dependencies unless essential (prefer none — CI has no cache).
 - Persistence: JSON in `~/Library/Application Support/<bundle id>/` via Codable, or SwiftData if truly needed.
-- Bundle IDs: `com.inertiaprojects.<app lowercase>`.
+- Bundle IDs: `com.inertiaprojects.<app lowercase>` (Harbor: `com.inertiaprojects.lagoondock`).
+- Signed builds: pushing `app/<App>--signed` runs `signed.yml` (Developer ID, notarized DMG as a run artifact, nothing published). LagoonDock's downloads go in the public repo `milan458/lagoondock-releases`.
 
 ## CI loop (this workspace is Linux: you cannot compile Swift for macOS locally)
 1. Work on branch `app/<App>` (e.g. `app/Harbor`). Push with `git -c push.negotiate=true push origin app/<App>`.
 2. GitHub Actions (macos-latest) builds only that app and writes `results/<App>.md` to the `ci-results` branch, with the commit SHA, every `error:`/`warning:` line and the log tail.
 3. Read it: `git fetch --depth 1 origin ci-results && git show origin/ci-results:results/<App>.md`. Check that the `commit:` line matches your pushed SHA; a build takes about 3–8 minutes, so `sleep 240` and re-fetch until it does.
-4. Fix and repeat until PASSED. A passing build is published as GitHub prerelease `nightly-<App>` with `<App>.zip`.
+4. Fix and repeat until PASSED. A passing build is published as GitHub prerelease `nightly-<App>` with `<Name>.zip` (Harbor: `LagoonDock.zip`).
 - Push small, compile-checked increments rather than one giant push. Keep code you can't compile simple and conventional: compile errors are the main risk.
 - `ci-results` is force-updated: fetch it with `git fetch origin '+refs/heads/ci-results:refs/remotes/origin/ci-results'`. A newer push cancels the running build, which then shows as FAILED with a cut-off log.
 - Top-level code in `main.swift` must be wrapped in `MainActor.assumeIsolated` in Swift 5 mode.

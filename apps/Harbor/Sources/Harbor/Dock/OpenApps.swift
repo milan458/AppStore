@@ -17,7 +17,7 @@ extension DisplayItem {
 }
 
 extension DockActions {
-    /// Finder can't be quit for good, and Harbor is not in the list.
+    /// Finder can't be quit for good, and LagoonDock is not in the list.
     static var quittableApps: [NSRunningApplication] {
         RunningAppsMonitor.shared.apps.filter { $0.bundleIdentifier != "com.apple.finder" }
     }

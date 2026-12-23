@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// v1.1: per-item custom icons. `DockItem.customIcon` is "" (default), "sf:<symbol>", or an image path
-/// inside Application Support/com.inertiaprojects.harbor/icons/ (picked images are copied there).
+/// inside Application Support/com.inertiaprojects.lagoondock/icons/ (picked images are copied there).
 @MainActor
 enum CustomIcons {
     private static var cache: [String: NSImage] = [:]
@@ -27,7 +27,7 @@ enum CustomIcons {
         return image
     }
 
-    /// Opens a picker and copies the chosen image into Harbor's icons folder. Returns the stored value.
+    /// Opens a picker and copies the chosen image into LagoonDock's icons folder. Returns the stored value.
     static func chooseImage() -> String? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image, .icns]

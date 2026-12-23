@@ -140,7 +140,7 @@ enum Notifier {
     }
 }
 
-/// Copies a string to the clipboard and remembers that Harbor did it.
+/// Copies a string to the clipboard and remembers that LagoonDock did it.
 @MainActor
 enum Clipboard {
     static func copy(_ text: String) {

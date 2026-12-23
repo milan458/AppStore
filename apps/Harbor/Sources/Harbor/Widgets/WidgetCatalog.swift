@@ -179,7 +179,7 @@ extension WidgetKind {
         case .currency: return "Exchange rates, offline after first load"
         case .calculator: return "Last result and history"
         case .bluetooth: return "Battery rings for AirPods, mouse, keyboard"
-        case .stopwatch: return "Start, lap and reset; keeps running while Harbor is open"
+        case .stopwatch: return "Start, lap and reset; keeps running while LagoonDock is open"
         case .stocks: return "Your watchlist with sparklines (prices entered by hand)"
         case .github: return "Contribution grid, streak, pull requests to review and notifications"
         default: return extraMeta?.blurb ?? ""

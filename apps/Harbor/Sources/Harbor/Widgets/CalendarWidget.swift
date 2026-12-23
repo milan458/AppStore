@@ -255,7 +255,7 @@ struct PermissionPrompt: View {
         VStack(spacing: 8) {
             Spacer()
             Image(systemName: kind.symbol).font(.system(size: 30)).foregroundStyle(.secondary)
-            Text("Harbor needs \(kind.title) access").font(.headline)
+            Text("LagoonDock needs \(kind.title) access").font(.headline)
             Text(kind.reason).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {
                 Button("Allow…") { PermissionCenter.shared.request(kind) }

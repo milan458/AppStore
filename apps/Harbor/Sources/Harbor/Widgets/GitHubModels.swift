@@ -4,17 +4,21 @@ import Security
 // v1.4 GitHub widget: what is cached on disk, and where the token lives.
 //
 // The personal access token is stored ONLY in the macOS Keychain (service
-// "com.inertiaprojects.harbor.github"). It is never written to state.json, to
+// "com.inertiaprojects.lagoondock.github"). It is never written to state.json, to
 // github-cache.json, to logs or to an export. Everything in this file that is Codable is
 // safe to write to disk.
 
 // MARK: - Keychain
 
 enum GitHubKeychain {
-    static let service = "com.inertiaprojects.harbor.github"
+    static let service = "com.inertiaprojects.lagoondock.github"
+    /// Where the token was kept while the app was called Harbor.
+    private static let formerService = "com.inertiaprojects.harbor.github"
     static let account = "personal-access-token"
 
-    private static var baseQuery: [String: Any] {
+    private static var baseQuery: [String: Any] { item(service) }
+
+    private static func item(_ service: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -27,15 +31,22 @@ enum GitHubKeychain {
     static func save(_ token: String) -> OSStatus {
         _ = SecItemDelete(baseQuery as CFDictionary)
         var query = baseQuery
-        query[kSecAttrLabel as String] = "Harbor: GitHub token"
+        query[kSecAttrLabel as String] = "LagoonDock: GitHub token"
         query[kSecValueData as String] = Data(token.utf8)
         return SecItemAdd(query as CFDictionary, nil)
     }
 
-    /// Reads the token. macOS may ask for permission after Harbor is rebuilt or updated,
+    /// Reads the token. macOS may ask for permission after LagoonDock is rebuilt or updated,
     /// so callers do this off the main thread.
     static func read() -> String? {
-        var query = baseQuery
+        if let token = read(service) { return token }
+        guard let token = read(formerService) else { return nil }
+        save(token)
+        return token
+    }
+
+    private static func read(_ service: String) -> String? {
+        var query = item(service)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
@@ -47,7 +58,8 @@ enum GitHubKeychain {
 
     @discardableResult
     static func delete() -> OSStatus {
-        SecItemDelete(baseQuery as CFDictionary)
+        _ = SecItemDelete(item(formerService) as CFDictionary)
+        return SecItemDelete(baseQuery as CFDictionary)
     }
 }
 
@@ -225,7 +237,7 @@ struct GitHubSnapshot: Codable, Equatable {
     }
 }
 
-// MARK: - API replies (only the fields Harbor reads)
+// MARK: - API replies (only the fields LagoonDock reads)
 
 struct GitHubUserReply: Decodable {
     var login: String

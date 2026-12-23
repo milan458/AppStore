@@ -159,7 +159,7 @@ enum Shell {
 
 enum AppleScriptRunner {
     /// NSAppleScript is not thread-safe, so every script runs on one serial queue.
-    static let queue = DispatchQueue(label: "com.inertiaprojects.harbor.applescript", qos: .userInitiated)
+    static let queue = DispatchQueue(label: "com.inertiaprojects.lagoondock.applescript", qos: .userInitiated)
 
     /// Runs AppleScript on the script queue and returns the string result on the main queue.
     static func run(_ source: String, completion: ((String?, String?) -> Void)? = nil) {

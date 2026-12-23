@@ -161,7 +161,7 @@ struct QuickAddField: View {
             }
             if !QuickAddModel.allowed(d.kind) {
                 HStack(spacing: 6) {
-                    Text("Harbor needs \(d.kind == .event ? "Calendars" : "Reminders") access to save this.")
+                    Text("LagoonDock needs \(d.kind == .event ? "Calendars" : "Reminders") access to save this.")
                         .font(.caption).foregroundStyle(HarborTheme.accentWarn)
                     Spacer(minLength: 0)
                     Button("Allow…") { PermissionCenter.shared.request(d.kind == .event ? .calendars : .reminders) }

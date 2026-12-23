@@ -1,17 +1,17 @@
-# Harbor
+# LagoonDock
 
 Extra docks on every display, a library of live widgets (all local, except the optional GitHub widget), and instant macOS Dock presets, all in one menu-bar app by Inertia Projects.
 
 - **Product spec, research and scope:** [SPEC.md](SPEC.md)
-- **Bundle ID:** `com.inertiaprojects.harbor`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
-- **Version:** 1.8.0 (build 10). v1.8 Trash, folders, big windows, colours and toolbar: [SPEC.md §15](SPEC.md#15-v18-dock-basics-colours-and-toolbar-version-180-build-10). v1.7 liquid panels: [SPEC.md §14](SPEC.md#14-v17-liquid-panels-version-170-build-8). v1.6 hover panels and Quick Add: [SPEC.md §13](SPEC.md#13-v16-hover-panels-and-quick-add-version-160-build-7). v1.5 widgets and icons: [SPEC.md §12](SPEC.md#12-v15-more-widgets-themed-with-harbors-own-icons-version-150-build-6). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
-- **Data:** `~/Library/Application Support/com.inertiaprojects.harbor/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`; v1.4 adds `github-cache.json` and `github-avatar.png`, never the token). Voice memos go to `~/Music/Harbor Memos/`.
+- **Bundle ID:** `com.inertiaprojects.lagoondock`. Requires macOS 14 Sonoma or later. Direct download (no sandbox).
+- **Version:** 1.9.0 (build 13). v1.9 renames Harbor to LagoonDock; the first launch copies Harbor's settings. v1.8 Trash, folders, big windows, colours and toolbar: [SPEC.md §15](SPEC.md#15-v18-dock-basics-colours-and-toolbar-version-180-build-10). v1.7 liquid panels: [SPEC.md §14](SPEC.md#14-v17-liquid-panels-version-170-build-8). v1.6 hover panels and Quick Add: [SPEC.md §13](SPEC.md#13-v16-hover-panels-and-quick-add-version-160-build-7). v1.5 widgets and icons: [SPEC.md §12](SPEC.md#12-v15-more-widgets-themed-with-harbors-own-icons-version-150-build-6). v1.4 GitHub widget: [SPEC.md §11](SPEC.md#11-v14-github-widget-version-140-build-5). v1.3 design tokens, themes and widget magnification: [SPEC.md §10](SPEC.md#10-v13-design-tokens-version-130-build-4). What changed in v1.1: [SPEC.md §7](SPEC.md#7-v11-version-110-build-2). v1.2 dock behaviour: [SPEC.md §8](SPEC.md#8-v12-dock-behaviour-version-120-build-3).
+- **Data:** `~/Library/Application Support/com.inertiaprojects.lagoondock/` (`state.json`, `clipboard.json`, `notes.json`, `shelf.json`, `water.json`, `pomodoro.json`, `colors.json`, `emoji-recent.json`; v1.1 adds `currency-rates.json`, `calculator.json`, `dock-backups/`, `icons/`; v1.4 adds `github-cache.json` and `github-avatar.png`, never the token). Voice memos go to `~/Music/Harbor Memos/`.
 
 ## Build
-CI builds a universal binary with `swift build -c release` and wraps it with `scripts/bundle-app.sh Harbor`. A green build is published as the GitHub prerelease **`nightly-Harbor`** (`Harbor.zip`). Locally on a Mac:
+CI builds a universal binary with `swift build -c release` and wraps it with `scripts/bundle-app.sh Harbor`. A green build is published as the GitHub prerelease **`nightly-Harbor`** (`LagoonDock.zip`). Locally on a Mac:
 
 ```sh
-cd apps/Harbor && swift build -c release && cd ../.. && scripts/bundle-app.sh Harbor && open dist/Harbor.app
+cd apps/Harbor && swift build -c release && cd ../.. && scripts/bundle-app.sh Harbor && open dist/LagoonDock.app
 ```
 
 ---
@@ -19,10 +19,10 @@ cd apps/Harbor && swift build -c release && cd ../.. && scripts/bundle-app.sh Ha
 ## Morning test checklist
 
 ### 0. Install
-1. Download `Harbor.zip` from the `nightly-Harbor` prerelease, unzip it, and move `Harbor.app` to `/Applications`. Use /Applications, not Downloads: login items and permissions are more reliable there.
+1. Download `LagoonDock.zip` from the `nightly-Harbor` prerelease, unzip it, and move `LagoonDock.app` to `/Applications`. Use /Applications, not Downloads: login items and permissions are more reliable there.
 2. **Right-click › Open** the first time. The build is ad-hoc signed, so Gatekeeper warns.
-   If macOS says it is "damaged", run `xattr -dr com.apple.quarantine /Applications/Harbor.app`.
-3. A dock icon appears in the **menu bar** (Harbor has no Dock icon). The **Welcome** window opens.
+   If macOS says it is "damaged", run `xattr -dr com.apple.quarantine /Applications/LagoonDock.app`.
+3. A dock icon appears in the **menu bar** (LagoonDock has no Dock icon). The **Welcome** window opens.
 
 ### 1. Permissions (Welcome window, or menu bar › Permissions & Welcome…)
 Grant each one and watch its pill turn green. The window refreshes on its own.
@@ -30,14 +30,14 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 | Permission | Grant it to test |
 |---|---|
 | Accessibility | window focus/close/minimize from previews, notification badges, paste-on-click in Clipboard |
-| Screen Recording | window preview thumbnails (macOS may ask you to quit and reopen Harbor) |
+| Screen Recording | window preview thumbnails (macOS may ask you to quit and reopen LagoonDock) |
 | Automation | Now Playing (Music/Spotify) and the Dark Mode toggle. Prompts appear on first use. |
 | Calendars / Reminders | Calendar and Reminders widgets |
 | Notifications | Pomodoro end and water reminders |
 | Microphone (v1.1) | Voice Memo widget; asked on the first recording |
 | Open at login | switch in Welcome or General |
 
-> Each new nightly build is a new ad-hoc identity, so macOS may forget Accessibility and Screen Recording. If Harbor says a permission is missing but System Settings shows it on, remove Harbor from that list with **−** and add it again.
+> Each new nightly build is a new ad-hoc identity, so macOS may forget Accessibility and Screen Recording. If LagoonDock says a permission is missing but System Settings shows it on, remove LagoonDock from that list with **−** and add it again.
 
 ### 2. Docks (priorities 1–2)
 - [ ] On first launch, a **"Widgets"** dock sits bottom-left beside the macOS Dock. A second **"Apps"** dock (right edge, vertical) exists but is off. Turn it on from menu bar › Docks › Apps.
@@ -46,22 +46,22 @@ Grant each one and watch its pill turn green. The window refreshes on its own.
 - [ ] Drag apps, files or folders from Finder **onto the dock** to add them. Drop a file **on an app icon** to open it with that app. Drop on **Trash** to delete it.
 - [ ] Click the **Downloads** folder tile to open a pop-up grid. Drag a file out of it.
 - [ ] Settings › Docks: create a **floating** dock (+ › Floating dock), then drag it by its rim. Try **Vertical layout**.
-- [ ] Settings › Docks › + › **Dock on every display (apps)**: copies your macOS Dock apps into a Harbor dock shown on every screen, with running apps (ExtraDock-style). Pair it with General › "Auto-hide the macOS Dock".
-- [ ] Drag a tile along the dock to **reorder** it, or onto another Harbor dock to move it there. Drop a tile on the **Trash** tile to remove it.
+- [ ] Settings › Docks › + › **Dock on every display (apps)**: copies your macOS Dock apps into a LagoonDock dock shown on every screen, with running apps (ExtraDock-style). Pair it with General › "Auto-hide the macOS Dock".
+- [ ] Drag a tile along the dock to **reorder** it, or onto another LagoonDock dock to move it there. Drop a tile on the **Trash** tile to remove it.
 - [ ] Settings › Docks › Position › **Show on: Every display** with an external monitor connected: one dock per screen. Unplug and replug: docks follow. Try **Chosen displays**.
 - [ ] Appearance: icon size, Glass/Tinted/**Invisible**, tint colour, the style buttons (Midnight/Frost/Ocean/Sunset), running indicator dot/line.
-- [ ] Behavior: **Auto-hide** (push the mouse to that screen edge to reveal it), **Show running apps** (the Apps dock acts as a dock replacement), hide in full screen (open any app full screen: Harbor docks vanish).
+- [ ] Behavior: **Auto-hide** (push the mouse to that screen edge to reveal it), **Show running apps** (the Apps dock acts as a dock replacement), hide in full screen (open any app full screen: LagoonDock docks vanish).
 - [ ] App Group: Items › Add Item › App Group › Add Apps…; click the group tile in the dock.
-- [ ] Profiles: menu bar › Harbor Profiles › switch between "Widgets only" and "Everything". **⌃⌥⌘P** cycles. **⌃⌥⌘D** hides or shows all docks.
-- [ ] Badges: with Accessibility on, an app showing a red badge in the macOS Dock (Mail/Messages) also shows it in Harbor.
+- [ ] Profiles: menu bar › LagoonDock Profiles › switch between "Widgets only" and "Everything". **⌃⌥⌘P** cycles. **⌃⌥⌘D** hides or shows all docks.
+- [ ] Badges: with Accessibility on, an app showing a red badge in the macOS Dock (Mail/Messages) also shows it in LagoonDock.
 
 ### 3. macOS Dock presets (priority 3)
 - [ ] Settings › macOS Dock Presets shows **"Original Dock (backup)"**, captured at first launch.
 - [ ] Rearrange the real Dock, then press **+** to save it as "Coding". Change the Dock again and save "Meetings".
 - [ ] Menu bar › click a preset (or **⌃⌥⌘1/2/3**): the Dock restarts with that layout. **⌃⌥⌘0** restores the backup.
-- [ ] Edit a preset: remove/reorder apps, **Add Spacer**, Add Apps…, "Apply these Dock settings too" (auto-hide/size/position), "Open apps" on apply, wallpaper, Harbor profile.
+- [ ] Edit a preset: remove/reorder apps, **Add Spacer**, Add Apps…, "Apply these Dock settings too" (auto-hide/size/position), "Open apps" on apply, wallpaper, LagoonDock profile.
 - [ ] Settings › Automation › Add Rule: "When an app launches" + Xcode (or any app) → preset "Coding". Launch the app and the Dock switches once.
-- [ ] Shortcuts app: an "Open URL" action with `harbor://preset?name=Coding` switches the preset. It can be attached to a Focus automation.
+- [ ] Shortcuts app: an "Open URL" action with `lagoondock://preset?name=Coding` switches the preset. It can be attached to a Focus automation.
 
 ### 4. Window previews (priority 4)
 - [ ] With Screen Recording on, hover a running app with several windows (Finder, Safari) for about ½ s to see thumbnail cards.
@@ -90,13 +90,13 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 **Robustness (please try to break these)**
 - [ ] Switch presets quickly with ⌃⌥⌘1, ⌃⌥⌘2, ⌃⌥⌘1. The Dock should restart at most about once every 1.5 s and end on the last preset.
 - [ ] Menu bar › **Undo Last Dock Switch** (or ↶ in Settings › macOS Dock Presets) puts back the Dock as it was before the last switch. Undo again to go one more step back.
-- [ ] Edit a preset, remove every app, and apply it. Harbor asks first. Rules never apply an empty preset.
+- [ ] Edit a preset, remove every app, and apply it. LagoonDock asks first. Rules never apply an empty preset.
 - [ ] Right-click a tile on an **auto-hide** dock and wait with the menu open. The dock must stay visible, and no window preview should appear over the menu.
 - [ ] Hover Safari or Finder with several windows, move **slowly** up into the previews (they must stay open), then click a card. **That exact window** must come to the front, including when two windows have the same title.
 - [ ] Click a card for a minimized window: it un-minimizes and comes to the front.
 
 **Widgets**
-- [ ] **Screenshots**: take one with ⇧⌘4. Within about 10 s it appears in the tile and the panel. Click a thumbnail for Quick Look (← → to browse), double-click to open it, drag one into Mail or Messages, and right-click › Copy Image, then paste. If you changed the save location in ⇧⌘5 › Options, Harbor follows it. Allow Desktop access when macOS asks.
+- [ ] **Screenshots**: take one with ⇧⌘4. Within about 10 s it appears in the tile and the panel. Click a thumbnail for Quick Look (← → to browse), double-click to open it, drag one into Mail or Messages, and right-click › Copy Image, then paste. If you changed the save location in ⇧⌘5 › Options, LagoonDock follows it. Allow Desktop access when macOS asks.
 - [ ] **Voice Memo**: click the red button. Allow the microphone, speak, and watch the level ring and timer. Stop, then play the memo back. Right-click › Rename, Show in Finder (`~/Music/Harbor Memos`). Close the popover while recording: the tile keeps a pulsing red dot.
 - [ ] **Bookmarks**: with Dogear installed and some bookmarks pinned, the panel shows Pinned and Recent, plus search. Click one to open it in the browser. Without Dogear, the panel explains what the widget is for.
 - [ ] **Currency**: rates load (the footer shows the ECB date). Change from/to, type an amount, swap, copy. Turn Wi-Fi off and reopen: it still converts and says it's showing saved rates. Edit the quick list in Settings › Widgets › Currency.
@@ -133,8 +133,8 @@ Add the new widgets from Settings › Docks › Items › Add Widget, or from Se
 - [ ] Docks › + › **Replace my Dock with widgets**. The macOS Dock restarts with auto-hide on, and the widget dock sits centred in its place.
 - [ ] Push the pointer to the bottom edge under the dock: the widget dock slides down and the macOS Dock rises. Use the Dock, then move the pointer up: the Dock hides and the widget dock slides back up about ½ s later.
 - [ ] Drag a file to the macOS Dock while it's up: the widget dock stays away until the drag ends.
-- [ ] Turn **Swap with the macOS Dock** off (Behavior tab): macOS Dock auto-hide goes back to how it was. Turn it on again, then **Quit Harbor** from the menu bar: Dock auto-hide is restored.
-- [ ] Crash test: with swap on, run `killall -9 Harbor` in Terminal (the Dock stays auto-hidden), then relaunch Harbor and turn swap off (or delete the dock): auto-hide goes back to your original setting.
+- [ ] Turn **Swap with the macOS Dock** off (Behavior tab): macOS Dock auto-hide goes back to how it was. Turn it on again, then **Quit LagoonDock** from the menu bar: Dock auto-hide is restored.
+- [ ] Crash test: with swap on, run `killall -9 LagoonDock` in Terminal (the Dock stays auto-hidden), then relaunch LagoonDock and turn swap off (or delete the dock): auto-hide goes back to your original setting.
 - [ ] Menu bar › hide all docks (⌃⌥⌘D) while swapping: macOS Dock auto-hide is restored; show them again and it's turned back on.
 
 **Sliding auto-hide**
@@ -176,7 +176,7 @@ Open the Widget Gallery (the **+** tile). There is a new category chip, **Focus 
 - [ ] **Productivity**: Counter (click the small tile to add one; medium has − and +), To-Do (add, tick on the tile, Clear Done), Metronome (Start ticks; the slider changes tempo while running).
 - [ ] **Utilities**: Password Generator (length and options regenerate it), QR Code (type a link, scan it with a phone, Copy Image pastes into Preview), Text Tools, Randomizer, Lorem Ipsum.
 - [ ] **Developer**: Unix Time (paste a timestamp in seconds or milliseconds), Hash (check "abc" → MD5 `900150983cd24fb0d6963f7d28e17f72`), JSON Formatter (Pretty, Minify, an error line for bad JSON), Number Base (255 decimal → FF), Encode / Decode (Base64 and URL round-trip).
-- [ ] **Icons**: Clipboard, Shelf and every other widget show Harbor's own icons on tiles, in popover headers, in the gallery and in Settings › Docks › Add Widget. They are crisp at small and large tile sizes.
+- [ ] **Icons**: Clipboard, Shelf and every other widget show LagoonDock's own icons on tiles, in popover headers, in the gallery and in Settings › Docks › Add Widget. They are crisp at small and large tile sizes.
 - [ ] **Theme**: switch through all six themes in Settings › Widgets. The new tiles follow each one, and all text stays readable.
 - [ ] **Second batch, time**: Time Tracker (play one project, start another; only one runs), Alarm (set one a minute ahead; it rings until Stop), Date Calculator, Meeting Planner (add Berlin, drag the slider).
 - [ ] **Second batch, productivity and health**: Snippets (click on the medium tile, paste elsewhere), Goals, Journal, Flashcards, Expenses, Mood, Sleep Calculator, Fasting Timer, Intervals (sounds between phases), Caffeine.
@@ -235,9 +235,9 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - [ ] Right-click › Set Interval… opens the small Customize popover with the same presets, a stepper and Reset Today.
 
 **New widgets and styles**
-- [ ] **Stopwatch**: add it from the gallery. Medium / wide have start-stop (and reset, lap) buttons on the tile; the panel has Start / Stop, Lap / Reset and the lap list. Close the panel: it keeps counting. It resets when Harbor quits.
+- [ ] **Stopwatch**: add it from the gallery. Medium / wide have start-stop (and reset, lap) buttons on the tile; the panel has Start / Stop, Lap / Reset and the lap list. Close the panel: it keeps counting. It resets when LagoonDock quits.
 - [ ] **System Stats › Style**: Overview (as before), CPU, RAM, Storage, Battery, Network. Small shows a ring (Network: a sparkline with the download rate); medium shows the value with a sparkline (CPU, RAM, Network) or a ring with one line of detail (Storage: free space; Battery: charging or not).
-- [ ] **Stocks**: the tile says "Add symbols". Click it, add `AAPL`: the tile shows the symbol with **No data source**. Type a price and press Return a few times: the tile shows the last price, the change between the last two entries, and a sparkline of what you entered. The panel states plainly that Harbor fetches no quotes.
+- [ ] **Stocks**: the tile says "Add symbols". Click it, add `AAPL`: the tile shows the symbol with **No data source**. Type a price and press Return a few times: the tile shows the last price, the change between the last two entries, and a sparkline of what you entered. The panel states plainly that LagoonDock fetches no quotes.
 
 **Themes (Settings › Widgets › Theme)**
 - [ ] Each theme card shows a small live preview. Clicking one restyles every tile at once, plus popovers, the gallery and every dock set to Match Theme.
@@ -249,10 +249,10 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - [ ] In each theme, check Drink Water, Pomodoro (medium), System Stats (wide), Calendar (week strip), Quick Toggles and Weather: text is readable and no control disappears into the tile.
 
 **Never under the macOS Dock**
-- [ ] macOS Dock at the bottom with **auto-hide off**; a bottom Harbor dock, alignment **Center**: the Harbor dock sits just **above** the macOS Dock, not behind it, even with "Stay clear of the macOS Dock and menu bar" off. Turn Dock auto-hide **on** (System Settings › Desktop & Dock): within a second or two the Harbor dock moves down to the screen edge. Turn it off again: it moves back up.
-- [ ] Change the macOS Dock's size or magnification: the Harbor dock follows within a couple of seconds.
+- [ ] macOS Dock at the bottom with **auto-hide off**; a bottom LagoonDock dock, alignment **Center**: the LagoonDock dock sits just **above** the macOS Dock, not behind it, even with "Stay clear of the macOS Dock and menu bar" off. Turn Dock auto-hide **on** (System Settings › Desktop & Dock): within a second or two the LagoonDock dock moves down to the screen edge. Turn it off again: it moves back up.
+- [ ] Change the macOS Dock's size or magnification: the LagoonDock dock follows within a couple of seconds.
 - [ ] Docks › Position › **When the macOS Dock is visible**: *Sit beside it* (with Accessibility on, a short dock moves left or right of the Dock on the bottom edge; without room it sits above), *Allow overlap* (the old behaviour).
-- [ ] Move the macOS Dock to the left or right with a Harbor dock on that edge: the Harbor dock sits beside it, further into the screen.
+- [ ] Move the macOS Dock to the left or right with a LagoonDock dock on that edge: the LagoonDock dock sits beside it, further into the screen.
 - [ ] A dock with **Swap with the macOS Dock** is unaffected.
 
 **Widget magnification**
@@ -264,7 +264,7 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 
 ### 6e. New in v1.4: GitHub widget
 
-**What is sent, and where the token lives.** The GitHub widget is Harbor's only account-connected widget, and it is off until you connect it. Harbor then sends requests **only to GitHub**: to `https://api.github.com` (or the GitHub Enterprise URL you enter) with your own token as a Bearer header, and to the avatar address GitHub returns (without the token). Nothing goes to Inertia Projects or anyone else, and redirects to another host are refused. The token is stored **only in the macOS Keychain** (login keychain, service `com.inertiaprojects.harbor.github`); it is never written to `state.json`, `github-cache.json`, logs or an export. `state.json` keeps only your login, the server URL and whether a token exists. Disconnect deletes the Keychain item and the cached data.
+**What is sent, and where the token lives.** The GitHub widget is LagoonDock's only account-connected widget, and it is off until you connect it. LagoonDock then sends requests **only to GitHub**: to `https://api.github.com` (or the GitHub Enterprise URL you enter) with your own token as a Bearer header, and to the avatar address GitHub returns (without the token). Nothing goes to Inertia Projects or anyone else, and redirects to another host are refused. The token is stored **only in the macOS Keychain** (login keychain, service `com.inertiaprojects.lagoondock.github`); it is never written to `state.json`, `github-cache.json`, logs or an export. `state.json` keeps only your login, the server URL and whether a token exists. Disconnect deletes the Keychain item and the cached data.
 
 **Token permissions (read-only).**
 - *Classic token (recommended, the only kind that can read notifications):* scopes `repo`, `read:user`, `notifications`.
@@ -274,11 +274,11 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - [ ] Add **GitHub** from the Widget Gallery: there is a new **Developer** category chip, and searching `git` finds it. Before connecting, the gallery previews show sample data and the dock tile says **Connect**.
 - [ ] Click the tile: the panel shows the sign-in form. **Create a token…** opens `https://github.com/settings/personal-access-tokens/new` in the browser. The note under the field lists the permissions above.
 - [ ] Paste a token and press **Connect**. The panel switches to your avatar, name and @login, a contribution grid with "n contributions in the last year", today / this week / streak / longest streak, and the sections **Needs your review**, **Your pull requests**, **Assigned issues**, then a **Notifications** row. macOS does not ask for anything at this point.
-- [ ] Open **Keychain Access** › login › search `harbor`: one item, "Harbor: GitHub token". Search `state.json` and `github-cache.json` in the data folder for the first characters of your token: no match.
+- [ ] Open **Keychain Access** › login › search `harbor`: one item, "LagoonDock: GitHub token". Search `state.json` and `github-cache.json` in the data folder for the first characters of your token: no match.
 - [ ] Click a pull request or issue row: it opens in the browser and the panel closes. The coloured dot is its CI state (green passed, red failed, amber running, grey none). **Open all** and the Notifications row open the matching GitHub pages.
 - [ ] Press the refresh button: a spinner, then "Updated just now". Leave the tile in the dock for 5+ minutes: the time resets by itself.
 - [ ] Settings › Widgets › **GitHub** shows the same account (avatar, @login, Disconnect, Refresh). Settings › Permissions has a **GitHub** row under *Accounts* that says "Connected · @you"; its Account… button jumps to the GitHub section.
-- [ ] Quit and relaunch (same build): the tile shows the saved data at once, then refreshes. After installing a **new build**, macOS may ask to let Harbor use the Keychain item: choose Always Allow (test builds are unsigned, so each build is a new identity).
+- [ ] Quit and relaunch (same build): the tile shows the saved data at once, then refreshes. After installing a **new build**, macOS may ask to let LagoonDock use the Keychain item: choose Always Allow (test builds are unsigned, so each build is a new identity).
 
 **Username-only mode**
 - [ ] Disconnect. In the form's "Or start without a token", type a username and press **Show Public Data**: the panel shows the avatar, "@name · public data only", a five-week grid of public activity, public repository and follower counts, and what a token would add. A name that does not exist says so.
@@ -300,12 +300,12 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - [ ] **Bad token at sign-in**: paste `abc` and press Connect: "GitHub rejected that token (401)…" and nothing is saved.
 - [ ] **Token revoked later**: connect, then delete the token on github.com and press Refresh: the tile says **Token invalid**, and the panel explains and offers Account…. The cached data stays visible in the panel.
 - [ ] **Offline**: turn Wi-Fi off and press Refresh: the tile keeps its data with a small amber dot, and the panel says "Offline. Showing the last saved data." with the last-updated time. Wi-Fi back on, Refresh: the dot goes.
-- [ ] **Rate limit** (hard to trigger with a token; in username-only mode, press Refresh many times within an hour): the panel says "Rate limited by GitHub. Harbor will try again after hh:mm", and Refresh makes no request until then.
+- [ ] **Rate limit** (hard to trigger with a token; in username-only mode, press Refresh many times within an hour): the panel says "Rate limited by GitHub. LagoonDock will try again after hh:mm", and Refresh makes no request until then.
 - [ ] **Disconnect** (panel › person button › Disconnect, or Settings): the Keychain item is gone, `github-cache.json` and `github-avatar.png` are deleted, and the tile says **Connect** again.
 - [ ] **GitHub Enterprise (optional)**: while disconnected, open the disclosure, enter `https://HOSTNAME/api/v3`, Save, then connect with a token from that server. `http://` URLs are refused.
 
 ### 6i. New in v1.8: Trash, folders, big windows, colours, toolbar
-- [ ] **Trash panel**: add Trash to a dock and click it. Without Full Disk Access it explains what to allow; with it, it lists what's in the Trash. **Put Back** returns a file to where it was, and never overwrites one with the same name. **Empty** asks first, then goes through Finder (allow Harbor to control Finder once).
+- [ ] **Trash panel**: add Trash to a dock and click it. Without Full Disk Access it explains what to allow; with it, it lists what's in the Trash. **Put Back** returns a file to where it was, and never overwrites one with the same name. **Empty** asks first, then goes through Finder (allow LagoonDock to control Finder once).
 - [ ] **Running apps in one icon**: Settings › Docks › Behavior › Running apps › one folder. Click it: every open app, with a quit button each and Quit All (asks first).
 - [ ] **Minimised windows** (needs Accessibility): turn on "Show minimised windows", minimise a window: it appears in the dock with its app's icon. Click brings it back; right-click closes it.
 - [ ] **Quick Look in folders**: open a folder panel, point at a file, press Space or the eye button.
@@ -316,13 +316,13 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - [ ] **Toolbar**: Items › Add › Toolbar, then click its tile. Check volume, mute, brightness, keyboard light, Night Shift, True Tone, playback, lock screen, and the front app's commands (need Accessibility). The "…" button chooses which controls show.
 
 ### 7. General
-- [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `harbor://` URLs.
+- [ ] Settings › General: Open at login (check System Settings › Login Items), auto-hide the macOS Dock, preview options, profiles, shortcuts list, `lagoondock://` URLs.
 - [ ] Quit and relaunch: docks, items, presets and widget data all come back.
 
 ---
 
 ## Known gaps and risks
-- **v1.8 risks:** only checked in CI, on a Mac without Accessibility, a real display or a keyboard backlight. Most likely to need fixing: brightness, keyboard light, Night Shift and True Tone (no public API; Harbor calls system frameworks by name and hides a control that isn't there); shrinking windows of apps with a minimum size (the dock hides for those after three tries); front-app commands in apps that changed their shortcuts; the Trash list on other drives (only the home Trash is listed).
+- **v1.8 risks:** only checked in CI, on a Mac without Accessibility, a real display or a keyboard backlight. Most likely to need fixing: brightness, keyboard light, Night Shift and True Tone (no public API; LagoonDock calls system frameworks by name and hides a control that isn't there); shrinking windows of apps with a minimum size (the dock hides for those after three tries); front-app commands in apps that changed their shortcuts; the Trash list on other drives (only the home Trash is listed).
 - **v1.4 risks (GitHub widget):** it compiles on CI but has never run on a Mac, and no GitHub API call has been made from it. Most likely to need fixing: the Keychain on unsigned builds (each new build is a new identity, so macOS asks again to read the item, and a refused prompt reads as "couldn't read its token"); fine-grained tokens (GitHub decides which GraphQL fields and searches they can see; notifications never work with them); the contribution calendar's "today" when the Mac's date is ahead of GitHub's (shows 0 until GitHub's day catches up); username-only mode, which counts public events rather than real contributions and is limited to 60 requests an hour per IP address; the grid's density on small tiles (about 5 pt cells on a 56 pt tile); Enterprise Server, which is untested. The Settings › Widgets page shows the GitHub section first only when opened through Account….
 - **v1.3 risks:** nothing in v1.3 has run on a Mac yet. Most likely to need tuning: the look of each theme at real sizes (colours are from the catalogue mocks, layouts are the existing ones); widget magnification (spring feel, the amount of room around the dock, behaviour in vertical docks and notch-hang docks); the tinted popover frame (it colours AppKit's popover frame view directly); press feedback (sampled 30 times a second, so a very fast click may not show it); the "above the macOS Dock" placement without Accessibility (uses the screen's visible frame, so the whole edge counts as occupied). Clear Glass uses Liquid Glass only on macOS 26; on 14–15 the panes are plain white at 78% over the dock's blur. Stocks has no live quotes by design.
 - **Unsigned build.** It's ad-hoc signed and not notarised, so permissions may reset per build (see above). A Developer ID + notarisation step is needed before a real release (and a DMG; CI currently produces a zip).
@@ -331,11 +331,11 @@ Existing docks whose appearance you never changed move to **Background: Match Th
 - **Drag-to-reorder on the dock** uses SwiftUI drag and drop inside a non-activating panel. If it feels unreliable, reorder in Settings › Docks › Items (drag the list).
 - **Badges** depend on the macOS Dock's accessibility labels. Apps that are hidden from the macOS Dock won't report badges.
 - **Previews** match a thumbnail to its AX window by title and frame, so focusing can pick the wrong window when two windows share a title and position. Windows on other Spaces or minimised show placeholders (macOS can't capture them).
-- **Keyboard widgets** (Notes, Search, Converter…) briefly make Harbor the active app while their panel is open. That's expected.
+- **Keyboard widgets** (Notes, Search, Converter…) briefly make LagoonDock the active app while their panel is open. That's expected.
 - **Desktop Icons / Hidden Files** restart Finder, and **Hide Dock** restarts the Dock.
 - **Not in v1.1** (see SPEC §7.5): account-connected widgets (Stripe, Shopify, Linear, Plausible…; GitHub arrived in v1.4), a Photos widget, icon packs, notch layout and reserve-space (private APIs), and Sparkle updates (release pipeline).
-- **v1.1 risks:** Voice Memo needs the audio-input entitlement once Harbor is signed with the hardened runtime. Desktop widget mode relies on window levels, which Stage Manager may treat differently. Bluetooth levels depend on what `ioreg` and `system_profiler` report on each macOS version. Screenshots on the Desktop need Desktop folder access (macOS asks once).
-- **v1.2 risks:** the full-screen check without Accessibility relies on seeing the menu bar's or status items' windows in the window list; with "Automatically hide and show the menu bar" set to Always, an app filling the display counts as full screen. Swap mode's Dock region without Accessibility is estimated from the Dock's icon size across the whole display width. The notch-hang band is drawn in Harbor's window above the menu bar, so menu-bar items under a wide hanging dock are covered (use *Below the menu bar*, or a narrower dock, if that matters).
+- **v1.1 risks:** Voice Memo needs the audio-input entitlement once LagoonDock is signed with the hardened runtime. Desktop widget mode relies on window levels, which Stage Manager may treat differently. Bluetooth levels depend on what `ioreg` and `system_profiler` report on each macOS version. Screenshots on the Desktop need Desktop folder access (macOS asks once).
+- **v1.2 risks:** the full-screen check without Accessibility relies on seeing the menu bar's or status items' windows in the window list; with "Automatically hide and show the menu bar" set to Always, an app filling the display counts as full screen. Swap mode's Dock region without Accessibility is estimated from the Dock's icon size across the whole display width. The notch-hang band is drawn in LagoonDock's window above the menu bar, so menu-bar items under a wide hanging dock are covered (use *Below the menu bar*, or a narrower dock, if that matters).
 
-- **v1.2 risks:** buttons and the volume slider inside tiles share the tile with drag-to-reorder; if a drag starts instead of a click, reorder from Settings. The gallery panel takes keyboard focus without activating Harbor (non-activating panel); if typing in its search field doesn't work, click the field once.
+- **v1.2 risks:** buttons and the volume slider inside tiles share the tile with drag-to-reorder; if a drag starts instead of a click, reorder from Settings. The gallery panel takes keyboard focus without activating LagoonDock (non-activating panel); if typing in its search field doesn't work, click the field once.
 - Built and CI-compiled on Linux without running it on a Mac, so the first real run is Milan's morning test. UI spacing may need polish.

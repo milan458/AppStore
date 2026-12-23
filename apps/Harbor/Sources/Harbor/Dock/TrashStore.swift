@@ -83,7 +83,7 @@ final class TrashStore: ObservableObject {
     @Published private(set) var denied = false
     @Published var message = ""
 
-    /// Files Harbor itself moved to the Trash, by the name they have there.
+    /// Files LagoonDock itself moved to the Trash, by the name they have there.
     private var ownOrigins: [String: String] = Persistence.load([String: String].self, from: TrashStore.originsFile) ?? [:]
 
     static var folder: URL {
@@ -262,8 +262,8 @@ struct TrashView: View {
             .padding(12)
             Divider()
             if store.denied {
-                notice(symbol: "lock", title: "Harbor can't see inside the Trash",
-                       text: "Turn on Full Disk Access for Harbor to list files here and put them back. Emptying the Trash works without it.") {
+                notice(symbol: "lock", title: "LagoonDock can't see inside the Trash",
+                       text: "Turn on Full Disk Access for LagoonDock to list files here and put them back. Emptying the Trash works without it.") {
                     Button("Open Full Disk Access") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                             NSWorkspace.shared.open(url)

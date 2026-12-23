@@ -63,6 +63,7 @@ jobs:
           name="${GITHUB_REF#refs/heads/app/}"; app="${name%%--*}"
           [[ "$app" =~ ^[A-Za-z]+$ ]] && [ -f "apps/$app/Package.swift" ]
           echo "APP=$app" >> "$GITHUB_ENV"
+          echo "NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "apps/$app/Support/Info.plist")" >> "$GITHUB_ENV"
           echo "VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "apps/$app/Support/Info.plist")" >> "$GITHUB_ENV"
 
       - name: Check that the secrets are there and readable
@@ -109,9 +110,9 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           (cd "apps/$APP" && set -o pipefail && swift build -c release --arch arm64 --arch x86_64 2>&1 | grep -vE "^[0-9]+%: " | tail -40)
           SIGN_IDENTITY="Developer ID Application" ./scripts/bundle-app.sh "$APP"
-          lipo -archs "dist/$APP.app/Contents/MacOS/"*
-          codesign -d --entitlements - "dist/$APP.app"
-          codesign -dv "dist/$APP.app" 2>&1 | grep -E "flags|Timestamp"
+          lipo -archs "dist/$NAME.app/Contents/MacOS/"*
+          codesign -d --entitlements - "dist/$NAME.app"
+          codesign -dv "dist/$NAME.app" 2>&1 | grep -E "flags|Timestamp"
 
       - name: Notarize, staple and package
         env:
@@ -135,38 +136,38 @@ jobs:
             [ "$status" = "Accepted" ] || { xcrun notarytool log "$id" "${AUTH[@]}" || true; return 1; }
           }
           cd dist
-          notarize "$APP.zip"
-          xcrun stapler staple "$APP.app"
-          mkdir dmg && cp -R "$APP.app" dmg/ && ln -s /Applications dmg/Applications
-          hdiutil create -volname "$APP" -srcfolder dmg -ov -format UDZO "$APP.dmg"
-          codesign --sign "Developer ID Application" --timestamp "$APP.dmg"
-          notarize "$APP.dmg"
-          xcrun stapler staple "$APP.dmg"
+          notarize "$NAME.zip"
+          xcrun stapler staple "$NAME.app"
+          mkdir dmg && cp -R "$NAME.app" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "$NAME" -srcfolder dmg -ov -format UDZO "$NAME.dmg"
+          codesign --sign "Developer ID Application" --timestamp "$NAME.dmg"
+          notarize "$NAME.dmg"
+          xcrun stapler staple "$NAME.dmg"
 
       - name: Check it the way a customer's Mac does
         timeout-minutes: 5
         run: |
-          DMG="dist/$APP.dmg"
+          DMG="dist/$NAME.dmg"
           xattr -w com.apple.quarantine "0083;00000000;Safari;" "$DMG"
           spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
           hdiutil attach "$DMG" -nobrowse -mountpoint "$RUNNER_TEMP/mnt"
-          cp -R "$RUNNER_TEMP/mnt/$APP.app" "$RUNNER_TEMP/$APP.app"
+          cp -R "$RUNNER_TEMP/mnt/$NAME.app" "$RUNNER_TEMP/$NAME.app"
           hdiutil detach "$RUNNER_TEMP/mnt"
-          xcrun stapler validate "$RUNNER_TEMP/$APP.app"
-          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/$APP.app"
+          xcrun stapler validate "$RUNNER_TEMP/$NAME.app"
+          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/$NAME.app"
           # It has to start and stay up with the hardened runtime on.
           # Gatekeeper has accepted it above; without this, open waits for someone to answer its question.
-          xattr -dr com.apple.quarantine "$RUNNER_TEMP/$APP.app"
-          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$RUNNER_TEMP/$APP.app/Contents/Info.plist")
-          open "$RUNNER_TEMP/$APP.app"
+          xattr -dr com.apple.quarantine "$RUNNER_TEMP/$NAME.app"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$RUNNER_TEMP/$NAME.app/Contents/Info.plist")
+          open "$RUNNER_TEMP/$NAME.app"
           sleep 15
-          pgrep -x "$EXEC" || { echo "::error::$APP did not stay open"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 1; }
+          pgrep -x "$EXEC" || { echo "::error::$NAME did not stay open"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 1; }
           echo "launch check ok"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.APP }}-${{ env.VERSION }}-signed
-          path: dist/${{ env.APP }}.dmg
+          name: ${{ env.NAME }}-${{ env.VERSION }}-signed
+          path: dist/${{ env.NAME }}.dmg
           retention-days: 30
 
       - name: Remove the keychain

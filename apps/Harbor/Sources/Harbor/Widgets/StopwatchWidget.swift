@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// v1.3 stopwatch: start / lap / reset. State lives in this object, so it keeps counting
-/// while Harbor runs (it is not saved across launches).
+/// while LagoonDock runs (it is not saved across launches).
 @MainActor
 final class StopwatchModel: ObservableObject {
     static let shared = StopwatchModel()
@@ -164,7 +164,7 @@ struct StopwatchDetail: View {
             }
             .controlSize(.large)
             if watch.laps.isEmpty {
-                Text("Laps appear here. The stopwatch keeps running while Harbor is open.")
+                Text("Laps appear here. The stopwatch keeps running while LagoonDock is open.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer(minLength: 0)

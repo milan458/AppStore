@@ -14,7 +14,9 @@ cd "$SRC"
 
 BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
 EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' Support/Info.plist)"
-OUT="$ROOT/dist/$APP.app"
+# The name people see; the folder can keep an older one (apps/Harbor is LagoonDock).
+NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' Support/Info.plist)"
+OUT="$ROOT/dist/$NAME.app"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
@@ -33,6 +35,6 @@ fi
 codesign --verify --deep --strict --verbose=2 "$OUT"
 
 cd "$ROOT/dist"
-rm -f "$APP.zip"
-ditto -c -k --keepParent "$APP.app" "$APP.zip"
+rm -f "$NAME.zip"
+ditto -c -k --keepParent "$NAME.app" "$NAME.zip"
 echo "Bundled $OUT"
