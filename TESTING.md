@@ -30,8 +30,14 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 - **Dogear:** clicking "Don't Allow" on a browser prompt has to be undone in System Settings › Privacy & Security › Automation. The first v1.1 launch keeps `library-v1-backup.json`; v1 and v1.1 Macs can share a sync folder.
 - **Switchboard:** the first v1.1 launch keeps `config-v1-backup.json`.
 
+## LagoonDock looks (1.10)
+1. Settings › Docks › Looks: rest the pointer on a look. The real dock wears it, and takes it off when the pointer leaves. Nothing is saved until you click.
+2. Click a look, then Undo. Try Matched, Vivid and One Colour, and Bar, Islands and No Bar.
+3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
+4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
+
 ## Detailed checklists
-- [LagoonDock](apps/Harbor/README.md): docks, presets, previews, 90 widgets
+- [LagoonDock](apps/Harbor/README.md): docks, presets, previews, 91 widgets
 - [Switchboard](apps/Switchboard/README.md): 24 steps
 - [Dogear](apps/Dogear/README.md): ~30 areas
 - [Vanish](apps/Vanish/README.md): 17 steps
