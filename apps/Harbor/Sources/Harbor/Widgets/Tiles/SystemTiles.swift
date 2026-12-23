@@ -316,7 +316,7 @@ struct BluetoothTile: View {
             if sorted.isEmpty {
                 VStack(spacing: 1) {
                     WidgetArt(kind: .bluetooth, side: ctx.tile * 0.48)
-                    Text(service.loading ? "Looking…" : "No devices").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                    Text(service.loading ? "Looking…" : (ctx.size == .small ? "None" : "No devices")).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .tileFill()
             } else {

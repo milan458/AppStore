@@ -404,15 +404,8 @@ struct RemindersTile: View {
     var body: some View {
         switch ctx.size {
         case .small:
-            VStack(spacing: 0) {
-                WidgetArt(kind: .reminders, side: ctx.tile * 0.36)
-                Text("\(service.reminders.count)").font(ctx.number(0.36))
-                Text(overdueCount > 0 ? "\(overdueCount) overdue" : "to do")
-                    .font(ctx.caption)
-                    .foregroundStyle(overdueCount > 0 ? ctx.ink.warn : ctx.ink.secondary)
-                    .lineLimit(1)
-            }
-            .tileFill()
+            CountGlyph(count: "\(service.reminders.count)", label: overdueCount > 0 ? "\(overdueCount) overdue" : "to do",
+                       ctx: ctx, labelTint: overdueCount > 0 ? ctx.ink.warn : nil)
         case .medium: list(limit: 2)
         case .wide: list(limit: 3)
         }

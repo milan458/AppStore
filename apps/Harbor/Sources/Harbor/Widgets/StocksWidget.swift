@@ -5,7 +5,7 @@ import SwiftUI
 // LagoonDock has no live quote source: every free quote feed we found either needs an account or
 // API key, or is an unofficial endpoint with no terms that allow it. So the watchlist is
 // manual. You add symbols and log prices yourself; the sparkline and the change are drawn
-// from the prices you entered. Tiles and the panel say "No data source" plainly.
+// from the prices you entered. The panel says so plainly; a tile without a price says "No price yet".
 
 struct StockEntry: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -123,14 +123,40 @@ struct StocksTile: View {
         return change < 0 ? ctx.ink.danger : ctx.ink.ok
     }
 
-    /// One metric (last price), one label (symbol, with the change or "No data source"),
+    /// One metric (last price), one label (symbol, with the change),
     /// and one visual (sparkline of the entered prices).
+    @ViewBuilder
     private func quote(_ entry: StockEntry, chart: Bool) -> some View {
+        if entry.points.isEmpty { unpriced(entry, wide: chart) } else { priced(entry, chart: chart) }
+    }
+
+    /// A symbol with no price yet.
+    @ViewBuilder
+    private func unpriced(_ entry: StockEntry, wide: Bool) -> some View {
+        if wide {
+            HStack(spacing: ctx.pad) {
+                WidgetArt(kind: .stocks, side: ctx.inner * 0.84)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(entry.symbol).font(ctx.title).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("No price yet").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.75)
+                }
+                Spacer(minLength: 0)
+            }
+        } else {
+            VStack(spacing: 0) {
+                WidgetArt(kind: .stocks, side: ctx.tile * 0.46)
+                Text(entry.symbol).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .tileFill()
+        }
+    }
+
+    private func priced(_ entry: StockEntry, chart: Bool) -> some View {
         HStack(spacing: ctx.pad * 0.8) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.symbol).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 Text(StocksStore.price(entry.last)).font(ctx.number(chart ? 0.26 : 0.24)).lineLimit(1).minimumScaleFactor(0.5)
-                Text(entry.points.isEmpty ? "No data source" : (entry.change == nil ? "Manual" : StocksStore.percent(entry.change)))
+                Text(entry.change == nil ? "Manual" : StocksStore.percent(entry.change))
                     .font(ctx.text(0.12, .semibold))
                     .foregroundStyle(changeColor(entry))
                     .lineLimit(1)

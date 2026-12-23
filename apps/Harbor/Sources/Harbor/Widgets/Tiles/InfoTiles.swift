@@ -279,8 +279,13 @@ struct ColorPickerTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 2) {
-                swatch(store.colors.first, side: ctx.inner * 0.62)
-                Text(store.colors.first ?? "Pick").font(.system(size: max(7.5, ctx.tile * 0.12), weight: .medium, design: .monospaced))
+                if store.colors.isEmpty {
+                    WidgetArt(kind: .colorPicker, side: ctx.inner * 0.66)
+                } else {
+                    swatch(store.colors.first, side: ctx.inner * 0.62)
+                }
+                Text(store.colors.first ?? "Pick")
+                    .font(store.colors.isEmpty ? ctx.caption : .system(size: max(7.5, ctx.tile * 0.12), weight: .medium, design: .monospaced))
                     .foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.6)
             }
             .tileFill()

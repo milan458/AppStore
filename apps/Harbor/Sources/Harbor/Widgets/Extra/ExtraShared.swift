@@ -153,12 +153,17 @@ struct ToolTile: View {
         default:
             HStack(spacing: ctx.pad) {
                 GlyphWell(kind: ctx.kind, tint: ctx.accent, side: ctx.inner * 0.84)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(ctx.kind.title).font(ctx.title).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(ctx.kind.blurb)
-                        .font(ctx.caption)
-                        .foregroundStyle(ctx.ink.secondary)
-                        .lineLimit(2)
+                if ctx.size == .medium {
+                    // The description never fits here, so the name gets both lines.
+                    Text(ctx.kind.title).font(ctx.title).lineLimit(2).minimumScaleFactor(0.75)
+                } else {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(ctx.kind.title).font(ctx.title).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(ctx.kind.blurb)
+                            .font(ctx.caption)
+                            .foregroundStyle(ctx.ink.secondary)
+                            .lineLimit(2)
+                    }
                 }
                 Spacer(minLength: 0)
             }

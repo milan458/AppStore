@@ -131,6 +131,7 @@ struct StopwatchTile: View {
                 .font(ctx.caption)
                 .foregroundStyle(watch.isRunning ? ctx.accent : ctx.ink.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
     }
 

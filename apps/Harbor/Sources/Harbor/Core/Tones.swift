@@ -42,7 +42,7 @@ enum LookFont: String, Codable, CaseIterable, Identifiable {
 enum LookFinish: String, Codable, CaseIterable, Identifiable {
     case plain, sheen, water, stars, wood, sand, pebbles
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { self == .pebbles ? "Petals" : rawValue.capitalized }
 }
 
 /// The outline of the dock behind its tiles.
@@ -134,7 +134,9 @@ extension RGB {
             let c = RGB.mix(self, end, Double(step) / 20)
             if worst(c) >= ratio { return c }
         }
-        return end
+        // A mid-tone can't give 7:1 to anything: take the end that reads best.
+        let black = RGB(r: 0, g: 0, b: 0)
+        return worst(black) > worst(.white) ? black : .white
     }
 
     var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: 1) }

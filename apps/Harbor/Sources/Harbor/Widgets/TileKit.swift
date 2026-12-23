@@ -712,6 +712,7 @@ struct StatBlock: View {
                 .font(ctx.caption)
                 .foregroundStyle(ctx.ink.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
             Text(value)
                 .font(ctx.number(valueScale))
                 .foregroundStyle(tint ?? ctx.ink.primary)

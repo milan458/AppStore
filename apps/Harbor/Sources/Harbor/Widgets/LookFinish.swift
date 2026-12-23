@@ -189,15 +189,15 @@ enum FinishPictures {
 
     private static func pebbles(_ context: CGContext, _ w: Int, _ h: Int, _ accent: RGB) {
         var dice = Dice(state: 8)
-        let tones = [RGB.mix(accent, .white, 0.35), RGB(hex: "#4E9E92"), RGB.white, RGB.mix(accent, .white, 0.65)]
-        for i in 0..<30 {
+        let tones = [RGB.mix(accent, .white, 0.5), RGB.white, RGB.mix(accent, .white, 0.7)]
+        for i in 0..<64 {
             let c = tones[i % tones.count]
             context.saveGState()
-            context.translateBy(x: CGFloat(20 + dice.next() * Double(w - 40)), y: CGFloat(14 + dice.next() * Double(h - 28)))
+            context.translateBy(x: CGFloat(8 + dice.next() * Double(w - 16)), y: CGFloat(8 + dice.next() * Double(h - 16)))
             context.rotate(by: CGFloat(dice.next()) * .pi)
-            context.setFillColor(CGColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: 0.55))
-            let long = 12 + dice.next() * 12
-            context.fillEllipse(in: CGRect(x: -long / 2, y: -long / 4, width: long, height: long * 0.5))
+            context.setFillColor(CGColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: 0.42))
+            let long = 5 + dice.next() * 6
+            context.fillEllipse(in: CGRect(x: -long / 2, y: -long / 4, width: long, height: long * 0.62))
             context.restoreGState()
         }
     }

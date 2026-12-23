@@ -8,6 +8,7 @@ struct CountGlyph: View {
     let count: String
     let label: String
     let ctx: TileContext
+    var labelTint: Color? = nil
 
     var body: some View {
         VStack(spacing: -1) {
@@ -17,7 +18,7 @@ struct CountGlyph: View {
                 WidgetArt(kind: ctx.kind, side: ctx.tile * 0.38)
             }
             Text(count).font(ctx.number(0.23)).lineLimit(1).minimumScaleFactor(0.5)
-            Text(label).font(ctx.text(0.13, .semibold)).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(ctx.text(0.13, .semibold)).foregroundStyle(labelTint ?? ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         .tileFill()
     }
@@ -214,8 +215,12 @@ struct DownloadsTile: View {
     }
 
     private var emptyText: some View {
-        Text(service.accessDenied ? "Allow Downloads access" : "No downloads")
-            .font(ctx.body).foregroundStyle(ctx.ink.secondary).tileFill()
+        HStack(spacing: ctx.pad) {
+            WidgetArt(kind: .downloads, side: ctx.inner * 0.84)
+            Text(service.accessDenied ? "Allow Downloads access" : "No downloads")
+                .font(ctx.body).foregroundStyle(ctx.ink.secondary).lineLimit(2).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+        }
     }
 
     private func fileIcon(_ entry: DownloadEntry, side: CGFloat) -> some View {
