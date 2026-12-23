@@ -3,6 +3,8 @@
 # Usage: scripts/bundle-app.sh <AppDir>   (run from repo root, after swift build -c release)
 # Expects apps/<AppDir>/Support/Info.plist; optional Support/AppIcon.icns,
 # Support/<AppDir>.entitlements, and SwiftPM resource bundles.
+# SIGN_IDENTITY="Developer ID Application" signs for release instead: hardened runtime and
+# Apple's timestamp, which notarization requires.
 set -euo pipefail
 
 APP="$1"
@@ -23,8 +25,12 @@ for b in "$BIN_DIR"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$OUT/Contents/Resour
 
 ENT=()
 [ -f "Support/$APP.entitlements" ] && ENT=(--entitlements "Support/$APP.entitlements")
-codesign --force --deep --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
-codesign --verify --verbose "$OUT"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" ${ENT[@]+"${ENT[@]}"} "$OUT"
+else
+  codesign --force --deep --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
+fi
+codesign --verify --deep --strict --verbose=2 "$OUT"
 
 cd "$ROOT/dist"
 rm -f "$APP.zip"
