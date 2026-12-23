@@ -39,6 +39,7 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 ## LagoonDock 1.11
 1. Pick Lagoon or Northern Lights: the light on the dock moves slowly. Settings › Docks › Appearance has a switch for it. It also stops in Low Power Mode and with Reduce Motion.
 2. Right-click the clock, calendar, weather, Pomodoro, music, notes, battery or system widget and try each style.
+3. Settings › General › Docks › **Keep docks out of screenshots and screen sharing**: turn it on, take a screenshot and share your screen in a call. The dock stays visible to you and is missing for everyone else.
 
 ## Detailed checklists
 - [LagoonDock](apps/Harbor/README.md): docks, presets, previews, 91 widgets

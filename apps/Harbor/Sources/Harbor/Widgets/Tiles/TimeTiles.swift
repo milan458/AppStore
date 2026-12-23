@@ -113,19 +113,30 @@ struct ClockTile: View {
                     }
                 }
                 .layoutPriority(1) // The local time keeps its size; the second city gives way.
-                Spacer(minLength: 0)
                 if let first = w.worldClocks.first, let zone = TimeZone(identifier: first) {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(ClockFormat.city(for: first)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(ClockFormat.time(now, zone: zone, h24: w.clock24Hour, seconds: false))
-                            .font(ctx.number(0.24))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Text(ClockFormat.offsetText(for: zone, at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
+                    let city = ClockFormat.city(for: first)
+                    // Round tiles leave less room: a short name, or no second city at all, never dots.
+                    ViewThatFits(in: .horizontal) {
+                        secondCity(city, zone, now, h24: w.clock24Hour, scale: 0.24)
+                        secondCity(String(city.prefix(3)).uppercased(), zone, now, h24: w.clock24Hour, scale: 0.2)
+                        Color.clear.frame(width: 0, height: 0)
                     }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    Spacer(minLength: 0)
                 }
             }
         }
+    }
+
+    private func secondCity(_ name: String, _ zone: TimeZone, _ now: Date, h24: Bool, scale: CGFloat) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(name).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
+            Text(ClockFormat.time(now, zone: zone, h24: h24, seconds: false)).font(ctx.number(scale))
+            Text(ClockFormat.offsetText(for: zone, at: now)).font(ctx.caption).foregroundStyle(ctx.ink.tertiary)
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 
     // Wide: local time and up to three world clocks, each with a day/night glyph.

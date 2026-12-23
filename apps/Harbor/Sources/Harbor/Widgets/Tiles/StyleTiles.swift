@@ -27,9 +27,17 @@ struct StackedClock: View {
             HStack(spacing: ctx.pad) {
                 digits.frame(width: ctx.inner)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(now.formatted(.dateTime.weekday(.wide))).font(ctx.title).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(now.formatted(.dateTime.day().month(.wide))).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                    ViewThatFits(in: .horizontal) {
+                        Text(now.formatted(.dateTime.weekday(.wide))).lineLimit(1)
+                        Text(now.formatted(.dateTime.weekday(.abbreviated))).lineLimit(1)
+                    }
+                    .font(ctx.title)
+                    ViewThatFits(in: .horizontal) {
+                        Text(now.formatted(.dateTime.day().month(.wide))).lineLimit(1)
+                        Text(now.formatted(.dateTime.day().month(.abbreviated))).lineLimit(1)
+                    }
+                    .font(ctx.caption)
+                    .foregroundStyle(ctx.ink.secondary)
                 }
                 Spacer(minLength: 0)
             }
