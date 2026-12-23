@@ -155,7 +155,9 @@ struct ToolTile: View {
                 GlyphWell(kind: ctx.kind, tint: ctx.accent, side: ctx.inner * 0.84)
                 if ctx.size == .medium {
                     // The description never fits here, so the name gets both lines.
-                    Text(ctx.kind.title).font(ctx.title).lineLimit(2).minimumScaleFactor(0.75)
+                    Text(ctx.kind.title).font(ctx.title)
+                        .lineLimit(ctx.kind.title.contains(" ") ? 2 : 1) // One word would break in the middle.
+                        .minimumScaleFactor(0.7)
                 } else {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(ctx.kind.title).font(ctx.title).lineLimit(1).minimumScaleFactor(0.7)
