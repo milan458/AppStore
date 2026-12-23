@@ -112,8 +112,10 @@ struct PullWater {
     }
 
     mutating func pull(to p: CGPoint) {
-        body?.ta = p.x
-        body?.to = max(body?.rootO ?? 0, p.y)
+        guard var b = body else { return }
+        b.ta = p.x
+        b.to = max(b.rootO, p.y)
+        body = b
     }
 
     /// Lets go. Returns false when it falls back into the dock.
@@ -137,10 +139,12 @@ struct PullWater {
     }
 
     mutating func sink() {
-        body?.held = false
-        body?.home = true
-        body?.ta = body?.rootA ?? 0
-        body?.to = body?.rootO ?? 0
+        guard var b = body else { return }
+        b.held = false
+        b.home = true
+        b.ta = b.rootA
+        b.to = b.rootO
+        body = b
     }
 
     /// True when nothing moves any more.
@@ -286,8 +290,11 @@ struct PullWater {
             if t.length >= 2 {
                 kept.append(t)
             } else if t.onBody {
-                body?.qv += 2.4
-                body?.shiver = max(body?.shiver ?? 0, 4)
+                if var b = body {
+                    b.qv += 2.4
+                    b.shiver = max(b.shiver, 4)
+                    body = b
+                }
             } else {
                 splash(t.a, -260, 4)
             }
