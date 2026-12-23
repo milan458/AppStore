@@ -112,6 +112,7 @@ struct ClockTile: View {
                         }
                     }
                 }
+                .layoutPriority(1) // The local time keeps its size; the second city gives way.
                 Spacer(minLength: 0)
                 if let first = w.worldClocks.first, let zone = TimeZone(identifier: first) {
                     VStack(alignment: .trailing, spacing: 0) {

@@ -18,6 +18,15 @@ final class DockManager {
     private(set) var menuOpen = false
 
     func start() {
+        HarborStore.shared.$state
+            .map { $0.settings.hiddenFromCapture }
+            .removeDuplicates()
+            .sink { _ in
+                DispatchQueue.main.async {
+                    ScreenPrivacy.apply()
+                }
+            }
+            .store(in: &cancellables)
         // An app that has stopped answering must not hold LagoonDock up for the default six seconds.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
         HarborStore.shared.$state
