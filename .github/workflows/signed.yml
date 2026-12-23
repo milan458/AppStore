@@ -144,6 +144,7 @@ jobs:
           xcrun stapler staple "$APP.dmg"
 
       - name: Check it the way a customer's Mac does
+        timeout-minutes: 5
         run: |
           DMG="dist/$APP.dmg"
           xattr -w com.apple.quarantine "0083;00000000;Safari;" "$DMG"
@@ -154,6 +155,8 @@ jobs:
           xcrun stapler validate "$RUNNER_TEMP/$APP.app"
           spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/$APP.app"
           # It has to start and stay up with the hardened runtime on.
+          # Gatekeeper has accepted it above; without this, open waits for someone to answer its question.
+          xattr -dr com.apple.quarantine "$RUNNER_TEMP/$APP.app"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$RUNNER_TEMP/$APP.app/Contents/Info.plist")
           open "$RUNNER_TEMP/$APP.app"
           sleep 15
