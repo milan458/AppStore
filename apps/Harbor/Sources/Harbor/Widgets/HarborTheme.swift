@@ -387,7 +387,40 @@ extension EnvironmentValues {
 /// Switching theme from Settings.
 @MainActor
 enum HarborThemeSwitch {
-    static func select(_ theme: HarborThemeID) {
+    /// How things looked before a theme replaced the docks' own colours.
+    struct Before {
+        let theme: HarborThemeID
+        let docks: [DockConfig]
+    }
+
+    /// `everyDock` also puts the theme on docks with a look, colours or picture of their own.
+    /// Returns what to pass to `restore` when that changed any of them.
+    @discardableResult
+    static func select(_ theme: HarborThemeID, everyDock: Bool = false) -> Before? {
+        let store = HarborStore.shared
+        var before: Before?
+        if everyDock {
+            let old = store.state.docks
+            var docks = old
+            for i in docks.indices { docks[i].wearTheme() }
+            if docks != old {
+                before = Before(theme: store.state.widgets.theme, docks: old)
+                store.state.docks = docks
+            }
+        }
+        apply(theme)
+        return before
+    }
+
+    static func restore(_ before: Before) {
+        let store = HarborStore.shared
+        for old in before.docks {
+            if let i = store.state.docks.firstIndex(where: { $0.id == old.id }) { store.state.docks[i].takeLook(from: old) }
+        }
+        apply(before.theme)
+    }
+
+    private static func apply(_ theme: HarborThemeID) {
         let store = HarborStore.shared
         store.state.widgets.theme = theme
         // Keep the v1.2 field in step, so an older build opening this file shows a close match.

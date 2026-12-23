@@ -3,6 +3,8 @@ import SwiftUI
 struct WidgetsSettingsView: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject private var store = HarborStore.shared
+    @AppStorage("themeEveryDock") private var everyDock = true
+    @State private var before: HarborThemeSwitch.Before?
 
     /// v1.4: the GitHub account (token sign-in, username-only mode, Enterprise URL).
     private var githubSection: some View {
@@ -16,7 +18,7 @@ struct WidgetsSettingsView: View {
 
     private func themeButton(_ theme: HarborThemeID) -> some View {
         Button {
-            HarborThemeSwitch.select(theme)
+            if let old = HarborThemeSwitch.select(theme, everyDock: everyDock) { before = old }
         } label: {
             ThemePreviewCard(theme: theme, selected: store.state.widgets.theme == theme)
         }
@@ -30,7 +32,21 @@ struct WidgetsSettingsView: View {
                 githubSection
             }
             Section("Tiles") {
-                Text("Theme").font(.system(size: 13, weight: .medium))
+                Picker("Use the theme on", selection: $everyDock) {
+                    Text("Every dock").tag(true)
+                    Text("Docks without their own colours").tag(false)
+                }
+                if let old = before {
+                    HStack {
+                        Text("The theme replaced the colours of docks that had their own.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Undo") {
+                            HarborThemeSwitch.restore(old)
+                            before = nil
+                        }
+                    }
+                }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                     ForEach(HarborThemeID.current) { theme in
                         themeButton(theme)
@@ -43,7 +59,7 @@ struct WidgetsSettingsView: View {
                         }
                     }
                 }
-                Text("A theme sets tile surfaces, text, accents, corner radii and number weight, plus the background of every dock whose Background is “Match Theme”.")
+                Text("A theme sets tile surfaces, text, accents, corner radii and number weight, plus the background of the docks it is used on. To give one dock its own look again, choose one under Docks › Looks.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Show a “+” tile at the end of docks with widgets", isOn: Binding(
                     get: { store.state.widgets.showAddWidgetTile },

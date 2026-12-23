@@ -172,6 +172,24 @@ extension WidgetKind {
         }
     }
 
+    /// v1.12: the styles that change the widget at this size. Sizes with a single drawing offer none.
+    func styleOptions(for size: WidgetSize) -> [WidgetStyleOption] {
+        func only(_ ids: String...) -> [WidgetStyleOption] { styleOptions.filter { ids.contains($0.id) } }
+        switch (self, size) {
+        case (.clock, .wide), (.calendar, .wide), (.pomodoro, .wide), (.progress, .wide), (.systemStats, .wide): return []
+        case (.weather, .small), (.weather, .wide), (.notes, .small): return []
+        case (.calendar, .small): return only("next", "page")
+        case (.nowPlaying, .small): return only("player", "record")
+        default: return styleOptions
+        }
+    }
+
+    /// The style a menu ticks: the one chosen, or the first when that one does nothing at this size.
+    func styleInUse(_ style: String, size: WidgetSize) -> String {
+        let options = styleOptions(for: size)
+        return options.contains { $0.id == style } ? style : (options.first?.id ?? "")
+    }
+
     /// Short line shown in the gallery.
     var blurb: String {
         switch self {

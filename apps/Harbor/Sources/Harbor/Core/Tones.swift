@@ -309,6 +309,12 @@ extension DockConfig {
         shape = other.shape
     }
 
+    /// Drops this dock's own colours for the theme's. Shape, size and a hidden bar stay.
+    mutating func wearTheme() {
+        if background != .invisible { background = .theme }
+        plate.mode = .theme
+    }
+
     /// After a tile colour was picked by hand: new text and accent for it. Everything else stays.
     mutating func retone() {
         let old = tone

@@ -504,7 +504,7 @@ final class GitHubService: ObservableObject {
         var ciByURL: [String: String]? = nil
         var calendar: GitHubGraphReply.Calendar? = nil
         do {
-            let full = "query($mine: String!, $review: String!) { \(GitHubService.calendarFields) mine: search(query: $mine, type: ISSUE, first: 15) { \(GitHubService.rollupFields) } review: search(query: $review, type: ISSUE, first: 15) { \(GitHubService.rollupFields) } }"
+            let full = "query($mine: String!, $review: String!) { \(GitHubService.calendarFields) mine: search(query: $mine, type: ISSUE, first: 50) { \(GitHubService.rollupFields) } review: search(query: $review, type: ISSUE, first: 50) { \(GitHubService.rollupFields) } }"
             let reply = try await graph(full, variables: [
                 "mine": "is:open is:pr author:\(name) archived:false sort:updated-desc",
                 "review": "is:open is:pr review-requested:\(name) archived:false sort:updated-desc"
@@ -561,36 +561,68 @@ final class GitHubService: ObservableObject {
 
     private func loadSearch(_ query: String, token: String, work: inout GitHubWork, what: String,
                             apply: (inout GitHubSnapshot, Int, [GitHubItem]) -> Void) async throws {
-        guard var components = URLComponents(string: apiBase + "/search/issues") else { return }
-        components.queryItems = [
-            URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "sort", value: "updated"),
-            URLQueryItem(name: "order", value: "desc"),
-            URLQueryItem(name: "per_page", value: "10")
-        ]
-        guard let url = components.url else { return }
+        guard let first = searchURL(query, page: 1) else { return }
         do {
-            guard let reply = try await get(url, token: token, work: &work) else { return }
+            // Newest first, so any change shows up on page 1: a 304 there means the list is unchanged.
+            guard let reply = try await get(first, token: token, work: &work) else { return }
             guard let decoded = try? JSONDecoder().decode(GitHubSearchReply.self, from: reply.0) else { throw GitHubFailure.invalid }
-            var items: [GitHubItem] = []
-            for raw in decoded.items ?? [] {
-                guard let link = raw.html_url, !link.isEmpty else { continue }
-                var item = GitHubItem()
-                item.url = link
-                item.title = raw.title ?? ""
-                item.number = raw.number ?? 0
-                item.isDraft = raw.draft ?? false
-                item.updatedAt = GitHubService.parseDate(raw.updated_at)
-                let parts = (raw.repository_url ?? "").split(separator: "/")
-                if parts.count >= 2 {
-                    item.repo = String(parts[parts.count - 2]) + "/" + String(parts[parts.count - 1])
+            var items = GitHubService.items(decoded)
+            let total = decoded.total_count ?? items.count
+            do {
+                var page = 2
+                while (page - 1) * GitHubService.pageSize < total, page <= GitHubService.maxPages {
+                    guard let url = searchURL(query, page: page),
+                          let next = try await get(url, token: token, work: &work, conditional: false),
+                          let more = try? JSONDecoder().decode(GitHubSearchReply.self, from: next.0) else { throw GitHubFailure.invalid }
+                    let known = Set(items.map { $0.url })
+                    items += GitHubService.items(more).filter { !known.contains($0.url) }
+                    page += 1
                 }
-                items.append(item)
+            } catch {
+                // Keep what arrived, and ask for all of it again next time.
+                work.snapshot.validators[first.absoluteString] = nil
+                try soften(error, what, &work)
             }
-            apply(&work.snapshot, decoded.total_count ?? items.count, items)
+            apply(&work.snapshot, total, items)
         } catch {
             try soften(error, what, &work)
         }
+    }
+
+    /// GitHub's largest page, and enough of them for 300 in each list.
+    private static let pageSize = 100
+    private static let maxPages = 3
+
+    private func searchURL(_ query: String, page: Int) -> URL? {
+        var components = URLComponents(string: apiBase + "/search/issues")
+        components?.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "sort", value: "updated"),
+            URLQueryItem(name: "order", value: "desc"),
+            URLQueryItem(name: "per_page", value: "\(GitHubService.pageSize)"),
+            URLQueryItem(name: "page", value: "\(page)")
+        ]
+        return components?.url
+    }
+
+    private static func items(_ reply: GitHubSearchReply) -> [GitHubItem] {
+        var items: [GitHubItem] = []
+        var seen = Set<String>()
+        for raw in reply.items ?? [] {
+            guard let link = raw.html_url, !link.isEmpty, seen.insert(link).inserted else { continue }
+            var item = GitHubItem()
+            item.url = link
+            item.title = raw.title ?? ""
+            item.number = raw.number ?? 0
+            item.isDraft = raw.draft ?? false
+            item.updatedAt = GitHubService.parseDate(raw.updated_at)
+            let parts = (raw.repository_url ?? "").split(separator: "/")
+            if parts.count >= 2 {
+                item.repo = String(parts[parts.count - 2]) + "/" + String(parts[parts.count - 1])
+            }
+            items.append(item)
+        }
+        return items
     }
 
     /// Unread notifications. Fine-grained tokens cannot read them (GitHub answers 403);

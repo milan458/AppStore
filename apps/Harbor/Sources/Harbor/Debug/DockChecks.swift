@@ -221,6 +221,20 @@ extension SnapshotRenderer {
         let widgets = dock.items.filter { $0.kind == .widget }.map { $0.widget }
         check("setups: swap the widgets and keep the apps", dock.items.first?.kind == .app && widgets == DockSetup.all[1].widgets.map { $0.0 }
               && dock.items.filter { $0.kind == .separator }.count == 1)
+        var themed = DockConfig()
+        Look.named("Coral").apply(to: &themed)
+        themed.shape = .islands
+        let worn = themed
+        themed.wearTheme()
+        check("theme: replaces a look's colours and keeps the shape", themed.background == .theme && themed.plate.mode == .theme && themed.shape == .islands)
+        themed.takeLook(from: worn)
+        check("theme: undo brings the look back", themed == worn)
+        let list = GitHubSnapshot.fullSample
+        check("github: lists everything, not the first five", list.groups(.all, search: "").map { $0.items.count } == [4, 12, 6])
+        check("github: filters to failing checks", !list.groups(.failing, search: "").isEmpty && list.groups(.failing, search: "").allSatisfy { $0.items.allSatisfy { $0.ci == "failure" } })
+        check("github: search finds a number", list.groups(.all, search: "#175").flatMap { $0.items }.map { $0.number } == [175])
+        check("styles: none are offered where they do nothing", WidgetKind.clock.styleOptions(for: .wide).isEmpty && WidgetKind.weather.styleOptions(for: .small).isEmpty
+              && WidgetKind.calendar.styleOptions(for: .small).count == 2 && WidgetKind.calendar.styleInUse("month", size: .small) == "next")
         dock.bigWindows = .shrinkWindow
         dock.imagePath = "/a.jpg"
         let copy = (try? JSONEncoder().encode(dock)).flatMap { try? JSONDecoder().decode(DockConfig.self, from: $0) }
@@ -498,6 +512,9 @@ extension SnapshotRenderer {
                 await shoot("mode-\(name.lowercased())-\(mode.rawValue)", PlateSheet(config: config(Look.named(name), mode)), look: nil)
             }
         }
+        for (name, filter) in [("all", GitHubFilter.all), ("failing", .failing)] {
+            await shoot("github-list-\(name)", GitHubListSheet(filter: filter), look: nil)
+        }
         await shoot("looks-page", LookSheet().frame(width: 700, height: 3500), look: nil)
         for name in ["Lagoon", "Coral", "Obsidian", "Quarry"] {
             await shoot("styles-\(name.lowercased())", StyleSheet(config: config(Look.named(name))), look: nil)
@@ -722,6 +739,18 @@ private struct EditorSheet: View {
             DockBehaviorEditor(dock: $dock).frame(width: 640, height: 1200)
         }
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+private struct GitHubListSheet: View {
+    @State var filter: GitHubFilter
+    @State var search = ""
+
+    var body: some View {
+        GitHubWorkList(data: .fullSample, tint: .blue, filter: $filter, search: $search, link: { _ in nil })
+            .padding(16)
+            .frame(width: 420, height: 960, alignment: .top)
+            .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 

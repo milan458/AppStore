@@ -9,6 +9,8 @@ import SwiftUI
 struct GitHubDetail: View {
     @ObservedObject private var service = GitHubService.shared
     @ObservedObject private var store = HarborStore.shared
+    @State private var filter = GitHubFilter.all
+    @State private var search = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -28,10 +30,8 @@ struct GitHubDetail: View {
                         VStack(alignment: .leading, spacing: 12) {
                             calendar(data)
                             if data.authenticated {
-                                section("Needs your review", count: data.reviewCount, items: data.reviewItems, all: service.reviewsURL)
-                                section("Your pull requests", count: data.myPRCount, items: data.myPRItems, all: service.pullsURL)
-                                section("Assigned issues", count: data.issueCount, items: data.issueItems, all: service.issuesURL)
                                 notificationsRow(data)
+                                GitHubWorkList(data: data, tint: tint, filter: $filter, search: $search, link: link)
                             } else {
                                 publicNote
                             }
@@ -137,71 +137,12 @@ struct GitHubDetail: View {
         }
     }
 
-    private func section(_ title: String, count: Int, items: [GitHubItem], all: URL?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                Text("\(count)")
-                    .font(.system(size: 10, weight: .semibold))
-                    .padding(.horizontal, 6).padding(.vertical, 1)
-                    .background(Capsule().fill(count > 0 ? tint.opacity(0.22) : Color.primary.opacity(0.08)))
-                Spacer()
-                if count > 0 {
-                    Button("Open all") { GitHubActions.open(all) }
-                        .buttonStyle(.link).font(.caption)
-                }
-            }
-            if items.isEmpty {
-                Text(count > 0 ? "Open GitHub to see them." : "Nothing waiting.").font(.caption).foregroundStyle(.secondary)
-            }
-            ForEach(items.prefix(5)) { item in
-                row(item)
-            }
-            if count > min(items.count, 5) && !items.isEmpty {
-                Text("and \(count - min(items.count, 5)) more").font(.caption2).foregroundStyle(.secondary)
-            }
+    private func link(_ kind: GitHubFilter) -> URL? {
+        switch kind {
+        case .review: return service.reviewsURL
+        case .issues: return service.issuesURL
+        default: return service.pullsURL
         }
-    }
-
-    private func ciColor(_ state: String) -> Color {
-        switch state {
-        case "success": return HarborTheme.accentOK
-        case "failure": return HarborTheme.accentDanger
-        case "pending": return HarborTheme.accentWarn
-        default: return Color.primary.opacity(0.18)
-        }
-    }
-
-    private func ciHelp(_ state: String) -> String {
-        switch state {
-        case "success": return "Checks passed"
-        case "failure": return "Checks failed"
-        case "pending": return "Checks running"
-        default: return "No check status"
-        }
-    }
-
-    private func row(_ item: GitHubItem) -> some View {
-        Button {
-            GitHubActions.open(URL(string: item.url))
-        } label: {
-            HStack(spacing: 8) {
-                Circle().fill(ciColor(item.ci)).frame(width: 7, height: 7).help(ciHelp(item.ci))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                    Text("\(item.repo) #\(item.number)\(item.isDraft ? " · draft" : "")")
-                        .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                Text(GitHubFormat.age(item.updatedAt)).font(.system(size: 10)).foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 3)
-            .padding(.horizontal, 6)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.04)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Open in the browser")
     }
 
     private func notificationsRow(_ data: GitHubSnapshot) -> some View {

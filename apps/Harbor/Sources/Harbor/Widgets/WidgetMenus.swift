@@ -21,6 +21,15 @@ enum WidgetActions {
         update(itemID, inDock: dockID) { $0.widgetStyle = style }
     }
 
+    /// The same style for every widget of this kind, in every dock.
+    static func setStyleEverywhere(_ style: String, kind: WidgetKind) {
+        for dock in HarborStore.shared.state.docks {
+            for item in dock.items where item.kind == .widget && item.widget == kind {
+                setStyle(style, item: item.id, dock: dock.id)
+            }
+        }
+    }
+
     /// Adds a widget to a dock, before `targetID` if given, otherwise at the end.
     static func insert(_ kind: WidgetKind, size: WidgetSize?, style: String = "", toDock dockID: UUID, near targetID: UUID?) {
         var item = DockItem.widget(kind)
@@ -141,13 +150,18 @@ struct WidgetContextMenuItems: View {
                 ))
             }
         }
-        if !item.widget.styleOptions.isEmpty {
+        let styles = item.widget.styleOptions(for: item.widgetSize)
+        if !styles.isEmpty {
             Menu(item.widget == .progress ? "Show" : "Style") {
-                ForEach(item.widget.styleOptions) { option in
+                ForEach(styles) { option in
                     Toggle(option.title, isOn: Binding(
-                        get: { TileContext(kind: item.widget, size: item.widgetSize, tile: 48, style: item.widgetStyle).resolvedStyle == option.id },
+                        get: { item.widget.styleInUse(item.widgetStyle, size: item.widgetSize) == option.id },
                         set: { on in if on { WidgetActions.setStyle(option.id, item: item.id, dock: dockID) } }
                     ))
+                }
+                Divider()
+                Button("Use This Style in Every Dock") {
+                    WidgetActions.setStyleEverywhere(item.widget.styleInUse(item.widgetStyle, size: item.widgetSize), kind: item.widget)
                 }
             }
         }
@@ -349,10 +363,10 @@ struct WidgetQuickSettings: View {
                         if let s = WidgetSize(rawValue: raw) { WidgetActions.setSize(s, item: itemID, dock: dockID) }
                     }
                 }
-                if !item.widget.styleOptions.isEmpty {
+                if !item.widget.styleOptions(for: item.widgetSize).isEmpty {
                     section(item.widget == .progress ? "Show" : "Style") {
-                        ChipRow(options: item.widget.styleOptions.map { ($0.id, $0.title) },
-                                selection: TileContext(kind: item.widget, size: item.widgetSize, tile: 48, style: item.widgetStyle).resolvedStyle,
+                        ChipRow(options: item.widget.styleOptions(for: item.widgetSize).map { ($0.id, $0.title) },
+                                selection: item.widget.styleInUse(item.widgetStyle, size: item.widgetSize),
                                 tint: item.widget.accent) { id in
                             WidgetActions.setStyle(id, item: itemID, dock: dockID)
                         }

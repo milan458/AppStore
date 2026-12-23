@@ -235,6 +235,36 @@ struct GitHubSnapshot: Codable, Equatable {
         s.fetchedAt = now
         return s
     }
+
+    /// The sample with enough rows to need scrolling.
+    static var fullSample: GitHubSnapshot {
+        var s = sample
+        s.fillLists()
+        return s
+    }
+
+    private mutating func fillLists() {
+        let titles = ["Glass material for the dock", "Scroll inside panels", "Flip clock at wide size", "Sync bookmarks in the background",
+                      "Shortcut recorder", "Fold animation", "Remember the last display", "Quieter reminders"]
+        func rows(_ count: Int, from start: Int) -> [GitHubItem] {
+            (0..<count).map { i in
+                var item = GitHubItem()
+                item.number = start - i
+                item.url = "https://github.com/octo/harbor/pull/\(item.number)"
+                item.repo = i % 3 == 0 ? "octo/harbor" : "octo/tide"
+                item.title = titles[(i + start) % titles.count]
+                item.ci = ["success", "failure", "pending", "success"][i % 4]
+                item.updatedAt = Date().addingTimeInterval(-Double(i + 1) * 5400)
+                return item
+            }
+        }
+        reviewItems = rows(4, from: 212)
+        myPRItems = rows(12, from: 180)
+        issueItems = rows(6, from: 90)
+        reviewCount = 4
+        myPRCount = 12
+        issueCount = 6
+    }
 }
 
 // MARK: - API replies (only the fields LagoonDock reads)
