@@ -72,10 +72,10 @@ struct ClockTile: View {
             HStack(spacing: ctx.pad) {
                 AnalogClockFace(date: now, tint: ctx.accent, showSeconds: true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(now.formatted(.dateTime.weekday(.wide))).font(ctx.caption).foregroundStyle(ctx.accent).lineLimit(1)
-                    Text(now.formatted(.dateTime.month(.abbreviated).day())).font(ctx.title).lineLimit(1)
                     Text(ClockFormat.time(now, h24: w.clock24Hour, seconds: w.clockShowSeconds))
-                        .font(ctx.number(0.17, .medium)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+                        .font(ctx.number(w.clockShowSeconds ? 0.22 : 0.3)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(ClockFormat.shortDate(now)).font(ctx.text(0.16, .semibold)).foregroundStyle(ctx.accent)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
             }
@@ -294,7 +294,7 @@ struct CalendarTile: View {
                 .font(ctx.caption)
                 .foregroundStyle(ctx.accent)
             Text("\(Calendar.current.component(.day, from: now))")
-                .font(ctx.number(0.42, .semibold))
+                .font(ctx.number(0.42, .bold))
             if showCount {
                 Text(todayCount == 0 ? "free" : "\(todayCount) today")
                     .font(ctx.caption)
@@ -319,7 +319,7 @@ struct CalendarTile: View {
                 }
                 Spacer(minLength: 0)
                 if let url = event.meetingURL {
-                    IconToggleButton(symbol: "video.fill", isOn: true, tint: HarborTheme.accentWater,
+                    IconToggleButton(symbol: "video.fill", isOn: true, tint: ctx.tint(HarborTheme.accentWater),
                                      diameter: ctx.inner * 0.62, help: "Join meeting") {
                         NSWorkspace.shared.open(url)
                     }
@@ -405,7 +405,7 @@ struct RemindersTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 0) {
-                HarborIcon(kind: .reminders, side: ctx.tile * 0.28).foregroundStyle(ctx.accent)
+                WidgetArt(kind: .reminders, side: ctx.tile * 0.36)
                 Text("\(service.reminders.count)").font(ctx.number(0.36))
                 Text(overdueCount > 0 ? "\(overdueCount) overdue" : "to do")
                     .font(ctx.caption)

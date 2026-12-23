@@ -18,6 +18,12 @@ extension SnapshotRenderer {
         check("keys: t, [ and right are found", KeySender.keyCode("t") == 17 && KeySender.keyCode("[") == 33 && KeySender.keyCode("right") == 124)
         SystemControls.shared.refresh(devices: true)
         print("dock-check info controls here: " + SystemControls.shared.available.map { $0.rawValue }.joined(separator: " "))
+        await lookSheets()
+        await lookDocks(check)
+        if ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_LOOKS"] == "1" {
+            print("dock-check failures: \(failures)")
+            return
+        }
         await liveChecks(check)
         await sheets()
         print("dock-check failures: \(failures)")
@@ -203,7 +209,11 @@ extension SnapshotRenderer {
         }
         print("dock-check info wallpaper readable: \(PaletteMaker.wallpaper(for: NSScreen.main) != nil)")
 
+        toneChecks(check)
+
         var dock = DockConfig()
+        dock.tone = Look.named("Coral").tone
+        dock.shape = .islands
         dock.items = [.app(url: URL(fileURLWithPath: "/System/Applications/Calculator.app")), DockItem(kind: .separator), .widget(.clock)]
         DockSetup.all[0].apply(to: &dock)
         DockSetup.all[1].apply(to: &dock)
@@ -214,6 +224,56 @@ extension SnapshotRenderer {
         dock.imagePath = "/a.jpg"
         let copy = (try? JSONEncoder().encode(dock)).flatMap { try? JSONDecoder().decode(DockConfig.self, from: $0) }
         check("settings: new fields survive saving", copy == dock)
+    }
+
+    /// Text and accents, on every look, palette and a spread of hand-picked colours, in every mode.
+    private static func toneChecks(_ check: (String, Bool) -> Void) {
+        func readable(_ tone: DockTone, _ surface: [String]) -> Bool {
+            let on = surface.map { RGB(hex: $0) }
+            let c = ToneColors(tone, on: on)
+            func worst(_ x: RGB) -> Double { on.map { RGB.contrast(x, $0) }.min() ?? 0 }
+            return worst(c.ink) >= 7 - 0.01 && [c.soft, c.faint, c.accent, c.warn, c.danger].allSatisfy { worst($0) >= 4.49 }
+                && RGB.contrast(c.accent, c.onAccent) >= 4.49
+        }
+        for look in Look.all where !readable(look.tone, [look.tile]) { print("dock-check info hard to read: \(look.name)") }
+        check("looks: ten, with text and accents that can be read", Look.all.count == 10 && Look.all.allSatisfy { readable($0.tone, [$0.tile]) })
+        for p in Palette.all where !readable(p.tone, [p.tile, p.tile2]) { print("dock-check info hard to read: \(p.name)") }
+        check("looks: text and accents can be read on every palette", Palette.all.allSatisfy { readable($0.tone, [$0.tile, $0.tile2]) })
+        var bad = 0
+        for h in stride(from: 0.0, to: 1.0, by: 0.05) {
+            for s in [0.0, 0.3, 0.7, 1.0] {
+                for v in [0.05, 0.3, 0.5, 0.7, 0.85, 1.0] {
+                    let hex = RGB.hsb(h, s, v).hex
+                    let on = RGB(hex: hex)
+                    let c = ToneColors(.derived(from: [on]), on: [on])
+                    // A mid-tone can't give 7:1 to anything, so hand-picked colours are held to 4.5.
+                    if [c.ink, c.soft, c.accent, c.warn, c.danger].contains(where: { RGB.contrast($0, on) < 4.49 }) { bad += 1 }
+                }
+            }
+        }
+        check("looks: text and accents can be read on hand-picked tiles (\(bad) bad)", bad == 0)
+        check("looks: every widget has a drawing that parses", WidgetKind.allCases.allSatisfy { kind in
+            let lines = (WidgetArtData.all[kind] ?? "").split(separator: "\n").count
+            return lines > 0 && ArtLibrary.shapes(kind).count == lines
+        } && SkyArtData.all.allSatisfy { ArtLibrary.sky($0.key).count == $0.value.split(separator: "\n").count })
+
+        // Islands: surfaces that don't touch and hold every item.
+        var dock = DockConfig()
+        dock.shape = .islands
+        dock.magnification = false
+        dock.items = [.app(url: URL(fileURLWithPath: "/System/Applications/Calculator.app")), .app(url: URL(fileURLWithPath: "/System/Applications/Notes.app")),
+                      .widget(.clock), .widget(.weather), DockItem(kind: .separator), .widget(.battery)]
+        let items = dock.items.map { DisplayItem(id: $0.id.uuidString, item: $0, isRunningExtra: false, isPlaceholder: false) }
+        for edge in [DockEdge.bottom, .left] {
+            dock.edge = edge
+            let m = DockMetrics.compute(config: dock, items: items)
+            let rects = m.islandRects
+            let gaps = zip(rects, rects.dropFirst()).map { edge == .left ? $1.minY - $0.maxY : $1.minX - $0.maxX }
+            check("islands \(edge.rawValue): three, 10 pt apart, inside the band", rects.count == 3 && gaps.allSatisfy { abs($0 - 10) < 0.01 }
+                  && rects.allSatisfy { m.bandRect.insetBy(dx: -0.01, dy: -0.01).contains($0) })
+        }
+        dock.shape = .bar
+        check("islands: a bar has none", DockMetrics.compute(config: dock, items: items).islandRects.isEmpty)
     }
 
     /// Two thirds orange, one third blue.
@@ -414,6 +474,92 @@ extension SnapshotRenderer {
         return url.path
     }
 
+    // MARK: Looks
+
+    /// Every widget on every look, then the other colour modes and the settings page.
+    private static func lookSheets() async {
+        func config(_ look: Look, _ mode: AccentMode = .matched) -> DockConfig {
+            var c = DockConfig()
+            look.apply(to: &c)
+            c.tone?.mode = mode
+            return c
+        }
+        for look in Look.all {
+            let name = look.name.lowercased().replacingOccurrences(of: " ", with: "")
+            await shoot("look-\(name)", PlateSheet(config: config(look)), look: nil)
+            await shoot("lookwide-\(name)", PlateSheet(config: config(look), wide: true), look: nil)
+        }
+        for name in ["Kelp", "Coral"] {
+            for mode in [AccentMode.vivid, .single] {
+                await shoot("mode-\(name.lowercased())-\(mode.rawValue)", PlateSheet(config: config(Look.named(name), mode)), look: nil)
+            }
+        }
+        await shoot("looks-page", LookSheet().frame(width: 700, height: 2900), look: nil)
+    }
+
+    /// The looks and shapes on a real dock, trying one on, and a panel growing from islands.
+    private static func lookDocks(_ check: (String, Bool) -> Void) async {
+        let store = HarborStore.shared
+        guard let screen = NSScreen.screens.first else { return }
+        for window in NSApp.windows where window.styleMask.contains(.titled) { window.orderOut(nil) }
+        store.state.settings.widgetHoverPanels = true
+        store.state.widgets.theme = .darkGlass
+        let backdrop = makeBackdrop(screen)
+        var dock = DockConfig()
+        dock.name = "Looks"
+        dock.edge = .bottom
+        dock.alignment = .center
+        dock.tileSize = 56
+        dock.magnification = false
+        let app = { (name: String) in DockItem.app(url: URL(fileURLWithPath: "/System/Applications/\(name).app")) }
+        func widget(_ kind: WidgetKind, _ size: WidgetSize = .small) -> DockItem {
+            var item = DockItem.widget(kind)
+            item.widgetSize = size
+            return item
+        }
+        dock.items = [app("Notes"), app("Music"), widget(.clock, .medium), widget(.weather, .medium), widget(.calendar), DockItem(kind: .separator),
+                      widget(.pomodoro, .medium), widget(.battery), widget(.notes), widget(.moonPhase), widget(.water)]
+        let away = NSPoint(x: screen.frame.midX, y: screen.frame.maxY - 60)
+        DockManager.debugMouse = away
+        for look in Look.all {
+            look.apply(to: &dock)
+            for shape in DockShape.allCases where shape == .bar || ["Lagoon", "Shell"].contains(look.name) {
+                dock.shape = shape
+                store.state.docks = [dock]
+                await wait(0.9)
+                await shootScreen("live-\(look.name.lowercased().replacingOccurrences(of: " ", with: ""))-\(shape.rawValue)")
+                guard look.name == "Lagoon", let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { continue }
+                let r = controller.screenRect(forItem: dock.items[3].id.uuidString) ?? .zero
+                DockManager.debugMouse = NSPoint(x: r.midX, y: r.midY)
+                await wait(1.8)
+                check("\(shape.rawValue): a panel opens", DockFlyout.shared.isOpen)
+                await shootScreen("live-lagoon-\(shape.rawValue)-panel")
+                DockManager.debugMouse = away
+                await wait(1)
+            }
+        }
+        dock.shape = .bar
+        Look.named("Lagoon").apply(to: &dock)
+        store.state.docks = [dock]
+        await wait(0.6)
+        if let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) {
+            var worn = dock
+            Look.named("Coral").apply(to: &worn)
+            DockManager.shared.tryOn(worn)
+            await wait(0.5)
+            check("try on: the dock wears it, nothing is saved", controller.model.config.tintHex == Look.named("Coral").dock && store.state.docks[0] == dock)
+            DockManager.shared.tryOn(nil)
+            await wait(0.5)
+            check("try on: it comes off again", controller.model.config == dock)
+        } else {
+            check("try on: dock exists", false)
+        }
+        backdrop.orderOut(nil)
+        store.state.settings.widgetHoverPanels = false
+        store.state.docks = []
+        DockManager.debugMouse = nil
+    }
+
     // MARK: Sheets
 
     private static func sheets() async {
@@ -447,7 +593,7 @@ extension SnapshotRenderer {
 private struct LookSheet: View {
     @State private var dock: DockConfig = {
         var c = DockConfig()
-        Palette.named("Rust").apply(to: &c)
+        Look.named("Kelp").apply(to: &c)
         return c
     }()
 
@@ -478,17 +624,26 @@ private struct EditorSheet: View {
 /// Every widget over one dock's own colours.
 private struct PlateSheet: View {
     let config: DockConfig
+    var wide = false
 
     var body: some View {
         let kinds = WidgetKind.allCases
-        let rows = (kinds.count + 6) / 7
+        let columns = wide ? 5 : 7
+        let rows = (kinds.count + columns - 1) / columns
         VStack(alignment: .leading, spacing: 10) {
             ForEach(0..<rows, id: \.self) { row in
                 HStack(spacing: 12) {
-                    ForEach(Array((row * 7)..<min(kinds.count, (row + 1) * 7)), id: \.self) { i in
-                        HStack(spacing: 6) {
-                            WidgetTile(kind: kinds[i], size: .small, tile: 60).frame(width: 60, height: 60)
-                            WidgetTile(kind: kinds[i], size: .medium, tile: 60).frame(width: 126, height: 60)
+                    ForEach(Array((row * columns)..<min(kinds.count, (row + 1) * columns)), id: \.self) { i in
+                        if wide {
+                            let span = CGFloat(kinds[i].span(for: .wide))
+                            WidgetTile(kind: kinds[i], size: .wide, tile: 60)
+                                .frame(width: 60 * span + 6 * (span - 1), height: 60)
+                                .frame(width: 258, alignment: .leading)
+                        } else {
+                            HStack(spacing: 6) {
+                                WidgetTile(kind: kinds[i], size: .small, tile: 60).frame(width: 60, height: 60)
+                                WidgetTile(kind: kinds[i], size: .medium, tile: 60).frame(width: 126, height: 60)
+                            }
                         }
                     }
                 }
@@ -501,6 +656,9 @@ private struct PlateSheet: View {
                 PictureFill(path: config.imagePath, dim: config.imageDim)
             } else {
                 ColorFill(hex: config.tintHex, hex2: config.tintHex2)
+                if let tone = config.surfaceTone {
+                    LookFinishView(finish: tone.finish, accent: tone.accent, light: config.lightBackdrop ?? false)
+                }
             }
         }
     }

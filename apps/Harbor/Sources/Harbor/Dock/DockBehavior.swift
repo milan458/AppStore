@@ -49,7 +49,7 @@ struct NotchHangBackground: View {
             ZStack(alignment: .topLeading) {
                 // The configured background, below the notch band.
                 Group {
-                    switch config.background {
+                    switch config.drawsBar ? config.background : .invisible {
                     case .theme:
                         ZStack {
                             VisualEffectBlur(material: .hudWindow, cornerRadius: 0, light: theme.isLight)
@@ -61,7 +61,13 @@ struct NotchHangBackground: View {
                             Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35)
                         }
                     case .tinted:
-                        ColorFill(hex: config.tintHex, hex2: config.tintHex2).opacity(config.tintOpacity)
+                        ColorFill(hex: config.tintHex, hex2: config.tintHex2)
+                            .overlay {
+                                if let tone = config.surfaceTone, tone.finish != .plain {
+                                    LookFinishView(finish: tone.finish, accent: tone.accent, light: config.lightBackdrop ?? false)
+                                }
+                            }
+                            .opacity(config.tintOpacity)
                     case .image:
                         PictureFill(path: config.imagePath, dim: config.imageDim)
                     case .invisible:
@@ -438,6 +444,25 @@ struct DockBandBackground: View {
             NotchHangBackground(config: config, targeted: targeted, hangInset: m.hangInset, joined: joined)
                 .frame(width: m.bandRect.width + ear * 2, height: m.bandRect.height)
                 .offset(x: m.bandRect.minX - ear, y: m.bandRect.minY)
+        } else if !m.islands.isEmpty {
+            // One surface again while a panel is open, so the panel has a whole dock to grow from.
+            ZStack(alignment: .topLeading) {
+                Color.black.opacity(0.001)
+                    .frame(width: m.bandRect.width, height: m.bandRect.height)
+                    .offset(x: m.bandRect.minX, y: m.bandRect.minY)
+                ForEach(Array(m.islandRects.enumerated()), id: \.offset) { pair in
+                    DockBackgroundView(config: config, targeted: targeted)
+                        .frame(width: pair.element.width, height: pair.element.height)
+                        .offset(x: pair.element.minX, y: pair.element.minY)
+                }
+                if joined {
+                    DockBackgroundView(config: config, targeted: false, joined: true)
+                        .frame(width: m.bandRect.width, height: m.bandRect.height)
+                        .offset(x: m.bandRect.minX, y: m.bandRect.minY)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.14), value: joined)
         } else {
             DockBackgroundView(config: config, targeted: targeted, joined: joined)
                 .frame(width: m.bandRect.width, height: m.bandRect.height)

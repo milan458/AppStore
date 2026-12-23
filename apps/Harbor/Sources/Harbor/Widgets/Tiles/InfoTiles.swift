@@ -35,61 +35,97 @@ extension WeatherService {
 }
 
 struct WeatherTile: View {
-    let ctx: TileContext
+    let base: TileContext
     @ObservedObject private var service = WeatherService.shared
     @ObservedObject private var store = HarborStore.shared
     @ObservedObject private var ticker = Ticker.shared
 
+    init(ctx: TileContext) { base = ctx }
+
+    /// v1.10: the tile is the sky, so text on it is white whatever the look. Without a tile, or
+    /// before there is any weather, it is drawn like the others.
+    private var ctx: TileContext {
+        guard base.framed, service.forecast?.current != nil else { return base }
+        var c = base
+        c.scene = .onScene
+        return c
+    }
+
     var body: some View {
         if let current = service.forecast?.current {
             let day = (current.is_day ?? 1) == 1
-            switch ctx.size {
-            case .small:
-                VStack(spacing: 0) {
-                    symbol(current.weather_code, day: day, scale: 0.24)
-                    Text(temp(current.temperature_2m)).font(ctx.number(0.28))
-                    Text(shortCity).font(ctx.text(0.11, .semibold)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
-                }
-                .tileFill()
-            case .medium:
-                if ctx.resolvedStyle == "sun" {
-                    sunArc(current)
-                } else {
-                    hourly
-                }
-            case .wide:
-                HStack(spacing: ctx.pad) {
-                    HStack(spacing: 4) {
-                        symbol(current.weather_code, day: day, scale: 0.34)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(temp(current.temperature_2m)).font(ctx.number(0.34))
-                            Text(WeatherCode.text(current.weather_code)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
-                            Text(shortCity).font(ctx.caption).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
-                        }
+            Group {
+                switch ctx.size {
+                case .small:
+                    VStack(spacing: -1) {
+                        symbol(current.weather_code, day: day, scale: 0.4)
+                        Text(temp(current.temperature_2m)).font(ctx.number(0.25))
+                        Text(shortCity).font(ctx.text(0.115, .semibold)).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    TileDivider()
-                    HStack(spacing: 0) {
-                        ForEach(Array(service.days(5).dropFirst().enumerated()), id: \.offset) { pair in
-                            VStack(spacing: 1) {
-                                Text(pair.element.0).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
-                                symbol(pair.element.1, day: true, scale: 0.16)
-                                Text("\(Int(pair.element.2.rounded()))° \(Int(pair.element.3.rounded()))°")
-                                    .font(ctx.number(0.12, .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    .tileFill()
+                case .medium:
+                    if ctx.resolvedStyle == "sun" {
+                        sunArc(current)
+                    } else if ctx.resolvedStyle == "hourly" {
+                        hourly
+                    } else {
+                        now(current, day: day)
+                    }
+                case .wide:
+                    HStack(spacing: ctx.pad) {
+                        HStack(spacing: 4) {
+                            symbol(current.weather_code, day: day, scale: 0.6)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(temp(current.temperature_2m)).font(ctx.number(0.32))
+                                Text(WeatherCode.text(current.weather_code)).font(ctx.caption).lineLimit(1).minimumScaleFactor(0.7)
+                                Text(shortCity).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
                             }
-                            .frame(maxWidth: .infinity)
+                        }
+                        TileDivider()
+                        HStack(spacing: 0) {
+                            ForEach(Array(service.days(5).dropFirst().enumerated()), id: \.offset) { pair in
+                                VStack(spacing: 0) {
+                                    Text(pair.element.0).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
+                                    symbol(pair.element.1, day: true, scale: 0.3)
+                                    Text("\(Int(pair.element.2.rounded()))° \(Int(pair.element.3.rounded()))°")
+                                        .font(ctx.number(0.12, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
                         }
                     }
                 }
             }
+            .foregroundStyle(ctx.ink.primary)
+            .environment(\.tileInk, ctx.ink)
+            .background {
+                if ctx.framed {
+                    SkyFill(code: current.weather_code, day: day, deep: ctx.size != .medium || ctx.resolvedStyle != "now").bleed(ctx)
+                }
+            }
         } else {
             VStack(spacing: 1) {
-                Image(systemName: service.hasLocation ? "cloud.sun" : "location.magnifyingglass")
-                    .font(ctx.symbol(0.24)).foregroundStyle(ctx.accent)
+                WidgetArt(kind: .weather, side: ctx.tile * 0.48)
                 Text(service.hasLocation ? (service.loading ? "Loading" : "Offline") : "Set city")
                     .font(ctx.caption).foregroundStyle(ctx.ink.secondary)
             }
             .tileFill()
         }
+    }
+
+    /// The temperature over the city, with the sky itself on the right.
+    private func now(_ current: ForecastResponse.Current, day: Bool) -> some View {
+        ZStack(alignment: .trailing) {
+            symbol(current.weather_code, day: day, scale: 0.86)
+                .offset(x: ctx.pad * 0.6)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(temp(current.temperature_2m)).font(ctx.number(0.38)).lineLimit(1)
+                Text(shortCity).font(ctx.text(0.16, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: ctx.tile * 1.05, alignment: .leading)
+            }
+            .tileFill(.leading)
+        }
+        .tileFill()
     }
 
     private var hourly: some View {
@@ -99,7 +135,7 @@ struct WeatherTile: View {
                 VStack(spacing: 1) {
                     Text(pair.offset == 0 ? "Now" : pair.element.0).font(ctx.caption)
                         .foregroundStyle(pair.offset == 0 ? ctx.accent : ctx.ink.secondary)
-                    symbol(pair.element.2, day: true, scale: 0.15)
+                    symbol(pair.element.2, day: true, scale: 0.3)
                     Text("\(Int(pair.element.1.rounded()))°").font(ctx.number(0.14))
                 }
                 .frame(maxWidth: .infinity)
@@ -132,9 +168,7 @@ struct WeatherTile: View {
     }
 
     private func symbol(_ code: Int, day: Bool, scale: CGFloat) -> some View {
-        Image(systemName: WeatherCode.symbol(code, day: day))
-            .symbolRenderingMode(ctx.ink.multicolorSymbols ? .multicolor : .monochrome)
-            .font(.system(size: max(9, ctx.tile * scale)))
+        SkyArt(code: code, day: day, side: max(12, ctx.tile * scale))
     }
 
     private func temp(_ value: Double) -> String { "\(Int(value.rounded()))°" }
@@ -322,7 +356,7 @@ struct ConverterTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 1) {
-                HarborIcon(kind: .converter, side: ctx.tile * 0.36).foregroundStyle(ctx.accent)
+                WidgetArt(kind: .converter, side: ctx.tile * 0.5)
                 Text("Units").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
             }
             .tileFill()
@@ -336,7 +370,7 @@ struct ConverterTile: View {
             .tileFill(.leading)
         case .wide:
             HStack(spacing: ctx.pad) {
-                HarborIcon(kind: .converter, side: ctx.tile * 0.4).foregroundStyle(ctx.accent)
+                WidgetArt(kind: .converter, side: ctx.tile * 0.6)
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(Array(ConverterTile.samples.enumerated()), id: \.offset) { pair in
                         row(pair.element)

@@ -412,10 +412,9 @@ struct MoonDisc: View {
 extension MoonDisc {
     /// On a tile: the theme's accent for the lit side on dark tiles, white on light ones.
     init(phase: Double, ctx: TileContext) {
-        let ink = ctx.ink
-        self.init(phase: phase, lit: ink.isLight ? Color.white : ctx.accent,
-                  shade: ink.isLight ? ink.primary : ink.secondary.opacity(0.35),
-                  edge: ink.isLight ? ink.primary : Color.clear)
+        // v1.10: the moon's own colours on every look.
+        self.init(phase: phase, lit: HarborTheme.rgb(0xF6, 0xEB, 0xC8), shade: HarborTheme.rgb(0x33, 0x3C, 0x63),
+                  edge: ctx.ink.isLight ? HarborTheme.rgb(0x33, 0x3C, 0x63) : Color.white.opacity(0.18))
     }
 }
 
@@ -427,9 +426,34 @@ struct MoonTile: View {
         let now = ticker.now
         let i = Moon.index(now)
         let full = Moon.next(0.5, after: now)
+        if ctx.size == .small && ctx.framed {
+            ZStack {
+                NightSky().bleed(ctx)
+                MoonDisc(phase: Moon.age(now) / Moon.synodic, ctx: ctx).frame(width: ctx.inner * 0.88, height: ctx.inner * 0.88)
+            }
+            .tileFill()
+            .help("\(Moon.names[i]), \(Int((Moon.illumination(now) * 100).rounded()))% lit")
+        } else {
         SimpleTile(ctx: ctx, moon: Moon.age(now) / Moon.synodic, value: "\(Int((Moon.illumination(now) * 100).rounded()))%",
                    label: ctx.size == .small ? "lit" : Moon.names[i],
                    detail: "Full moon \(full.formatted(date: .abbreviated, time: .omitted))")
+        }
+    }
+}
+
+/// A dark sky with a few stars, behind the moon.
+struct NightSky: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [HarborTheme.rgb(0x0B, 0x10, 0x2C), HarborTheme.rgb(0x1E, 0x28, 0x58)], startPoint: .top, endPoint: .bottom)
+            Canvas { context, size in
+                for star in [(0.12, 0.2, 1.4), (0.86, 0.14, 1.8), (0.92, 0.62, 1.2), (0.1, 0.74, 1.8), (0.24, 0.92, 1.1), (0.78, 0.9, 1.4), (0.5, 0.07, 1.0)] {
+                    let rect = CGRect(x: size.width * CGFloat(star.0), y: size.height * CGFloat(star.1), width: CGFloat(star.2), height: CGFloat(star.2))
+                    context.fill(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.85)))
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

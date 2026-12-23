@@ -136,7 +136,7 @@ struct GitHubTile: View {
             if let symbol = symbol {
                 Image(systemName: symbol).font(ctx.symbol(0.24)).foregroundStyle(tint)
             } else {
-                HarborIcon(kind: .github, side: ctx.tile * 0.34).foregroundStyle(tint)
+                WidgetArt(kind: .github, side: ctx.tile * 0.44)
             }
             Text(text).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.6)
         }

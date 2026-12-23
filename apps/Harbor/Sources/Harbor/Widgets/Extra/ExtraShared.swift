@@ -141,8 +141,8 @@ struct ToolTile: View {
     var body: some View {
         switch ctx.size {
         case .small:
-            VStack(spacing: ctx.tile * 0.03) {
-                HarborIcon(kind: ctx.kind, side: ctx.tile * 0.44).foregroundStyle(ctx.accent)
+            VStack(spacing: 0) {
+                WidgetArt(kind: ctx.kind, side: ctx.tile * 0.52)
                 Text(ExtraWidgetTile.shortName(ctx.kind))
                     .font(ctx.caption)
                     .foregroundStyle(ctx.ink.secondary)
@@ -152,7 +152,7 @@ struct ToolTile: View {
             .tileFill()
         default:
             HStack(spacing: ctx.pad) {
-                GlyphWell(kind: ctx.kind, tint: ctx.accent, side: ctx.inner * 0.72)
+                GlyphWell(kind: ctx.kind, tint: ctx.accent, side: ctx.inner * 0.84)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(ctx.kind.title).font(ctx.title).lineLimit(1).minimumScaleFactor(0.7)
                     Text(ctx.kind.blurb)

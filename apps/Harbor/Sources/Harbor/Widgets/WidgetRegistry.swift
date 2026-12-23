@@ -137,7 +137,7 @@ struct GenericTile: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            HarborIcon(kind: kind, side: tile * 0.5)
+            WidgetArt(kind: kind, side: tile * 0.6)
             if wide {
                 Text(kind.title).font(.system(size: 9, weight: .medium)).lineLimit(1)
             }

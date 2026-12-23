@@ -72,8 +72,8 @@ final class DockManager {
         slowTimer = slow
     }
 
-    func screensChanged() {
-        IconCache.clear()
+    func screensChanged(clearIcons: Bool = true) {
+        if clearIcons { IconCache.clear() }
         let docks = HarborStore.shared.settings.docksHidden || !LicenseCenter.shared.isUnlocked ? [] : HarborStore.shared.state.docks
         sync(docks: docks)
     }
@@ -91,7 +91,39 @@ final class DockManager {
         }
     }
 
-    func sync(docks: [DockConfig]) {
+    // MARK: Trying a look on
+
+    /// A dock wearing a look the pointer is on in Settings. Never saved.
+    private(set) var trial: DockConfig?
+    private var pendingTrial: DispatchWorkItem?
+
+    /// Shows `config`'s colours and shape on the real dock; nil puts its own back. A short wait
+    /// keeps the dock steady while the pointer crosses several looks.
+    func tryOn(_ config: DockConfig?, now: Bool = false) {
+        pendingTrial?.cancel()
+        pendingTrial = nil
+        guard config != trial else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.trial = config
+                self?.screensChanged(clearIcons: false)
+            }
+        }
+        if now {
+            work.perform()
+        } else {
+            pendingTrial = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + (config == nil ? 0.16 : 0.07), execute: work)
+        }
+    }
+
+    func sync(docks saved: [DockConfig]) {
+        let docks = saved.map { dock -> DockConfig in
+            guard let trial = trial, trial.id == dock.id else { return dock }
+            var worn = dock
+            worn.takeLook(from: trial)
+            return worn
+        }
         var wanted: [String: (DockConfig, NSScreen)] = [:]
         for dock in docks where dock.enabled {
             for screen in screens(for: dock) {

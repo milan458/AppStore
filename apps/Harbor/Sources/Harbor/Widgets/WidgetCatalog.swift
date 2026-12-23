@@ -122,11 +122,12 @@ extension WidgetKind {
     var styleOptions: [WidgetStyleOption] {
         switch self {
         case .clock:
-            return [WidgetStyleOption(id: "digital", title: "Digital"),
-                    WidgetStyleOption(id: "analog", title: "Analog"),
+            return [WidgetStyleOption(id: "analog", title: "Analog"),
+                    WidgetStyleOption(id: "digital", title: "Digital"),
                     WidgetStyleOption(id: "flip", title: "Flip")]
         case .weather:
-            return [WidgetStyleOption(id: "hourly", title: "Hourly Forecast"),
+            return [WidgetStyleOption(id: "now", title: "Now"),
+                    WidgetStyleOption(id: "hourly", title: "Hourly Forecast"),
                     WidgetStyleOption(id: "sun", title: "Sunrise & Sunset")]
         case .calendar:
             return [WidgetStyleOption(id: "next", title: "Next Event"),

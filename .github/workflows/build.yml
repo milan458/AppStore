@@ -138,6 +138,8 @@ jobs:
       - name: Render and publish
         env:
           GH_TOKEN: ${{ github.token }}
+          # [looks] beside [snapshots] draws only the looks, which is much quicker.
+          HARBOR_SNAPSHOT_LOOKS: ${{ contains(github.event.head_commit.message, '[looks]') && '1' || '0' }}
         run: |
           [ -f "apps/${{ matrix.app }}/Sources/${{ matrix.app }}/Debug/SnapshotRenderer.swift" ] || exit 0
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"

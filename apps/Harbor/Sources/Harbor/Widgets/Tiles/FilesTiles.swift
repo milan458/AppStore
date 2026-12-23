@@ -10,14 +10,14 @@ struct CountGlyph: View {
     let ctx: TileContext
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: -1) {
             if let moon = moon {
                 MoonDisc(phase: moon, ctx: ctx).frame(width: ctx.tile * 0.28, height: ctx.tile * 0.28)
             } else {
-                HarborIcon(kind: ctx.kind, side: ctx.tile * 0.3).foregroundStyle(ctx.accent)
+                WidgetArt(kind: ctx.kind, side: ctx.tile * 0.38)
             }
-            Text(count).font(ctx.number(0.26)).lineLimit(1).minimumScaleFactor(0.5)
-            Text(label).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+            Text(count).font(ctx.number(0.23)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(label).font(ctx.text(0.13, .semibold)).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         .tileFill()
     }
@@ -34,14 +34,15 @@ struct ClipboardTile: View {
         case .small:
             CountGlyph(count: "\(store.entries.count)", label: "clips", ctx: ctx)
         case .medium:
+            HStack(spacing: ctx.pad * 0.8) {
+            WidgetArt(kind: .clipboard, side: ctx.inner * 0.84)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
-                    HarborIcon(kind: .clipboard, side: ctx.tile * 0.2).foregroundStyle(ctx.accent)
-                    Text("Clipboard").foregroundStyle(ctx.ink.secondary)
-                    Spacer(minLength: 2)
                     if let first = store.entries.first {
                         Text(first.date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))
-                            .foregroundStyle(ctx.ink.tertiary).lineLimit(1)
+                            .foregroundStyle(ctx.accent).lineLimit(1)
+                    } else {
+                        Text("Clipboard").foregroundStyle(ctx.ink.secondary).lineLimit(1)
                     }
                 }
                 .font(ctx.caption)
@@ -49,9 +50,11 @@ struct ClipboardTile: View {
                     .font(ctx.body)
                     .lineLimit(2)
             }
-            .tileFill(.topLeading)
+            .tileFill(.leading)
+            }
         case .wide:
             HStack(spacing: 4) {
+                WidgetArt(kind: .clipboard, side: ctx.inner * 0.84)
                 if store.entries.isEmpty {
                     Text("Nothing copied yet").font(ctx.body).foregroundStyle(ctx.ink.secondary).tileFill()
                 }
@@ -97,7 +100,7 @@ struct ShelfTile: View {
     var body: some View {
         if shelf.items.isEmpty {
             HStack(spacing: 4) {
-                HarborIcon(kind: .shelf, side: ctx.inner * (ctx.size == .small ? 0.72 : 0.6)).foregroundStyle(ctx.accent)
+                WidgetArt(kind: .shelf, side: ctx.inner * (ctx.size == .small ? 0.92 : 0.84))
                 if ctx.size != .small {
                     Text("Drop files here").font(ctx.body).foregroundStyle(ctx.ink.secondary)
                 }
@@ -252,7 +255,7 @@ struct BookmarksTile: View {
         Group {
             if !service.found {
                 VStack(spacing: 1) {
-                    HarborIcon(kind: .bookmarks, side: ctx.tile * 0.34).foregroundStyle(ctx.accent)
+                    WidgetArt(kind: .bookmarks, side: ctx.tile * 0.46)
                     Text("Dogear").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
                 }
                 .tileFill()
@@ -313,12 +316,11 @@ struct SearchTile: View {
 
     var body: some View {
         if ctx.size == .small {
-            HarborIcon(kind: .search, side: ctx.inner * 0.62)
-                .foregroundStyle(ctx.accent)
+            WidgetArt(kind: .search, side: ctx.inner * 0.9)
                 .tileFill()
         } else {
             HStack(spacing: 5) {
-                HarborIcon(kind: .search, side: ctx.tile * 0.24).foregroundStyle(ctx.ink.secondary)
+                WidgetArt(kind: .search, side: ctx.tile * 0.4)
                 Text(ctx.size == .wide ? "Search apps and files…" : "Search…").foregroundStyle(ctx.ink.tertiary).lineLimit(1)
                 Spacer(minLength: 2)
                 Image(systemName: "arrow.right.circle.fill").foregroundStyle(ctx.accent)

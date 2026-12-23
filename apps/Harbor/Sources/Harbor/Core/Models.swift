@@ -295,6 +295,9 @@ struct DockConfig: Codable, Identifiable, Equatable {
     var imageDim: Double = 0.25
     /// What this dock's widgets are drawn on.
     var plate = TilePlate()
+    /// v1.10: text, accent, type and surface that go with the colours. nil works them out from the colours.
+    var tone: DockTone?
+    var shape: DockShape = .bar
     var showMinimized = false
 
     init() {}
@@ -307,7 +310,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
         case notchMode, swapWithSystemDock, whenSystemDockVisible
-        case runningAppsFolder, showMinimized, bigWindows, tintHex2, imagePath, imageDim, plate
+        case runningAppsFolder, showMinimized, bigWindows, tintHex2, imagePath, imageDim, plate, tone, shape
     }
 
     init(from decoder: Decoder) throws {
@@ -362,6 +365,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
         imagePath = c.value(.imagePath, d.imagePath)
         imageDim = c.value(.imageDim, d.imageDim)
         plate = c.value(.plate, d.plate)
+        tone = (try? c.decodeIfPresent(DockTone.self, forKey: .tone)) ?? nil
+        shape = c.value(.shape, d.shape)
     }
 
     /// Orientation of the item row.

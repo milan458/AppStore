@@ -51,6 +51,28 @@ struct DockMetrics: Equatable {
     /// Current pan along the main axis. `itemRects` are already shifted by it.
     var scrollOffset: CGFloat = 0
 
+    /// v1.10: ids of the items on each island, in order. Empty for a dock with one bar.
+    var islands: [[String]] = []
+
+    /// Space between two islands.
+    static let islandGap: CGFloat = 10
+
+    /// The surfaces to draw behind an Islands dock, following magnification and panning.
+    var islandRects: [CGRect] {
+        islands.compactMap { ids -> CGRect? in
+            let rects = ids.compactMap { itemRects[$0] }
+            guard let first = rects.first else { return nil }
+            let all = rects.dropFirst().reduce(first) { $0.union($1) }
+            let rect = anchor.isVertical
+                ? CGRect(x: bandRect.minX, y: all.minY - padding, width: bandRect.width, height: all.height + padding * 2)
+                : CGRect(x: all.minX - padding, y: bandRect.minY, width: all.width + padding * 2, height: bandRect.height)
+            // A dock too long for the screen pans inside its band.
+            guard scrollRange > 0.5 else { return rect }
+            let clipped = rect.intersection(bandRect)
+            return clipped.isNull || clipped.width < 6 || clipped.height < 6 ? nil : clipped
+        }
+    }
+
     static func extent(of item: DisplayItem, tile: CGFloat, spacing: CGFloat) -> CGFloat {
         if item.isPlaceholder { return tile * 2 + spacing }
         switch item.item.kind {
@@ -81,10 +103,36 @@ struct DockMetrics: Equatable {
             m.anchor = config.floatVertical ? .left : .bottom
         }
 
+        // Separators split an Islands dock, and so does going from apps to widgets.
+        let split = config.shape == .islands && config.drawsBar && !(m.anchor == .top && hangInset > 0)
+        var lead = [CGFloat](repeating: 0, count: items.count)
+        if split {
+            var group: [String] = []
+            var lastIsWidget: Bool?
+            for (index, item) in items.enumerated() {
+                if item.item.kind == .separator {
+                    if !group.isEmpty { m.islands.append(group) }
+                    group = []
+                    lastIsWidget = nil
+                    continue
+                }
+                let isWidget = item.item.kind == .widget || item.isAddWidget
+                if let last = lastIsWidget, last != isWidget, item.isAddWidget || item.item.kind != .spacer {
+                    m.islands.append(group)
+                    group = []
+                    lead[index] = max(0, m.padding * 2 + islandGap - m.spacing)
+                }
+                group.append(item.id)
+                if item.item.kind != .spacer || item.isAddWidget { lastIsWidget = isWidget }
+            }
+            if !group.isEmpty { m.islands.append(group) }
+        }
+
         var extents: [CGFloat] = []
         var widestWidget: CGFloat = 0
         for item in items {
-            let e = extent(of: item, tile: m.tile, spacing: m.spacing)
+            var e = extent(of: item, tile: m.tile, spacing: m.spacing)
+            if split && item.item.kind == .separator { e = max(6, m.padding * 2 + islandGap - m.spacing * 2) }
             extents.append(e)
             if item.item.kind == .widget && !item.isPlaceholder { widestWidget = max(widestWidget, e) }
         }
@@ -96,7 +144,7 @@ struct DockMetrics: Equatable {
         }
         let labelRoom: CGFloat = config.showLabels ? (m.anchor.isVertical ? 170 : 34) : 0
         m.headroom = m.tile * (max(m.magnify, m.widgetMagnify) - 1) + labelRoom + 4
-        let totalExtents = extents.reduce(0, +)
+        let totalExtents = extents.reduce(0, +) + lead.reduce(0, +)
         let gaps = m.spacing * CGFloat(max(0, items.count - 1))
         m.contentLength = totalExtents + gaps + m.padding * 2
         // v1.2 scrolling wide dock: never longer than the screen edge allows; the row pans instead.
@@ -128,6 +176,7 @@ struct DockMetrics: Equatable {
         var offset: CGFloat = m.padding
         for (index, item) in items.enumerated() {
             let e = extents[index]
+            offset += lead[index]
             let rect: CGRect
             if m.anchor.isVertical {
                 rect = CGRect(x: m.bandRect.minX + m.padding, y: m.bandRect.minY + offset, width: m.tile, height: e)

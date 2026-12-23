@@ -96,7 +96,7 @@ struct StocksTile: View {
     var body: some View {
         if store.entries.isEmpty {
             VStack(spacing: 1) {
-                HarborIcon(kind: .stocks, side: ctx.tile * 0.4).foregroundStyle(ctx.accent)
+                WidgetArt(kind: .stocks, side: ctx.tile * 0.46)
                 Text(ctx.size == .small ? "Add symbols" : "Click to add symbols").font(ctx.caption)
                     .foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.6)
             }

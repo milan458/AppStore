@@ -95,7 +95,7 @@ struct CollapsedPill: View {
 
     var body: some View {
         ZStack {
-            if config.background == .theme {
+            if config.background == .theme || config.background == .invisible {
                 Capsule().fill(HarborTheme.dockTint(HarborStore.shared.state.widgets.theme).opacity(0.95))
             } else if config.background == .tinted {
                 Capsule().fill(Color(hex: config.tintHex).opacity(max(0.5, config.tintOpacity)))
@@ -122,8 +122,9 @@ struct DockBackgroundView: View {
         let skin = config.panelSkin(theme)
         let radius = config.effectiveCornerRadius(theme)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let glow = joined || !config.drawsBar ? "" : (config.surfaceTone?.glow ?? "")
         ZStack {
-            switch config.background {
+            switch config.drawsBar ? config.background : .invisible {
             case .theme:
                 // v1.3: the theme's tint over a behind-window blur. Dark Glass is the spec's
                 // rgba(18, 19, 23, 0.78); AppKit's blur has no saturation control, so the
@@ -136,14 +137,20 @@ struct DockBackgroundView: View {
                     .clipShape(shape)
                 shape.fill(Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35))
             case .tinted:
-                ColorFill(hex: config.tintHex, hex2: config.tintHex2).opacity(config.tintOpacity).clipShape(shape)
+                ColorFill(hex: config.tintHex, hex2: config.tintHex2)
+                    .overlay {
+                        if let tone = config.surfaceTone, tone.finish != .plain {
+                            LookFinishView(finish: tone.finish, accent: tone.accent, light: config.lightBackdrop ?? false)
+                        }
+                    }
+                    .opacity(config.tintOpacity).clipShape(shape)
             case .image:
                 PictureFill(path: config.imagePath, dim: config.imageDim).clipShape(shape)
             case .invisible:
                 // Nearly transparent so the band still receives drops and drags.
                 shape.fill(Color.black.opacity(0.001))
             }
-            if config.background != .invisible {
+            if config.drawsBar {
                 ZStack {
                     shape.fill(skin.background)
                     shape.strokeBorder(skin.border, lineWidth: 1)
@@ -153,14 +160,17 @@ struct DockBackgroundView: View {
             }
             if targeted {
                 shape.strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            } else if config.showBorder && config.background == .theme && !joined {
+            } else if config.showBorder && config.background == .theme && config.drawsBar && !joined {
                 shape.strokeBorder(HarborTheme.dockBorder(theme), lineWidth: 1)
-            } else if config.showBorder && config.background != .invisible && !joined {
+            } else if !glow.isEmpty {
+                shape.strokeBorder(Color(hex: glow).opacity(0.75), lineWidth: 1.2)
+            } else if config.showBorder && config.drawsBar && !joined {
                 shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
             }
         }
         .compositingGroup()
-        .shadow(color: .black.opacity(config.showShadow && config.background != .invisible ? 0.28 : 0), radius: 8, y: 2)
+        .shadow(color: .black.opacity(config.showShadow && config.drawsBar ? 0.28 : 0), radius: 8, y: 2)
+        .shadow(color: glow.isEmpty ? Color.clear : Color(hex: glow).opacity(0.5), radius: glow.isEmpty ? 0 : 7)
     }
 }
 
@@ -354,7 +364,9 @@ struct DockTileView: View {
                     .aspectRatio(contentMode: .fit)
                     .brightness(dropTargeted ? -0.2 : 0)
             case .separator:
-                if m.anchor.isVertical {
+                if !m.islands.isEmpty {
+                    Color.clear
+                } else if m.anchor.isVertical {
                     Capsule().fill(Color.primary.opacity(0.25)).frame(width: m.tile * 0.8, height: 1.5)
                 } else {
                     Capsule().fill(Color.primary.opacity(0.25)).frame(width: 1.5, height: m.tile * 0.8)

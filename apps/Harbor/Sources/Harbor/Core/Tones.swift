@@ -1,0 +1,308 @@
+import SwiftUI
+
+// v1.10 looks. A dock's colours used to stop at its background and tiles, with everything on the
+// tiles forced to white or black. A tone adds the rest: text, soft text, one accent, the type,
+// a surface texture and a glow, so one choice sets the whole dock.
+
+/// How the widgets of a dock use colour.
+enum AccentMode: String, Codable, CaseIterable, Identifiable {
+    case matched, vivid, single
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .matched: return "Matched"
+        case .vivid: return "Vivid"
+        case .single: return "One Colour"
+        }
+    }
+    var blurb: String {
+        switch self {
+        case .matched: return "Every widget uses the look's own accent."
+        case .vivid: return "Each widget keeps its own colour."
+        case .single: return "Rings and highlights take the text colour."
+        }
+    }
+}
+
+enum LookFont: String, Codable, CaseIterable, Identifiable {
+    case standard, rounded, serif, mono
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var design: Font.Design {
+        switch self {
+        case .standard: return .default
+        case .rounded: return .rounded
+        case .serif: return .serif
+        case .mono: return .monospaced
+        }
+    }
+}
+
+/// What the surface of the dock is made of.
+enum LookFinish: String, Codable, CaseIterable, Identifiable {
+    case plain, sheen, water, stars, wood, sand, pebbles
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
+/// The outline of the dock behind its tiles.
+enum DockShape: String, Codable, CaseIterable, Identifiable {
+    case bar, islands, bare
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .bar: return "Bar"
+        case .islands: return "Islands"
+        case .bare: return "No Bar"
+        }
+    }
+    var blurb: String {
+        switch self {
+        case .bar: return "One surface behind everything."
+        case .islands: return "A separate surface for each group. Separators divide the groups."
+        case .bare: return "Only the tiles and icons, with nothing behind them."
+        }
+    }
+}
+
+struct DockTone: Codable, Equatable, Hashable {
+    /// The look or palette this came from, to mark it as chosen.
+    var name = ""
+    var ink = "#FFFFFF"
+    var soft = "#D0D4DA"
+    var accent = "#FFFFFF"
+    var mode: AccentMode = .matched
+    var font: LookFont = .standard
+    var finish: LookFinish = .plain
+    /// Empty for no glow.
+    var glow = ""
+    /// Tile corner radius as a share of its height.
+    var radius: Double = 0.34
+
+    init() {}
+
+    init(name: String = "", ink: String, soft: String, accent: String, font: LookFont = .standard,
+         finish: LookFinish = .plain, glow: String = "", radius: Double = 0.34) {
+        self.name = name
+        self.ink = ink
+        self.soft = soft
+        self.accent = accent
+        self.font = font
+        self.finish = finish
+        self.glow = glow
+        self.radius = radius
+    }
+
+    enum CodingKeys: String, CodingKey { case name, ink, soft, accent, mode, font, finish, glow, radius }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = DockTone()
+        name = c.value(.name, d.name)
+        ink = c.value(.ink, d.ink)
+        soft = c.value(.soft, d.soft)
+        accent = c.value(.accent, d.accent)
+        mode = c.value(.mode, d.mode)
+        font = c.value(.font, d.font)
+        finish = c.value(.finish, d.finish)
+        glow = c.value(.glow, d.glow)
+        radius = c.value(.radius, d.radius)
+    }
+
+    /// Text and an accent for tiles in colours somebody picked by hand.
+    static func derived(from surface: [RGB]) -> DockTone {
+        let base = surface.first ?? RGB(hex: "#24262B")
+        let light = RGB.prefersDarkText(surface)
+        let c = base.hsb
+        let end: RGB = light ? .ink : .white
+        var tone = DockTone()
+        tone.ink = RGB.mix(end, base, 0.05).hex
+        tone.soft = RGB.mix(end, base, 0.3).hex
+        // A grey has no hue to build an accent from.
+        tone.accent = c.s < 0.08 ? tone.ink : (light ? RGB.hsb(c.h, max(0.7, c.s), 0.55) : RGB.hsb(c.h, 0.48, 1)).hex
+        return tone
+    }
+}
+
+extension RGB {
+    /// This colour moved toward white or black until it has `ratio` against every one of `surface`.
+    func legible(on surface: [RGB], _ ratio: Double) -> RGB {
+        func worst(_ c: RGB) -> Double { surface.map { RGB.contrast(c, $0) }.min() ?? 21 }
+        if worst(self) >= ratio { return self }
+        let end = RGB.prefersDarkText(surface) ? RGB(r: 0, g: 0, b: 0) : RGB.white
+        for step in 1...20 {
+            let c = RGB.mix(self, end, Double(step) / 20)
+            if worst(c) >= ratio { return c }
+        }
+        return end
+    }
+
+    var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: 1) }
+}
+
+/// The checked colours a tone gives on one surface.
+struct ToneColors: Equatable {
+    let ink: RGB
+    let soft: RGB
+    let faint: RGB
+    let accent: RGB
+    let onAccent: RGB
+    let warn: RGB
+    let danger: RGB
+    let light: Bool
+
+    init(_ tone: DockTone, on surface: [RGB]) {
+        let base = surface.first ?? RGB(hex: "#24262B")
+        light = RGB.prefersDarkText(surface)
+        ink = RGB(hex: tone.ink).legible(on: surface, 7)
+        soft = RGB(hex: tone.soft).legible(on: surface, 4.5)
+        faint = RGB.mix(RGB(hex: tone.soft), base, 0.12).legible(on: surface, 4.5)
+        accent = RGB(hex: tone.accent).legible(on: surface, 4.5)
+        onAccent = RGB.contrast(accent, .white) >= RGB.contrast(accent, .ink) ? .white : .ink
+        warn = RGB(hex: light ? "#A85A00" : "#FFC04D").legible(on: surface, 4.5)
+        danger = RGB(hex: light ? "#C4262E" : "#FF8078").legible(on: surface, 4.5)
+    }
+}
+
+extension TileInk {
+    private struct Key: Hashable {
+        let tone: DockTone
+        let surface: String
+    }
+    /// Tiles ask for their ink many times in every drawing pass. Only used while drawing, on the main thread.
+    private static var made: [Key: TileInk] = [:]
+
+    static func toned(_ tone: DockTone, on hexes: [String]) -> TileInk {
+        let key = Key(tone: tone, surface: hexes.joined())
+        if let hit = made[key] { return hit }
+        let c = ToneColors(tone, on: hexes.map { RGB(hex: $0) })
+        let ink = c.ink.color
+        let line: Color?
+        switch tone.mode {
+        case .matched: line = c.accent.color
+        case .vivid: line = nil
+        case .single: line = ink
+        }
+        let onInk: RGB = RGB.contrast(c.ink, .white) >= RGB.contrast(c.ink, .ink) ? .white : .ink
+        let result = TileInk(
+            primary: ink, secondary: c.soft.color, tertiary: c.faint.color,
+            track: ink.opacity(0.16), well: ink.opacity(0.11), divider: ink.opacity(0.13),
+            line: line, fill: line,
+            onFill: tone.mode == .vivid ? HarborTheme.onAccent : (tone.mode == .single ? onInk.color : c.onAccent.color),
+            ok: tone.mode == .vivid ? HarborTheme.accentOK : (line ?? ink),
+            warn: tone.mode == .single ? ink : c.warn.color,
+            danger: tone.mode == .single ? ink : c.danger.color,
+            numberWeight: .bold, symbolWeight: .semibold, multicolorSymbols: false, isLight: c.light)
+        if made.count > 400 { made.removeAll() }
+        made[key] = result
+        return result
+    }
+}
+
+// MARK: - Looks
+
+/// A complete look: dock, tiles, text, accent, type, surface and shape, designed together.
+struct Look: Identifiable, Equatable {
+    let name: String
+    let blurb: String
+    let dock: String
+    let dock2: String
+    let tile: String
+    let tone: DockTone
+    let corner: Double
+
+    var id: String { name }
+
+    init(_ name: String, _ blurb: String, _ dock: String, _ dock2: String, _ tile: String, ink: String, soft: String, accent: String,
+         font: LookFont = .standard, finish: LookFinish = .plain, glow: String = "", radius: Double, corner: Double) {
+        self.name = name
+        self.blurb = blurb
+        self.dock = dock
+        self.dock2 = dock2
+        self.tile = tile
+        self.corner = corner
+        tone = DockTone(name: name, ink: ink, soft: soft, accent: accent, font: font, finish: finish, glow: glow, radius: radius)
+    }
+
+    static let all: [Look] = [
+        Look("Lagoon", "Sunlight through shallow water", "#07323A", "#0C5560", "#125E69", ink: "#EFFCFB", soft: "#A5D3D4", accent: "#5DF0D0",
+             finish: .water, glow: "#3FF0CF", radius: 0.37, corner: 26),
+        Look("Night Swim", "Deep blue under the stars", "#0A1030", "#1B1F57", "#262C69", ink: "#EEF0FF", soft: "#B0B6E2", accent: "#9DB4FF",
+             finish: .stars, radius: 0.46, corner: 32),
+        Look("Driftwood", "Warm timber and lamplight", "#3A261B", "#56392A", "#664735", ink: "#FFF3E2", soft: "#DCBFA5", accent: "#FFBE73",
+             font: .serif, finish: .wood, radius: 0.31, corner: 22),
+        Look("Kelp", "Forest greens with a lime edge", "#10271B", "#1D4029", "#29503A", ink: "#F0FAE9", soft: "#ADCBB1", accent: "#C7E86A",
+             finish: .sheen, radius: 0.28, corner: 22),
+        Look("Lava Tube", "Dark rock, glowing seams", "#1C0B0A", "#4A150E", "#542119", ink: "#FFEEE6", soft: "#DFAEA0", accent: "#FF8A4C",
+             glow: "#FF5A24", radius: 0.46, corner: 32),
+        Look("Terminal", "Black, square and monospaced", "#0B0D0F", "#14181B", "#1F2529", ink: "#E9F2EC", soft: "#92A39A", accent: "#5EE787",
+             font: .mono, radius: 0.19, corner: 14),
+        Look("Shell", "Warm paper and fine sand", "#F4ECE0", "#E9DCC9", "#FFFAF1", ink: "#33261B", soft: "#84705E", accent: "#B8602A",
+             font: .serif, finish: .sand, radius: 0.31, corner: 22),
+        Look("Sea Glass", "Pale green, softly polished", "#D5EFE6", "#B5E0D6", "#F1FBF7", ink: "#12352F", soft: "#4F7A71", accent: "#0F8A78",
+             finish: .sheen, radius: 0.37, corner: 26),
+        Look("Coral", "Pink, round and cheerful", "#FFD9CF", "#FFC0B3", "#FFF3EE", ink: "#431A14", soft: "#93594D", accent: "#D63F2C",
+             font: .rounded, finish: .pebbles, radius: 0.46, corner: 32),
+        Look("Salt Flat", "Clean white and one clear blue", "#EEF0F3", "#DFE3E8", "#FFFFFF", ink: "#15181D", soft: "#69717D", accent: "#2563EB",
+             radius: 0.25, corner: 20)
+    ]
+
+    static func named(_ name: String) -> Look { all.first { $0.name == name } ?? all[0] }
+
+    /// Keeps how the owner likes accents and the dock's shape; everything else is the look's.
+    func apply(to config: inout DockConfig) {
+        config.background = .tinted
+        config.tintHex = dock
+        config.tintHex2 = dock2
+        config.tintOpacity = 1
+        config.cornerRadius = corner
+        config.plate.mode = .color
+        config.plate.hex = tile
+        config.plate.hex2 = ""
+        config.plate.opacity = 1
+        var next = tone
+        next.mode = config.tone?.mode ?? .matched
+        config.tone = next
+    }
+
+    func isUsed(by config: DockConfig) -> Bool {
+        config.background == .tinted && config.plate.mode == .color && config.tone?.name == name
+            && config.tintHex == dock && config.plate.hex == tile
+    }
+}
+
+extension DockConfig {
+    /// The colours, surface and shape of another dock, and nothing else.
+    mutating func takeLook(from other: DockConfig) {
+        background = other.background
+        tintHex = other.tintHex
+        tintHex2 = other.tintHex2
+        tintOpacity = other.tintOpacity
+        cornerRadius = other.cornerRadius
+        imagePath = other.imagePath
+        imageDim = other.imageDim
+        plate = other.plate
+        tone = other.tone
+        shape = other.shape
+    }
+
+    /// After a tile colour was picked by hand: new text and accent for it. Everything else stays.
+    mutating func retone() {
+        let old = tone
+        var next = DockTone.derived(from: plate.surface.map { RGB(hex: $0) })
+        if let old = old {
+            next.mode = old.mode
+            next.font = old.font
+            next.finish = old.finish
+            next.glow = old.glow
+            next.radius = old.radius
+        }
+        tone = next
+    }
+
+    /// The tone in use, worked out from the tile colour when none was chosen.
+    var toneInUse: DockTone { tone ?? DockTone.derived(from: plate.surface.map { RGB(hex: $0) }) }
+
+    /// Something is drawn behind the tiles.
+    var drawsBar: Bool { background != .invisible && shape != .bare }
+}

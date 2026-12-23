@@ -557,7 +557,7 @@ final class DockController {
         let overflow = max(m.padding, m.tile * (m.widgetMagnify - 1))
         DockFlyout.shared.open(view, size: size, itemID: id, key: key, controller: self,
                                screen: screenFrame, visible: visibleFrame, tile: tile,
-                               band: model.config.background == .invisible ? nil : screenRect(m.bandRect),
+                               band: !model.config.drawsBar ? nil : screenRect(m.bandRect),
                                bandRadius: model.config.effectiveCornerRadius(HarborStore.shared.state.widgets.theme),
                                side: m.anchor, overflow: overflow, pin: pin, activate: activate)
     }
@@ -763,9 +763,13 @@ final class DockController {
             return
         }
 
+        // A dock trying on a look from Settings stays in sight.
+        let trying = DockManager.shared.trial?.id == model.config.id
+        if trying && model.collapsed { model.collapsed = false }
+
         // Collapse mode: shrink back to the pill shortly after the pointer leaves.
         if collapseOn {
-            if !inside && !popoverOpen && !previewOpen && !menuOpen && dragStartMouse == nil
+            if !inside && !trying && !popoverOpen && !previewOpen && !menuOpen && dragStartMouse == nil
                 && NSEvent.pressedMouseButtons == 0 && now.timeIntervalSince(lastInside) > 0.6 {
                 withAnimation(.easeIn(duration: 0.2)) { model.collapsed = true }
                 syncStrip()
@@ -776,11 +780,11 @@ final class DockController {
         // Auto-hide
         if autoHideOn {
             if revealed {
-                if !inside && !popoverOpen && !previewOpen && !menuOpen && now.timeIntervalSince(lastInside) > 0.5 {
+                if !inside && !trying && !popoverOpen && !previewOpen && !menuOpen && now.timeIntervalSince(lastInside) > 0.5 {
                     revealed = false
                     updateVisibility(animated: true)
                 }
-            } else if shouldReveal(mouse: mouse, local: local) {
+            } else if trying || shouldReveal(mouse: mouse, local: local) {
                 revealed = true
                 lastInside = now
                 updateVisibility(animated: true)

@@ -53,13 +53,7 @@ struct SystemStatsTile: View {
     @ViewBuilder
     private func metric(_ label: String, _ value: Double, _ tint: Color, history: [Double]?, detail: String?) -> some View {
         if ctx.size == .small {
-            RingGauge(value: value, tint: tint, lineWidth: max(2.5, ctx.tile * 0.07)) {
-                VStack(spacing: -2) {
-                    Text("\(Int(value * 100))").font(ctx.number(0.2))
-                    Text(label.count > 4 ? "BAT" : label.uppercased()).font(ctx.text(0.1, .bold)).foregroundStyle(ctx.ink.secondary)
-                }
-            }
-            .tileFill()
+            SegmentGauge(ctx: ctx, value: value, label: label.count > 4 ? "BAT" : label.uppercased(), tint: tint)
         } else if let history = history {
             HStack(spacing: ctx.pad) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -110,13 +104,7 @@ struct SystemStatsTile: View {
     private var overview: some View {
         switch ctx.size {
         case .small:
-            RingGauge(value: stats.cpu, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.07)) {
-                VStack(spacing: -2) {
-                    Text("\(Int(stats.cpu * 100))").font(ctx.number(0.2))
-                    Text("CPU").font(ctx.text(0.1, .bold)).foregroundStyle(ctx.ink.secondary)
-                }
-            }
-            .tileFill()
+            SegmentGauge(ctx: ctx, value: stats.cpu, label: "CPU", tint: ctx.accent)
         case .medium:
             VStack(spacing: 2) {
                 chartRow("CPU", stats.cpuHistory, stats.cpu, ctx.accent)
@@ -327,7 +315,7 @@ struct BluetoothTile: View {
         Group {
             if sorted.isEmpty {
                 VStack(spacing: 1) {
-                    HarborIcon(kind: .bluetooth, side: ctx.tile * 0.4).foregroundStyle(ctx.accent)
+                    WidgetArt(kind: .bluetooth, side: ctx.tile * 0.48)
                     Text(service.loading ? "Looking…" : "No devices").font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
                 }
                 .tileFill()
@@ -368,5 +356,43 @@ struct BluetoothTile: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+// MARK: - Segmented gauge
+
+/// A dial of short segments with the reading in the middle and its name below.
+struct SegmentGauge: View {
+    let ctx: TileContext
+    let value: Double
+    let label: String
+    let tint: Color
+
+    var body: some View {
+        let track = ctx.ink.track
+        let level = max(0, min(1, value))
+        ZStack {
+            Canvas { context, size in
+                let side = min(size.width, size.height)
+                let c = CGPoint(x: size.width / 2, y: size.height / 2 + side * 0.04)
+                let r = side * 0.44
+                let count = 13
+                for i in 0..<count {
+                    // From lower left, over the top, to lower right.
+                    let from = 144 + Double(i) * 252 / Double(count) + 2.5
+                    let to = 144 + Double(i + 1) * 252 / Double(count) - 2.5
+                    var arc = Path()
+                    arc.addArc(center: c, radius: r, startAngle: .degrees(from), endAngle: .degrees(to), clockwise: false)
+                    let on = Double(i) + 0.5 <= level * Double(count) || (i == 0 && level > 0.005)
+                    context.stroke(arc, with: .color(on ? tint : track), style: StrokeStyle(lineWidth: side * 0.12, lineCap: .butt))
+                }
+            }
+            VStack(spacing: -1) {
+                Text("\(Int((level * 100).rounded()))").font(ctx.number(0.24)).lineLimit(1)
+                Text(label).font(ctx.text(0.115, .bold)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
+            }
+            .offset(y: ctx.tile * 0.05)
+        }
+        .tileFill()
     }
 }

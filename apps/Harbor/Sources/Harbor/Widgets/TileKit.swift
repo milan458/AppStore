@@ -20,14 +20,15 @@ struct TileContext {
     var isPreview = false
     /// v1.8: the dock's own colours.
     var look = DockLook()
+    /// v1.10: set for content drawn on a picture of its own, such as the sky behind the weather.
+    var scene: TileInk? = nil
 
     /// Colours and weights for this tile. Without a background the content sits on the dock,
     /// so light themes fall back to their dark-on-light ink.
     var ink: TileInk {
-        if framed {
-            if look.plate.mode == .theme { return theme.ink(slot: slot) }
-            return look.plate.isLight ? .plateLight : .plateDark
-        }
+        if let scene = scene { return scene }
+        if let tone = tone { return .toned(tone, on: surface) }
+        if framed { return look.plate.mode == .theme ? theme.ink(slot: slot) : .plateDark }
         if let light = look.lightBackdrop { return light ? .plateLight : .plateDark }
         switch theme {
         case .contrast: return .contrastWhite
@@ -36,19 +37,42 @@ struct TileContext {
         }
     }
 
-    /// Accent for rings and highlights: the widget's own on Dark Glass, the theme's line colour elsewhere.
-    var accent: Color { ink.tint(kind.accent) }
-    /// A widget-specific colour that collapses to the theme's line colour on monochrome themes.
-    func tint(_ own: Color) -> Color { ink.tint(own) }
+    /// v1.10: the text and accent colours in use, when the tile has a colour of its own.
+    var tone: DockTone? {
+        if framed { return look.plate.mode == .color ? look.tone : nil }
+        guard !look.backdrop.isEmpty else { return nil }
+        return look.tone ?? DockTone.derived(from: look.backdrop.map { RGB(hex: $0) })
+    }
+
+    /// What the content is drawn on, for keeping it readable.
+    private var surface: [String] {
+        guard framed else { return look.backdrop }
+        let own = look.plate.surface
+        guard look.plate.opacity < 0.98, let behind = look.backdrop.first else { return own }
+        return own.map { RGB.mix(RGB(hex: behind), RGB(hex: $0), look.plate.opacity).hex }
+    }
+
+    /// Accent for rings and highlights: the widget's own on Dark Glass, the look's or theme's colour elsewhere.
+    var accent: Color { tint(kind.accent) }
+    /// A widget-specific colour that collapses to one accent on looks and themes that have one.
+    func tint(_ own: Color) -> Color {
+        if let line = ink.line { return line }
+        return scene == nil && tone != nil ? AccentPicker.readable(own, on: surface) : own
+    }
     /// Fill of an active button or highlighted cell, and what is drawn on top of it.
-    var fill: Color { ink.buttonFill(kind.accent) }
+    var fill: Color { ink.fill ?? tint(kind.accent) }
     var onFill: Color { ink.onFill }
     /// Battery-style level colour: danger up to 20%, warn up to 40%, ok above.
     func level(_ percent: Int) -> Color {
         percent <= 20 ? ink.danger : (percent <= 40 ? ink.warn : ink.ok)
     }
     var pad: CGFloat { max(4, tile * 0.12) }
-    var radius: CGFloat { HarborTheme.tileCornerRadius(theme, tile: tile) }
+    /// Rounder tiles need more room at their ends, or the corners cut into text.
+    var padX: CGFloat { size == .small ? pad : pad + max(0, radius - tile * 0.3) * 0.5 }
+    var radius: CGFloat {
+        if let tone = tone { return tile * CGFloat(min(0.5, max(0.1, tone.radius))) }
+        return HarborTheme.tileCornerRadius(theme, tile: tile)
+    }
     var inner: CGFloat { tile - pad * 2 }
 
     /// The style id to use, falling back to the widget's first option.
@@ -59,13 +83,17 @@ struct TileContext {
 
     /// Plain text in the system font. `scale` is a fraction of the tile height.
     func text(_ scale: CGFloat, _ weight: Font.Weight = .medium) -> Font {
-        .system(size: max(7.5, tile * scale), weight: weight)
+        .system(size: max(7.5, tile * scale * widthFit), weight: weight, design: design)
     }
+
+    private var design: Font.Design { tone?.font.design ?? .default }
+    /// Monospaced letters are wider, so they are drawn a little smaller.
+    private var widthFit: CGFloat { tone?.font == .mono ? 0.88 : 1 }
 
     /// Numbers: system font with tabular digits, so clocks and counters never shift.
     /// The weight comes from the theme unless a tile asks for a specific one.
     func number(_ scale: CGFloat, _ weight: Font.Weight? = nil) -> Font {
-        .system(size: max(7.5, tile * scale), weight: weight ?? ink.numberWeight).monospacedDigit()
+        .system(size: max(7.5, tile * scale * widthFit), weight: weight ?? ink.numberWeight, design: design).monospacedDigit()
     }
 
     /// SF Symbols: the theme decides the stroke weight (thin on Clear Glass).
@@ -99,7 +127,9 @@ struct TileChrome<Content: View>: View {
                 content
                     .foregroundStyle(ink.primary)
                     .monospacedDigit()
-                    .padding(ctx.pad)
+                    .fontDesign(ctx.tone?.font.design)
+                    .padding(.vertical, ctx.pad)
+                    .padding(.horizontal, ctx.padX)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .shadow(color: ctx.framed ? Color.clear : (ink.isLight ? Color.white.opacity(0.5) : Color.black.opacity(0.45)),
                             radius: ctx.framed ? 0 : 1.5, y: 0)
@@ -126,7 +156,13 @@ struct TileChrome<Content: View>: View {
                 } else {
                     ColorFill(hex: ctx.look.plate.hex, hex2: ctx.look.plate.hex2).opacity(ctx.look.plate.opacity).clipShape(shape)
                 }
-                shape.strokeBorder(ctx.look.plate.isLight ? Color.black.opacity(0.07) : Color.white.opacity(0.12), lineWidth: 1)
+                if ctx.look.plate.isLight {
+                    shape.strokeBorder(Color.black.opacity(0.07), lineWidth: 1)
+                } else {
+                    // A little light from above, so a tile stands off a dock of nearly its own colour.
+                    shape.fill(LinearGradient(colors: [Color.white.opacity(0.06), Color.white.opacity(0)], startPoint: .top, endPoint: .center))
+                    shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                }
             }
         } else {
             switch ctx.theme {
@@ -403,7 +439,7 @@ struct IconToggleButton: View {
     @ViewBuilder
     private var glyph: some View {
         if let icon = icon {
-            HarborIcon(kind: icon, side: diameter * 0.6)
+            WidgetArt(kind: icon, side: diameter * 0.72)
         } else {
             Image(systemName: symbol).font(.system(size: diameter * 0.42, weight: ink.symbolWeight))
         }
@@ -468,18 +504,14 @@ struct GlyphWell: View {
     let side: CGFloat
 
     var body: some View {
-        glyph
-            .foregroundStyle(tint)
-            .frame(width: side, height: side)
-            .background(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).fill(tint.opacity(0.16)))
-    }
-
-    @ViewBuilder
-    private var glyph: some View {
         if let kind = kind {
-            HarborIcon(kind: kind, side: side * 0.66)
+            // A full-colour object needs no well behind it.
+            WidgetArt(kind: kind, side: side)
         } else {
             Image(systemName: symbol).font(.system(size: side * 0.46, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: side, height: side)
+                .background(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).fill(tint.opacity(0.16)))
         }
     }
 }
@@ -500,16 +532,19 @@ struct AnalogClockFace: View {
     var zone: TimeZone = .current
     var tint: Color
     var showSeconds = true
-    @Environment(\.tileInk) private var ink
 
     var body: some View {
-        let ink = self.ink
+        // v1.10: a white dial on every look, like a real clock.
+        let dark = HarborTheme.rgb(0x1B, 0x1F, 0x27)
+        let second = AccentPicker.readable(tint, on: ["#FFFFFF"], ratio: 3)
         return Canvas { context, size in
             let side = min(size.width, size.height)
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
             let r = side / 2
-            context.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: side, height: side)),
-                         with: .color(ink.well))
+            let dial = Path(ellipseIn: CGRect(x: c.x - r + 0.5, y: c.y - r + 0.5, width: side - 1, height: side - 1))
+            context.fill(dial, with: .linearGradient(Gradient(colors: [Color.white, HarborTheme.rgb(0xEE, 0xF1, 0xF5)]),
+                                                     startPoint: CGPoint(x: c.x, y: c.y - r), endPoint: CGPoint(x: c.x, y: c.y + r)))
+            context.stroke(dial, with: .color(Color.black.opacity(0.16)), lineWidth: 1)
             for i in 0..<12 {
                 let a = Double(i) / 12 * 2 * .pi
                 let long = i % 3 == 0
@@ -518,7 +553,7 @@ struct AnalogClockFace: View {
                 var tick = Path()
                 tick.move(to: CGPoint(x: c.x + CGFloat(sin(a)) * inner, y: c.y - CGFloat(cos(a)) * inner))
                 tick.addLine(to: CGPoint(x: c.x + CGFloat(sin(a)) * outer, y: c.y - CGFloat(cos(a)) * outer))
-                context.stroke(tick, with: .color(long ? ink.primary.opacity(0.8) : ink.secondary.opacity(0.7)),
+                context.stroke(tick, with: .color(dark.opacity(long ? 0.9 : 0.45)),
                                style: StrokeStyle(lineWidth: max(0.8, side * (long ? 0.035 : 0.02)), lineCap: .round))
             }
             var cal = Calendar(identifier: .gregorian)
@@ -527,14 +562,14 @@ struct AnalogClockFace: View {
             let s = Double(comps.second ?? 0)
             let m = Double(comps.minute ?? 0) + s / 60
             let h = Double((comps.hour ?? 0) % 12) + m / 60
-            AnalogClockFace.hand(&context, c, angle: h / 12, length: r * 0.5, width: side * 0.06, color: ink.primary)
-            AnalogClockFace.hand(&context, c, angle: m / 60, length: r * 0.75, width: side * 0.045, color: ink.primary)
+            AnalogClockFace.hand(&context, c, angle: h / 12, length: r * 0.5, width: side * 0.06, color: dark)
+            AnalogClockFace.hand(&context, c, angle: m / 60, length: r * 0.75, width: side * 0.045, color: dark)
             if showSeconds {
-                AnalogClockFace.hand(&context, c, angle: s / 60, length: r * 0.8, width: max(0.8, side * 0.02), color: tint)
+                AnalogClockFace.hand(&context, c, angle: s / 60, length: r * 0.8, width: max(0.8, side * 0.025), color: second)
             }
             let dot = side * 0.07
             context.fill(Path(ellipseIn: CGRect(x: c.x - dot / 2, y: c.y - dot / 2, width: dot, height: dot)),
-                         with: .color(showSeconds ? tint : ink.primary))
+                         with: .color(showSeconds ? second : dark))
         }
         .aspectRatio(1, contentMode: .fit)
     }
@@ -618,10 +653,47 @@ struct SunArc: View {
 
 // MARK: - Small helpers
 
+/// Makes a widget's own colour readable on a coloured tile (the Vivid accent mode).
+enum AccentPicker {
+    // Only used while drawing, on the main thread.
+    private static var made: [String: Color] = [:]
+
+    static func readable(_ color: Color, on surface: [String], ratio: Double = 4.5) -> Color {
+        let colors = surface.map { RGB(hex: $0) }
+        let light = RGB.prefersDarkText(colors)
+        // Accents have a version for light tiles and one for dark; pick by the tile, not by macOS.
+        var hex = "#FFFFFF"
+        NSAppearance(named: light ? .aqua : .darkAqua)?.performAsCurrentDrawingAppearance {
+            hex = (NSColor(color).usingColorSpace(.sRGB) ?? .white).hexString
+        }
+        let key = hex + surface.joined() + String(ratio)
+        if let hit = made[key] { return hit }
+        let result = RGB(hex: hex).legible(on: colors, ratio).color
+        if made.count > 800 { made.removeAll() }
+        made[key] = result
+        return result
+    }
+}
+
+extension TileInk {
+    /// White, for text on a picture that is dark behind it.
+    static let onScene = TileInk(
+        primary: Color.white, secondary: Color.white.opacity(0.9), tertiary: Color.white.opacity(0.8),
+        track: Color.white.opacity(0.26), well: Color.white.opacity(0.18), divider: Color.white.opacity(0.24),
+        line: Color.white, fill: Color.white, onFill: HarborTheme.rgb(0x14, 0x3A, 0x78),
+        ok: Color.white, warn: Color.white, danger: Color.white,
+        numberWeight: .bold, symbolWeight: .semibold, multicolorSymbols: false, isLight: false)
+}
+
 extension View {
     /// Fills the tile and aligns content.
     func tileFill(_ alignment: Alignment = .center) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+    }
+
+    /// Runs to the tile's edges, past its padding. The tile clips the corners.
+    func bleed(_ ctx: TileContext) -> some View {
+        padding(.vertical, -ctx.pad).padding(.horizontal, -ctx.padX)
     }
 }
 

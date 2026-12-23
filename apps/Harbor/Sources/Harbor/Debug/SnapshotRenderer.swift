@@ -19,6 +19,12 @@ enum SnapshotRenderer {
         Task { @MainActor in
             seed()
             await wait(3)
+            if ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_LOOKS"] == "1" {
+                DockManager.shared.start()
+                await dockChecks()
+                NSApp.terminate(nil)
+                return
+            }
             quickAddChecks()
             await hoverPanels()
             await dockChecks()

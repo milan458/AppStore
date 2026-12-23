@@ -11,7 +11,7 @@ struct NowPlayingTile: View {
         switch ctx.size {
         case .small:
             ZStack {
-                ArtworkThumb(image: service.artwork, side: ctx.inner, radius: ctx.radius * 0.55)
+                CoverFill(image: service.artwork, artSide: ctx.inner * 0.9).bleed(ctx)
                 if service.hasPlayer {
                     Button {
                         service.command("playpause")
@@ -28,7 +28,7 @@ struct NowPlayingTile: View {
             .tileFill()
         case .medium:
             HStack(spacing: ctx.pad) {
-                ArtworkThumb(image: service.artwork, side: ctx.inner, radius: ctx.radius * 0.5)
+                cover
                 VStack(alignment: .leading, spacing: 1) {
                     titles
                     controls(small: true)
@@ -37,7 +37,7 @@ struct NowPlayingTile: View {
             }
         case .wide:
             HStack(spacing: ctx.pad) {
-                ArtworkThumb(image: service.artwork, side: ctx.inner, radius: ctx.radius * 0.5)
+                cover
                 VStack(alignment: .leading, spacing: 1) {
                     titles
                     if service.hasPlayer {
@@ -55,6 +55,14 @@ struct NowPlayingTile: View {
         }
     }
 
+    /// Runs to the tile's top, bottom and leading edges.
+    private var cover: some View {
+        CoverFill(image: service.artwork, artSide: ctx.inner * 0.9)
+            .frame(width: ctx.tile * 0.86 + max(0, ctx.padX - ctx.pad))
+            .padding(.vertical, -ctx.pad)
+            .padding(.leading, -ctx.padX)
+    }
+
     private var titles: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(service.hasPlayer ? service.title : "Nothing playing").font(ctx.body.weight(.semibold)).lineLimit(1)
@@ -65,9 +73,12 @@ struct NowPlayingTile: View {
     @ViewBuilder
     private func controls(small: Bool) -> some View {
         if small {
-            HStack(spacing: ctx.tile * 0.14) {
+            HStack(spacing: ctx.tile * 0.1) {
                 plainButton("backward.fill", "previous track")
-                plainButton(service.isPlaying ? "pause.fill" : "play.fill", "playpause")
+                IconToggleButton(symbol: service.isPlaying ? "pause.fill" : "play.fill", isOn: true, tint: ctx.accent,
+                                 diameter: ctx.tile * 0.27, help: service.isPlaying ? "Pause" : "Play") {
+                    service.command("playpause")
+                }
                 plainButton("forward.fill", "next track")
             }
             .font(ctx.text(0.15, .semibold))
@@ -92,6 +103,24 @@ struct NowPlayingTile: View {
             Image(systemName: symbol).foregroundStyle(ctx.ink.primary).contentShape(Rectangle())
         }
         .buttonStyle(TilePressStyle())
+    }
+}
+
+/// Album artwork, or a record on a dusky gradient while nothing plays.
+struct CoverFill: View {
+    let image: NSImage?
+    let artSide: CGFloat
+
+    var body: some View {
+        if let image = image {
+            Color.clear
+                .overlay(Image(nsImage: image).resizable().interpolation(.medium).aspectRatio(contentMode: .fill))
+                .clipped()
+        } else {
+            LinearGradient(colors: [HarborTheme.rgb(0xF5, 0x8A, 0x6B), HarborTheme.rgb(0xB8, 0x3B, 0x7C), HarborTheme.rgb(0x4B, 0x23, 0x6E)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay(WidgetArt(kind: .nowPlaying, side: artSide))
+        }
     }
 }
 
@@ -232,7 +261,7 @@ struct ScreenshotsTile: View {
 
     private var empty: some View {
         VStack(spacing: 1) {
-            HarborIcon(kind: .screenshots, side: ctx.tile * 0.42).foregroundStyle(ctx.accent)
+            WidgetArt(kind: .screenshots, side: ctx.tile * 0.5)
             Text("None").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
         }
         .tileFill()

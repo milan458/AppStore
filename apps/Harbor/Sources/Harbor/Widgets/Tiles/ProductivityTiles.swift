@@ -13,34 +13,33 @@ struct PomodoroTile: View {
     var body: some View {
         switch ctx.size {
         case .small:
-            RingGauge(value: timer.progress, tint: tint, lineWidth: max(2.5, ctx.tile * 0.07)) {
-                Text(Format.duration(timer.remaining))
-                    .font(ctx.number(0.18))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 2)
-            }
-            .tileFill()
+            ArtRing(ctx: ctx, value: timer.progress, text: Format.duration(timer.remaining), tint: tint)
         case .medium:
-            HStack(spacing: ctx.pad) {
+            HStack(spacing: ctx.pad * 0.8) {
+                Button { timer.toggle() } label: {
+                    WidgetArt(kind: .pomodoro, side: ctx.inner * 0.92)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
+                                .font(.system(size: ctx.inner * 0.17, weight: .bold))
+                                .foregroundStyle(ctx.onFill)
+                                .frame(width: ctx.inner * 0.38, height: ctx.inner * 0.38)
+                                .background(Circle().fill(ctx.ink.buttonFill(tint)))
+                        }
+                }
+                .buttonStyle(TilePressStyle())
+                .help(timer.isRunning ? "Pause" : "Start")
                 VStack(alignment: .leading, spacing: 1) {
+                    Text(Format.duration(timer.remaining)).font(ctx.number(0.3)).lineLimit(1).minimumScaleFactor(0.5)
                     Text(phaseLine).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1)
-                    Text(Format.duration(timer.remaining)).font(ctx.number(0.38)).lineLimit(1).minimumScaleFactor(0.5)
                     ThinBar(value: timer.progress, tint: tint, height: max(2, ctx.tile * 0.045))
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
-                IconToggleButton(symbol: timer.isRunning ? "pause.fill" : "play.fill", isOn: true, tint: tint,
-                                 diameter: ctx.inner * 0.66, help: timer.isRunning ? "Pause" : "Start") {
-                    timer.toggle()
-                }
             }
         case .wide:
             HStack(spacing: ctx.pad) {
                 RingGauge(value: timer.progress, tint: tint, lineWidth: max(2.5, ctx.tile * 0.06)) {
-                    Image(systemName: timer.phase == .work ? "brain.head.profile" : "cup.and.saucer.fill")
-                        .font(ctx.symbol(0.17))
-                        .foregroundStyle(tint)
+                    WidgetArt(kind: timer.phase == .work ? .pomodoro : .keepAwake, side: ctx.inner * 0.46)
                 }
                 .frame(width: ctx.inner * 0.8)
                 VStack(alignment: .leading, spacing: 1) {
@@ -94,12 +93,16 @@ struct NotesTile: View {
     var body: some View {
         switch ctx.size {
         case .small:
-            VStack(spacing: 0) {
-                HarborIcon(kind: .notes, side: ctx.tile * 0.32).foregroundStyle(ctx.accent)
-                Text("\(store.notes.count)").font(ctx.number(0.26))
-                Text(store.notes.count == 1 ? "note" : "notes").font(ctx.caption).foregroundStyle(ctx.ink.secondary)
+            // v1.10: the tile is the note.
+            ZStack {
+                if ctx.framed {
+                    LinearGradient(colors: [HarborTheme.rgb(0xFF, 0xEC, 0x9A), HarborTheme.rgb(0xFF, 0xD0, 0x4A)],
+                                   startPoint: .top, endPoint: .bottom).bleed(ctx)
+                }
+                ArtCanvas(shapes: ctx.framed ? Array(ArtLibrary.shapes(.notes).dropFirst(3)) : ArtLibrary.shapes(.notes), side: ctx.inner)
             }
             .tileFill()
+            .help(store.notes.count == 1 ? "1 note" : "\(store.notes.count) notes")
         case .medium:
             notePreview(store.notes.first, lines: 1)
         case .wide:
@@ -122,16 +125,16 @@ struct NotesTile: View {
     }
 
     private func notePreview(_ note: QuickNote?, lines: Int) -> some View {
+        HStack(spacing: ctx.pad * 0.8) {
+            WidgetArt(kind: .notes, side: ctx.inner * 0.84)
+            noteText(note, lines: lines)
+        }
+    }
+
+    private func noteText(_ note: QuickNote?, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 3) {
-                HarborIcon(kind: .notes, side: ctx.tile * 0.2).foregroundStyle(ctx.accent)
-                Text("Notes").foregroundStyle(ctx.ink.secondary)
-                Spacer(minLength: 2)
-                if let note = note {
-                    Text(note.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))).foregroundStyle(ctx.ink.tertiary).lineLimit(1)
-                }
-            }
-            .font(ctx.caption)
+            Text(note.map { $0.updatedAt.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)) } ?? "Notes")
+                .font(ctx.caption).foregroundStyle(ctx.accent).lineLimit(1)
             Text(note?.title ?? "No notes yet").font(ctx.title).lineLimit(1)
             Text(snippet(note)).font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(lines)
         }
@@ -165,7 +168,7 @@ struct WaterTile: View {
         ZStack {
             LiquidFill(level: min(1, water.progress), animated: !ctx.isPreview, splashAt: water.lastLogged,
                        onLight: ctx.ink.isLight)
-                .padding(-ctx.pad)
+                .bleed(ctx)
             content
                 .foregroundStyle(label)
                 .shadow(color: halo, radius: 1.5, y: 1)
@@ -234,7 +237,7 @@ struct CalculatorTile: View {
         switch ctx.size {
         case .small:
             VStack(spacing: 1) {
-                HarborIcon(kind: .calculator, side: ctx.tile * 0.3).foregroundStyle(ctx.accent)
+                WidgetArt(kind: .calculator, side: ctx.tile * 0.42)
                 Text(model.lastResult).font(ctx.number(0.26)).lineLimit(1).minimumScaleFactor(0.4)
             }
             .tileFill()

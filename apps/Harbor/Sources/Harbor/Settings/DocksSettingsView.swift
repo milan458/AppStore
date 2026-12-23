@@ -610,6 +610,34 @@ struct LabeledSlider: View {
 struct DockAppearanceEditor: View {
     @Binding var dock: DockConfig
 
+    private var tileHex: Binding<String> {
+        Binding(get: { dock.plate.hex }, set: { value in
+            guard value != dock.plate.hex else { return }
+            var next = dock
+            next.plate.hex = value
+            next.retone()
+            dock = next
+        })
+    }
+
+    private var tileHex2: Binding<String> {
+        Binding(get: { dock.plate.hex2 }, set: { value in
+            guard value != dock.plate.hex2 else { return }
+            var next = dock
+            next.plate.hex2 = value
+            next.retone()
+            dock = next
+        })
+    }
+
+    private func tone<V>(_ path: WritableKeyPath<DockTone, V>) -> Binding<V> {
+        Binding(get: { dock.toneInUse[keyPath: path] }, set: { value in
+            var next = dock.toneInUse
+            next[keyPath: path] = value
+            dock.tone = next
+        })
+    }
+
     var body: some View {
         Form {
             Section("Size") {
@@ -628,6 +656,11 @@ struct DockAppearanceEditor: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Background") {
+                Picker("Shape", selection: $dock.shape) {
+                    ForEach(DockShape.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Text(dock.shape.blurb).font(.caption).foregroundStyle(.secondary)
                 Picker("Style", selection: $dock.background) {
                     ForEach(DockBackground.allCases) { Text($0.title).tag($0) }
                 }
@@ -664,12 +697,34 @@ struct DockAppearanceEditor: View {
                     Text("Widgets look the way the theme draws them. The Looks tab has ready-made colours.")
                         .font(.caption).foregroundStyle(.secondary)
                 case .color:
-                    HexPicker(title: "Colour", hex: $dock.plate.hex)
-                    GradientRow(first: dock.plate.hex, second: $dock.plate.hex2)
+                    HexPicker(title: "Colour", hex: tileHex)
+                    GradientRow(first: dock.plate.hex, second: tileHex2)
                     LabeledSlider(title: "Strength", value: $dock.plate.opacity, range: 0.4...1, unit: "%", percent: true)
                 case .image:
                     PictureRow(path: $dock.plate.image)
                     LabeledSlider(title: "Darken", value: $dock.plate.dim, range: 0.2...0.8, unit: "%", percent: true)
+                }
+            }
+            if dock.plate.mode == .color {
+                Section("Text and accent") {
+                    Picker("Widget colours", selection: tone(\.mode)) {
+                        ForEach(AccentMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(dock.toneInUse.mode.blurb).font(.caption).foregroundStyle(.secondary)
+                    if dock.toneInUse.mode == .matched { HexPicker(title: "Accent", hex: tone(\.accent)) }
+                    HexPicker(title: "Text", hex: tone(\.ink))
+                    Picker("Typeface", selection: tone(\.font)) {
+                        ForEach(LookFont.allCases) { Text($0.title).tag($0) }
+                    }
+                    LabeledSlider(title: "Tile roundness", value: tone(\.radius), range: 0.1...0.5, unit: "%", percent: true)
+                    if dock.background == .tinted {
+                        Picker("Surface", selection: tone(\.finish)) {
+                            ForEach(LookFinish.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                    Text("Colours that would be hard to read on the tile are adjusted when drawn.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section("Labels & indicators") {

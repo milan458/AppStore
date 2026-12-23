@@ -128,6 +128,8 @@ struct TilePlate: Codable, Equatable, Hashable {
         dim = c.value(.dim, d.dim)
     }
 
+    var surface: [String] { hex2.isEmpty ? [hex] : [hex, hex2] }
+
     /// Only a light colour is light; pictures are darkened instead.
     var isLight: Bool {
         mode == .color && RGB.prefersDarkText([RGB(hex: hex), RGB(hex: hex2.isEmpty ? hex : hex2)])
@@ -139,6 +141,10 @@ struct DockLook: Equatable {
     var plate = TilePlate()
     /// Set when the dock has its own colour or picture: whether that is light. nil follows the theme.
     var lightBackdrop: Bool?
+    /// v1.10: the text and accent on tiles with their own colour. nil on tiles that match the theme.
+    var tone: DockTone?
+    /// The dock's own colours, for widgets drawn without a tile. Empty when it has none.
+    var backdrop: [String] = []
 }
 
 /// How a panel joined to a dock is drawn: a theme's own surface, or a plain colour with that
@@ -176,6 +182,7 @@ extension EnvironmentValues {
 extension DockConfig {
     /// nil follows the theme.
     var lightBackdrop: Bool? {
+        guard shape != .bare else { return nil }
         switch background {
         case .tinted: return tintOpacity > 0.45 && RGB.prefersDarkText([RGB(hex: tintHex), RGB(hex: tintHex2.isEmpty ? tintHex : tintHex2)])
         case .image: return false
@@ -203,7 +210,15 @@ extension DockConfig {
         }
     }
 
-    var look: DockLook { DockLook(plate: plate, lightBackdrop: lightBackdrop) }
+    var look: DockLook {
+        var result = DockLook(plate: plate, lightBackdrop: lightBackdrop)
+        if background == .tinted && tintOpacity > 0.45 && shape != .bare { result.backdrop = tintHex2.isEmpty ? [tintHex] : [tintHex, tintHex2] }
+        if plate.mode == .color { result.tone = tone ?? DockTone.derived(from: plate.surface.map { RGB(hex: $0) }) }
+        return result
+    }
+
+    /// Drawn on the dock's own colour, not on a picture or the theme's glass.
+    var surfaceTone: DockTone? { background == .tinted && shape != .bare ? tone : nil }
 
     /// Labels, dots and separators on this dock.
     func colorScheme(_ theme: HarborThemeID) -> ColorScheme {
@@ -213,8 +228,8 @@ extension DockConfig {
 }
 
 extension TileInk {
-    /// White on a dark colour or a darkened picture. One colour for everything: the widgets' own
-    /// accents can't be relied on over colours people choose.
+    /// White on a darkened picture. One colour for everything: no accent can be relied on over
+    /// pictures people choose.
     static let plateDark = TileInk(
         primary: Color.white, secondary: Color.white.opacity(0.86), tertiary: Color.white.opacity(0.7),
         track: Color.white.opacity(0.22), well: Color.white.opacity(0.16), divider: Color.white.opacity(0.2),
@@ -347,6 +362,8 @@ struct Palette: Identifiable, Equatable {
     let dock2: String
     let tile: String
     let tile2: String
+    /// Empty to work one out from the tile colour.
+    var accent = ""
 
     var id: String { name }
 
@@ -358,33 +375,48 @@ struct Palette: Identifiable, Equatable {
         self.tile2 = tile2
     }
 
-    /// Dock colours first, then the widgets'. Text on every tile colour is at least 4.5:1.
+    /// The dock's two colours and an accent. Tiles are the dock's own colour one step lighter,
+    /// so they belong to it.
     static let all: [Palette] = [
-        Palette("Deep Sea", "#0A2540", "#10405F", "#0F5C7A", "#0B3F63"),
-        Palette("Steel", "#101820", "#1F2E3D", "#37536D", "#263B4F"),
-        Palette("Graphite", "#141518", "#24262B", "#3A3D45", "#2A2C32"),
-        Palette("Espresso", "#1D140E", "#33241A", "#6B4A33", "#4A3324"),
-        Palette("Volcano", "#1C0F0B", "#3D1A10", "#9A3412", "#6B240C"),
-        Palette("Rust", "#241210", "#45201A", "#8C3B2A", "#63281D"),
-        Palette("Ember", "#22090B", "#3B1A06", "#B42318", "#92400E"),
-        Palette("Black Cherry", "#1F0A14", "#3A0F22", "#7A1E3D", "#521430"),
-        Palette("Midnight Plum", "#170F2B", "#2C1B4D", "#5B3A9E", "#3F2873"),
-        Palette("Indigo Night", "#0E1130", "#1D2360", "#3A45B0", "#2A3284"),
-        Palette("Neon Dusk", "#1A0B2E", "#0B2545", "#86198F", "#1D4ED8"),
-        Palette("Aurora", "#071E26", "#1B1440", "#0F766E", "#5B21B6"),
-        Palette("Emerald", "#06251F", "#0B4338", "#0B6B57", "#084A3D"),
-        Palette("Pine", "#0D1F17", "#16382A", "#1F5A41", "#153F2E"),
-        Palette("Paper", "#EDEDEB", "#DBDBD8", "#FFFFFF", "#F2F2F0"),
-        Palette("Sand", "#EFE4D2", "#DFCDB2", "#FBF6EC", "#F0E5D2"),
-        Palette("Butter", "#FBEFC4", "#F4DE96", "#FFFAE8", "#FBEFC6"),
-        Palette("Peach", "#FDE3D3", "#FBC9B5", "#FFF3EA", "#FEDCCB"),
-        Palette("Rose", "#FADDE4", "#F3BFCC", "#FFF1F4", "#FBDCE3"),
-        Palette("Lilac", "#E5DDF8", "#CFC1F0", "#F6F2FE", "#E4DAFA"),
-        Palette("Sky", "#D3E7FA", "#B0D1F3", "#F0F7FE", "#D7E9FB"),
-        Palette("Glacier", "#DCEBED", "#BCD8DC", "#F4FAFB", "#DBECEE"),
-        Palette("Mint", "#D3F1E3", "#B2E3D2", "#EFFBF5", "#D6F3E6"),
-        Palette("Pistachio", "#E4EDCB", "#CDDDA4", "#F7FAEC", "#E6EFCF")
+        Palette("Deep Sea", "#0A2540", "#10405F", accent: "#5CC8FF"),
+        Palette("Steel", "#101820", "#1F2E3D", accent: "#9CC4E8"),
+        Palette("Graphite", "#141518", "#24262B", accent: "#FFB35C"),
+        Palette("Espresso", "#1D140E", "#33241A", accent: "#F2B97E"),
+        Palette("Volcano", "#1C0F0B", "#3D1A10", accent: "#FF8A4C"),
+        Palette("Rust", "#241210", "#45201A", accent: "#FF9B7A"),
+        Palette("Ember", "#22090B", "#3B1A06", accent: "#FFB03A"),
+        Palette("Black Cherry", "#1F0A14", "#3A0F22", accent: "#FF86AE"),
+        Palette("Midnight Plum", "#170F2B", "#2C1B4D", accent: "#C7A6FF"),
+        Palette("Indigo Night", "#0E1130", "#1D2360", accent: "#9DA9FF"),
+        Palette("Neon Dusk", "#1A0B2E", "#0B2545", accent: "#FF7AD9"),
+        Palette("Aurora", "#071E26", "#1B1440", accent: "#5FF0C8"),
+        Palette("Emerald", "#06251F", "#0B4338", accent: "#4FE0B0"),
+        Palette("Pine", "#0D1F17", "#16382A", accent: "#B7E07A"),
+        Palette("Paper", "#EDEDEB", "#DBDBD8", accent: "#D9480F"),
+        Palette("Sand", "#EFE4D2", "#DFCDB2", accent: "#A8551E"),
+        Palette("Butter", "#FBEFC4", "#F4DE96", accent: "#A86400"),
+        Palette("Peach", "#FDE3D3", "#FBC9B5", accent: "#C2410C"),
+        Palette("Rose", "#FADDE4", "#F3BFCC", accent: "#BE2F5F"),
+        Palette("Lilac", "#E5DDF8", "#CFC1F0", accent: "#6D3FD0"),
+        Palette("Sky", "#D3E7FA", "#B0D1F3", accent: "#1D5FCB"),
+        Palette("Glacier", "#DCEBED", "#BCD8DC", accent: "#0F7482"),
+        Palette("Mint", "#D3F1E3", "#B2E3D2", accent: "#0B7A55"),
+        Palette("Pistachio", "#E4EDCB", "#CDDDA4", accent: "#55750F")
     ]
+
+    init(_ name: String, _ dock: String, _ dock2: String, accent: String) {
+        let light = RGB.prefersDarkText([RGB(hex: dock), RGB(hex: dock2)])
+        let near = RGB.mix(RGB(hex: dock), RGB(hex: dock2), light ? 0 : 0.8)
+        self.init(name, dock, dock2, RGB.mix(near, .white, light ? 0.78 : 0.13).hex, RGB.mix(near, .white, light ? 0.62 : 0.08).hex)
+        self.accent = accent
+    }
+
+    var tone: DockTone {
+        var tone = DockTone.derived(from: [RGB(hex: tile), RGB(hex: tile2)])
+        tone.name = name
+        if !accent.isEmpty { tone.accent = accent }
+        return tone
+    }
 
     static func named(_ name: String) -> Palette { all.first { $0.name == name } ?? all[0] }
 
@@ -397,6 +429,10 @@ struct Palette: Identifiable, Equatable {
         config.plate.hex = tile
         config.plate.hex2 = tile2
         config.plate.opacity = 1
+        var next = tone
+        next.mode = config.tone?.mode ?? .matched
+        next.radius = config.tone?.radius ?? next.radius
+        config.tone = next
     }
 
     func isUsed(by config: DockConfig) -> Bool {
@@ -425,7 +461,7 @@ enum PaletteMaker {
             Palette(name, dock.hex, dock2.hex, readable(tile, dark: dark).hex, readable(tile2, dark: dark).hex)
         }
         return [
-            make("Night", tone(a, 0.75, 0.13), tone(a, 0.7, 0.24), tone(a, 0.7, 0.42), tone(a, 0.7, 0.3), dark: true),
+            make("Night", tone(a, 0.75, 0.13), tone(a, 0.7, 0.24), tone(a, 0.6, 0.34), tone(a, 0.62, 0.29), dark: true),
             make("Day", tone(a, 0.16, 0.95), tone(a, 0.28, 0.9), tone(a, 0.05, 1), tone(a, 0.12, 0.98), dark: false),
             make("Bold", tone(a, 0.8, 0.3), tone(a, 0.8, 0.45), tone(a, 0.9, 0.75), tone(a, 0.9, 0.55), dark: true),
             make("Duet", tone(a, 0.75, 0.2), tone(b, 0.75, 0.26), tone(b, 0.8, 0.62), tone(a, 0.8, 0.5), dark: true)

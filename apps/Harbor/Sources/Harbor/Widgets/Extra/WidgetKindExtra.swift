@@ -136,14 +136,7 @@ struct SimpleTile: View {
         switch ctx.size {
         case .small:
             if let p = progress {
-                RingGauge(value: p, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.07)) {
-                    Text(value)
-                        .font(ctx.number(0.18))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .padding(.horizontal, 2)
-                }
-                .tileFill()
+                ArtRing(ctx: ctx, value: p, text: value, tint: ctx.accent)
             } else {
                 CountGlyph(moon: moon, count: value, label: label, ctx: ctx)
             }
@@ -171,9 +164,9 @@ struct SimpleTile: View {
     @ViewBuilder
     private var glyph: some View {
         if let moon = moon {
-            MoonDisc(phase: moon, ctx: ctx).frame(width: ctx.inner * 0.6, height: ctx.inner * 0.6)
+            MoonDisc(phase: moon, ctx: ctx).frame(width: ctx.inner * 0.84, height: ctx.inner * 0.84)
         } else {
-            GlyphWell(kind: ctx.kind, tint: ctx.accent, side: ctx.inner * 0.62)
+            GlyphWell(kind: ctx.kind, tint: ctx.accent, side: ctx.inner * 0.84)
         }
     }
 
@@ -184,6 +177,25 @@ struct SimpleTile: View {
                 ThinBar(value: p, tint: ctx.accent, height: max(2, ctx.tile * 0.045))
             }
         }
+    }
+}
+
+/// A small tile's ring, with the widget's drawing and one value inside it.
+struct ArtRing: View {
+    let ctx: TileContext
+    let value: Double
+    let text: String
+    let tint: Color
+
+    var body: some View {
+        RingGauge(value: value, tint: tint, lineWidth: max(2.5, ctx.tile * 0.065)) {
+            VStack(spacing: -1) {
+                WidgetArt(kind: ctx.kind, side: ctx.tile * 0.27)
+                Text(text).font(ctx.number(0.165)).lineLimit(1).minimumScaleFactor(0.5)
+            }
+            .frame(width: ctx.inner * 0.72)
+        }
+        .tileFill()
     }
 }
 
@@ -199,22 +211,18 @@ struct GaugeTile: View {
     var body: some View {
         switch ctx.size {
         case .small:
-            RingGauge(value: value, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.07)) {
-                VStack(spacing: -1) {
-                    Text(text).font(ctx.number(0.19)).lineLimit(1).minimumScaleFactor(0.5)
-                    Text(label).font(ctx.text(0.11, .semibold)).foregroundStyle(ctx.ink.secondary).lineLimit(1)
-                }
-                .padding(.horizontal, 2)
-            }
-            .tileFill()
+            ArtRing(ctx: ctx, value: value, text: text, tint: ctx.accent)
         case .medium:
-            HStack(spacing: ctx.pad) {
+            HStack(spacing: ctx.pad * 0.8) {
+                WidgetArt(kind: ctx.kind, side: ctx.inner * 0.74)
                 StatBlock(label: label, value: text, ctx: ctx, tint: ctx.accent)
                 chart
             }
         case .wide:
             HStack(spacing: ctx.pad) {
-                RingGauge(value: value, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.06))
+                RingGauge(value: value, tint: ctx.accent, lineWidth: max(2.5, ctx.tile * 0.06)) {
+                    WidgetArt(kind: ctx.kind, side: ctx.inner * 0.5)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     StatBlock(label: label, value: text, ctx: ctx, tint: ctx.accent)
                     if !detail.isEmpty {

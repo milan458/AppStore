@@ -363,7 +363,7 @@ struct PhotoFrameTile: View {
                     .overlay(Image(nsImage: image).resizable().interpolation(.medium).aspectRatio(contentMode: .fill))
                     .clipped()
                     // Runs to the tile's edge; the tile itself clips the corners.
-                    .padding(-ctx.pad)
+                    .bleed(ctx)
             } else {
                 ToolTile(ctx: ctx)
             }
