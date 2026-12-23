@@ -619,7 +619,20 @@ extension SnapshotRenderer {
             let b = await surface("moving-\(name)-2")
             check("moving light \(name)", a != nil && b != nil && (a != b) == moves)
         }
-        dock.movingLight = true
+        var still = 0
+        for _ in 0..<6 {
+            dock.movingLight = false
+            store.state.docks = [dock]
+            await wait(0.4)
+            dock.movingLight = true
+            store.state.docks = [dock]
+            await wait(1)
+            let a = await surface("moving-again-1")
+            await wait(1.5)
+            let b = await surface("moving-again-2")
+            if a == nil || a == b { still += 1 }
+        }
+        check("moving light: starts every time (still \(still) of 6)", still == 0)
         let film = Process()
         film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         film.arguments = ["-x", "-V", "24", folder.appendingPathComponent("moving.mov").path]

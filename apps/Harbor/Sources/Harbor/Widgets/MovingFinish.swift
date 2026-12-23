@@ -170,7 +170,21 @@ final class MovingFinishView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window != nil { start() }
+        guard window != nil else { return }
+        restart()
+        // Core Animation can drop what was added while the layers were still joining the window,
+        // and the water then stood still. Adding it again once they have joined costs nothing.
+        for wait in [0.1, 0.6] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                MainActor.assumeIsolated { self?.restart() }
+            }
+        }
+    }
+
+    private func restart() {
+        guard window != nil else { return }
+        for (_, made) in sheets { made.rows.removeAnimation(forKey: "drift") }
+        start()
     }
 
     private func start() {
@@ -193,6 +207,8 @@ final class MovingFinishView: NSView {
             }
             animation.duration = sheet.seconds
             animation.repeatCount = .infinity
+            // Where it would be had it always been running, so starting again never shows as a jump.
+            animation.timeOffset = CACurrentMediaTime().truncatingRemainder(dividingBy: sheet.seconds * (sheet.breathes ? 2 : 1))
             animation.isRemovedOnCompletion = false
             animation.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 20)
             made.rows.add(animation, forKey: "drift")
