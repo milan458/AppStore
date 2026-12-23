@@ -7,7 +7,7 @@ name: Build Mac apps
 
 on:
   push:
-    branches: ["main", "app/**"]
+    branches: ["main", "app/**", "!app/*--signed"] # signed test builds: signed.yml
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,136 @@
+name: Signed build
+
+# Builds a Developer ID signed, notarized and stapled <App>.dmg. Publishes nothing: the DMG is
+# attached to the run. Push to app/<App>--signed to start it.
+# Secrets: MACOS_CERTIFICATE_P12_BASE64, MACOS_CERTIFICATE_PASSWORD, APPLE_TEAM_ID,
+# NOTARY_KEY_P8_BASE64, NOTARY_KEY_ID, NOTARY_ISSUER_ID.
+
+on:
+  push:
+    branches: ["app/*--signed"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 150 # Apple's queue can be slow
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: App and version
+        run: |
+          name="${GITHUB_REF#refs/heads/app/}"; app="${name%%--*}"
+          [[ "$app" =~ ^[A-Za-z]+$ ]] && [ -f "apps/$app/Package.swift" ]
+          echo "APP=$app" >> "$GITHUB_ENV"
+          echo "VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "apps/$app/Support/Info.plist")" >> "$GITHUB_ENV"
+
+      - name: Check that the secrets are there and readable
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          bad=0
+          fail() { echo "::error::$1"; bad=1; }
+          [ -n "$P12" ] || fail "MACOS_CERTIFICATE_P12_BASE64 is missing"
+          [ -n "$P12_PASSWORD" ] || fail "MACOS_CERTIFICATE_PASSWORD is missing"
+          [[ "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || fail "APPLE_TEAM_ID should be 10 capital letters and digits"
+          [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || fail "NOTARY_KEY_ID should be 10 capital letters and digits"
+          [[ "$ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || fail "NOTARY_ISSUER_ID should be a 36-character ID with dashes"
+          # -c: only whether it is there, never the content.
+          [ "$(echo "$KEY_P8" | base64 --decode 2>/dev/null | grep -c 'BEGIN PRIVATE KEY')" = 1 ] || fail "NOTARY_KEY_P8_BASE64 is not a base64 copy of the .p8 file"
+          exit $bad
+
+      - name: Import the Developer ID certificate into a temporary keychain
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          PASS="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -t cert -f pkcs12 -k "$KEYCHAIN" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PASS" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep "Developer ID Application" | grep -q "($TEAM_ID)" \
+            || { echo "::error::No valid Developer ID Application certificate for this team in the .p12"; exit 1; }
+
+      - name: Build and sign
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          (cd "apps/$APP" && set -o pipefail && swift build -c release --arch arm64 --arch x86_64 2>&1 | grep -vE "^[0-9]+%: " | tail -40)
+          SIGN_IDENTITY="Developer ID Application" ./scripts/bundle-app.sh "$APP"
+          lipo -archs "dist/$APP.app/Contents/MacOS/"*
+          codesign -d --entitlements - "dist/$APP.app"
+          codesign -dv "dist/$APP.app" 2>&1 | grep -E "flags|Timestamp"
+
+      - name: Notarize, staple and package
+        env:
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          echo "$KEY_P8" | base64 --decode > "$KEY"
+          AUTH=(--key "$KEY" --key-id "$KEY_ID" --issuer "$ISSUER_ID")
+          # Submit and wait; on anything but Accepted, print Apple's log and fail.
+          notarize() {
+            local out id status
+            out=$(xcrun notarytool submit "$1" "${AUTH[@]}" --output-format json)
+            echo "$out"
+            id=$(/usr/bin/plutil -extract id raw -o - - <<<"$out")
+            xcrun notarytool wait "$id" "${AUTH[@]}" --timeout 1h || true
+            status=$(xcrun notarytool info "$id" "${AUTH[@]}" --output-format json | /usr/bin/plutil -extract status raw -o - -)
+            echo "Notarization of $1: $status"
+            [ "$status" = "Accepted" ] || { xcrun notarytool log "$id" "${AUTH[@]}" || true; return 1; }
+          }
+          cd dist
+          notarize "$APP.zip"
+          xcrun stapler staple "$APP.app"
+          mkdir dmg && cp -R "$APP.app" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "$APP" -srcfolder dmg -ov -format UDZO "$APP.dmg"
+          codesign --sign "Developer ID Application" --timestamp "$APP.dmg"
+          notarize "$APP.dmg"
+          xcrun stapler staple "$APP.dmg"
+
+      - name: Check it the way a customer's Mac does
+        run: |
+          DMG="dist/$APP.dmg"
+          xattr -w com.apple.quarantine "0083;00000000;Safari;" "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          hdiutil attach "$DMG" -nobrowse -mountpoint "$RUNNER_TEMP/mnt"
+          cp -R "$RUNNER_TEMP/mnt/$APP.app" "$RUNNER_TEMP/$APP.app"
+          hdiutil detach "$RUNNER_TEMP/mnt"
+          xcrun stapler validate "$RUNNER_TEMP/$APP.app"
+          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/$APP.app"
+          # It has to start and stay up with the hardened runtime on.
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$RUNNER_TEMP/$APP.app/Contents/Info.plist")
+          open "$RUNNER_TEMP/$APP.app"
+          sleep 15
+          pgrep -x "$EXEC" || { echo "::error::$APP did not stay open"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 1; }
+          echo "launch check ok"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP }}-${{ env.VERSION }}-signed
+          path: dist/${{ env.APP }}.dmg
+          retention-days: 30
+
+      - name: Remove the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
