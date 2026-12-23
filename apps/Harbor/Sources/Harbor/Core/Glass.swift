@@ -157,11 +157,14 @@ struct GlassPane: NSViewRepresentable {
     var strength: Double
     var radius: CGFloat
     var light: Bool
+    var regular = false
 
     private func apply(to view: NSGlassEffectView) {
-        view.style = kind == .clear ? .clear : .regular
+        // The see-through kind for all of them: the regular one goes nearly solid in a window that is
+        // never the active one, which a dock's never is. Frosting and tint are laid on top.
+        view.style = regular ? .regular : .clear
         view.cornerRadius = radius
-        view.appearance = NSAppearance(named: light ? NSAppearance.Name.aqua : NSAppearance.Name.darkAqua)
+        view.appearance = NSAppearance(named: light || !regular ? NSAppearance.Name.aqua : NSAppearance.Name.darkAqua)
         let c = RGB(hex: tint)
         view.tintColor = kind == .tinted
             ? NSColor(srgbRed: CGFloat(c.r), green: CGFloat(c.g), blue: CGFloat(c.b), alpha: CGFloat(strength)) : nil
@@ -184,7 +187,8 @@ struct GlassBar: View {
         let radius = CGFloat(config.cornerRadius)
         let light = config.glassIsLight
         if #available(macOS 26, *) {
-            GlassPane(kind: config.glass, tint: config.tintHex, strength: config.tintOpacity, radius: radius, light: light)
+            GlassPane(kind: config.glass, tint: config.tintHex, strength: config.tintOpacity * 0.6, radius: radius, light: light)
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(GlassBar.rim, lineWidth: 1))
         } else {
             let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
             ZStack {
@@ -211,8 +215,12 @@ struct GlassBar: View {
 
     /// Clear glass needs a little help to carry text over a busy wallpaper.
     static func veil(_ config: DockConfig) -> Color {
-        guard config.glass == .clear else { return Color.black.opacity(0.001) }
-        return config.glassIsLight ? Color.white.opacity(0.26) : Color.black.opacity(0.22)
+        guard isReal else { return Color.black.opacity(0.001) }
+        switch config.glass {
+        case .clear: return config.glassIsLight ? Color.white.opacity(0.12) : Color.black.opacity(0.16)
+        case .frosted: return config.glassIsLight ? Color.white.opacity(0.42) : Color(hex: "#0B1017").opacity(0.42)
+        case .tinted: return Color(hex: config.tintHex).opacity(config.tintOpacity * 0.35)
+        }
     }
 }
 
@@ -228,11 +236,11 @@ struct GlassTilePlate: View {
         ZStack {
             if !look.onBar {
                 if #available(macOS 26, *) {
-                    Color.clear.glassEffect(look.clearTiles ? .clear : .regular, in: shape)
+                    Color.clear.glassEffect(.clear, in: shape).environment(\.colorScheme, .light)
                 } else {
                     shape.fill(light ? Color.white.opacity(0.62) : Color.black.opacity(0.5))
                 }
-                shape.fill(light ? Color.white.opacity(0.22) : Color.black.opacity(0.2))
+                shape.fill(light ? Color.white.opacity(look.clearTiles ? 0.1 : 0.35) : Color.black.opacity(look.clearTiles ? 0.2 : 0.4))
             }
             shape.fill(LinearGradient(colors: light ? [Color.white.opacity(0.5), Color.white.opacity(0.28)]
                                                     : [Color.white.opacity(0.17), Color.white.opacity(0.07)],

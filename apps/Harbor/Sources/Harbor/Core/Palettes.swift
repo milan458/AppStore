@@ -207,7 +207,7 @@ extension DockConfig {
             let light = glassIsLight
             var hex = light ? "#F3F6F9" : "#171B21"
             if glass == .tinted { hex = PaletteMaker.readable(RGB(hex: glassSurface), dark: !light, ratio: 8).hex }
-            return PanelSkin(theme: light ? .clearGlass : .darkGlass, hex: hex, cover: 0.68)
+            return PanelSkin(theme: light ? .clearGlass : .darkGlass, hex: hex, cover: 0.62)
         case .tinted:
             let light = lightBackdrop ?? false
             let mix = RGB.mix(RGB(hex: tintHex), RGB(hex: tintHex2.isEmpty ? tintHex : tintHex2))

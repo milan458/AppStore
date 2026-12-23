@@ -295,6 +295,17 @@ struct MiniWallpaper: View {
             hills.closeSubpath()
             context.fill(hills, with: .color(Color(hex: "#574C8A")))
             context.fill(Path(CGRect(x: 0, y: size.height * 0.68, width: size.width, height: size.height * 0.32)), with: .color(Color(hex: "#1D5480")))
+            // Sun on the water, and bands of lighter and darker sea.
+            for row in 0..<9 {
+                let y = size.height * (0.71 + CGFloat(row) * 0.034)
+                let wide = size.width * (0.05 + CGFloat(row % 4) * 0.035)
+                let left = size.width * (0.72 - CGFloat(row % 3) * 0.025)
+                context.fill(Path(roundedRect: CGRect(x: left, y: y, width: wide, height: size.height * 0.013), cornerRadius: 2),
+                             with: .color(Color(hex: "#FFD9A0").opacity(0.85)))
+                let start = size.width * CGFloat((row * 37) % 60) / 100
+                context.fill(Path(roundedRect: CGRect(x: start, y: y, width: size.width * 0.17, height: size.height * 0.011), cornerRadius: 2),
+                             with: .color(Color(hex: row % 2 == 0 ? "#4FA3C7" : "#123B5E")))
+            }
         }
     }
 }

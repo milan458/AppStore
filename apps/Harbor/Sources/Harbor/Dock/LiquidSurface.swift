@@ -278,7 +278,7 @@ struct LiquidSurface: View {
             // The shadow comes from the outline itself, so it bends with it.
             if let cover = skin.cover, #available(macOS 26, *) {
                 // v1.13: the same moving outline, cut from glass.
-                Color.clear.glassEffect(.regular, in: OutlineShape(path: outline))
+                Color.clear.glassEffect(.clear, in: OutlineShape(path: outline)).environment(\.colorScheme, .light)
                 outline.fill(skin.background.opacity(cover))
             } else {
                 outline.fill(skin.background)

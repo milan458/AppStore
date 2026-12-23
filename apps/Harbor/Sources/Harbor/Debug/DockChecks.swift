@@ -688,6 +688,21 @@ extension SnapshotRenderer {
         let gradient = backdrop.contentView
         backdrop.contentView = NSHostingView(rootView: MiniWallpaper().ignoresSafeArea())
         defer { backdrop.contentView = gradient }
+        if #available(macOS 26, *) {
+            store.state.docks = []
+            await wait(0.6)
+            let lab = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            lab.isReleasedWhenClosed = false
+            lab.isOpaque = false
+            lab.backgroundColor = .clear
+            lab.level = .floating
+            lab.contentView = NSHostingView(rootView: GlassLab())
+            lab.setFrame(screen.frame, display: true)
+            lab.orderFrontRegardless()
+            await wait(1.5)
+            await shootScreen("glass-lab")
+            lab.close()
+        }
         for (index, glass) in GlassLook.all.enumerated() {
             var dock = base
             glass.apply(to: &dock)
@@ -948,3 +963,68 @@ private struct PlateSheet: View {
     }
 }
 #endif
+
+/// Recipes for glass side by side, to choose from by eye.
+@available(macOS 26, *)
+private struct GlassLab: View {
+    private struct Recipe {
+        var name: String
+        var regular = false
+        var light = true
+        var blur: NSVisualEffectView.Material?
+        var blurLight = true
+        var glass = true
+        var veil = Color.clear
+        var tint = 0.0
+        var fade = 1.0
+    }
+
+    private let recipes: [Recipe] = [
+        Recipe(name: "1 clear"),
+        Recipe(name: "2 clear dark", light: false),
+        Recipe(name: "3 regular"),
+        Recipe(name: "4 regular dark", light: false),
+        Recipe(name: "5 clear white .42", veil: Color.white.opacity(0.42)),
+        Recipe(name: "6 clear black .42", veil: Color.black.opacity(0.42)),
+        Recipe(name: "7 hud light", blur: .hudWindow, glass: false),
+        Recipe(name: "8 hud dark", blur: .hudWindow, blurLight: false, glass: false),
+        Recipe(name: "9 hud light + clear", blur: .hudWindow),
+        Recipe(name: "10 hud dark + clear", blur: .hudWindow, blurLight: false),
+        Recipe(name: "11 clear white .25", veil: Color.white.opacity(0.25)),
+        Recipe(name: "12 full dark + clear", blur: .fullScreenUI, blurLight: false),
+        Recipe(name: "13 regular .6", regular: true, fade: 0.6),
+        Recipe(name: "14 regular dark .6", regular: true, light: false, fade: 0.6),
+        Recipe(name: "15 clear tint .35", tint: 0.35),
+        Recipe(name: "16 clear tint .6", tint: 0.6),
+        Recipe(name: "17 regular tint .35", regular: true, tint: 0.35),
+        Recipe(name: "18 regular dark tint .35", regular: true, light: false, tint: 0.35)
+    ]
+
+    var body: some View {
+        VStack {
+            Spacer()
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(320), spacing: 12), count: 3), spacing: 10) {
+                ForEach(Array(recipes.enumerated()), id: \.offset) { index, r in
+                    let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    ZStack {
+                        if let blur = r.blur { VisualEffectBlur(material: blur, cornerRadius: 24, light: r.blurLight) }
+                        if r.glass {
+                            GlassPane(kind: r.tint > 0 ? .tinted : .clear, tint: "#14808C", strength: r.tint, radius: 24, light: r.light,
+                                      regular: r.regular || index == 1 || index == 2 || index == 3)
+                                .opacity(r.fade)
+                        }
+                        shape.fill(r.veil)
+                        shape.strokeBorder(GlassBar.rim, lineWidth: 1)
+                        HStack {
+                            Text(r.name).foregroundStyle(.white)
+                            Text(r.name).foregroundStyle(.black)
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                    }
+                    .frame(height: 64)
+                }
+            }
+            .padding(.bottom, 74)
+        }
+    }
+}
