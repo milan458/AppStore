@@ -24,6 +24,12 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            if Updates.isAvailable {
+                Section("Updates") {
+                    Toggle("Check for updates automatically", isOn: Binding(get: { Updates.shared.automatic }, set: { Updates.shared.automatic = $0 }))
+                    Button("Check for Updates…") { Updates.shared.check() }
+                }
+            }
             Section("Docks") {
                 Toggle("Hide all docks", isOn: $store.state.settings.docksHidden)
                 Toggle("Clicking the frontmost app's icon hides it", isOn: $store.state.settings.clickFrontmostAppHides)

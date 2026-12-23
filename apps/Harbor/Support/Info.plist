@@ -27,6 +27,11 @@
 	<!-- Test builds only: runs without a licence and uses Dodo's test mode. Releases remove it. -->
 	<key>LicenseTesting</key>
 	<true/>
+	<!-- Updates. A release adds SUPublicEDKey, which turns them on. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/milan458/lagoondock-releases/releases/latest/download/appcast.xml</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>LSUIElement</key>
 	<true/>
 	<key>LSApplicationCategoryType</key>

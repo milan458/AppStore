@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
         LicenseCenter.shared.start()
+        Updates.shared.start()
 
         HarborStore.shared.$state
             .map { $0.settings.hotkeysEnabled }

@@ -25,14 +25,38 @@ cp Support/Info.plist "$OUT/Contents/Info.plist"
 [ -f Support/AppIcon.icns ] && cp Support/AppIcon.icns "$OUT/Contents/Resources/"
 for b in "$BIN_DIR"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$OUT/Contents/Resources/"; done
 
+# Frameworks (Sparkle), from the build folder or the package's own download.
+FRAMEWORK="$(find "$BIN_DIR" .build/artifacts -name Sparkle.framework -type d -prune 2>/dev/null | head -1)"
+if grep -q sparkle-project Package.swift; then
+  [ -n "$FRAMEWORK" ] || { echo "error: Sparkle.framework was not found"; exit 1; }
+  mkdir -p "$OUT/Contents/Frameworks"
+  ditto "$FRAMEWORK" "$OUT/Contents/Frameworks/Sparkle.framework"
+fi
+
 ENT=()
 [ -f "Support/$APP.entitlements" ] && ENT=(--entitlements "Support/$APP.entitlements")
 if [ -n "${SIGN_IDENTITY:-}" ]; then
+  # Inside out: Sparkle's helpers, the framework, then the app.
+  S="$OUT/Contents/Frameworks/Sparkle.framework"
+  if [ -d "$S" ]; then
+    for part in "$S"/Versions/B/XPCServices/*.xpc "$S/Versions/B/Autoupdate" "$S/Versions/B/Updater.app" "$S"; do
+      [ -e "$part" ] || continue
+      codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$SIGN_IDENTITY" "$part"
+    done
+  fi
   codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" ${ENT[@]+"${ENT[@]}"} "$OUT"
 else
   codesign --force --deep --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
 fi
 codesign --verify --deep --strict --verbose=2 "$OUT"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  # macOS stops an app at launch when a framework inside it is signed by another team.
+  team() { codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'; }
+  want="$(team "$OUT")"
+  while IFS= read -r part; do
+    [ "$(team "$part")" = "$want" ] || { echo "error: $part is signed by another team"; exit 1; }
+  done < <(find "$OUT/Contents" \( -name "*.framework" -o -name "*.xpc" -o -name "*.app" -o -name Autoupdate \) -not -type l)
+fi
 
 cd "$ROOT/dist"
 rm -f "$NAME.zip"

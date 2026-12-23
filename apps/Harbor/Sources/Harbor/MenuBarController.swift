@@ -37,6 +37,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             undo.isEnabled = DockBackups.latest() != nil
             menu.addItem(undo)
             menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+            addUpdateItem()
             menu.addItem(.separator())
             menu.addItem(item("Quit LagoonDock", #selector(quit), key: "q"))
             return
@@ -101,6 +102,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(item("Widget Gallery…", #selector(openWidgetGallery)))
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(item("Permissions & Welcome…", #selector(openOnboarding)))
+        addUpdateItem()
         menu.addItem(.separator())
         menu.addItem(item("Quit LagoonDock", #selector(quit), key: "q"))
     }
@@ -110,6 +112,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         if !key.isEmpty { i.keyEquivalentModifierMask = mods }
         i.target = self
         return i
+    }
+
+    private func addUpdateItem() {
+        if Updates.isAvailable { menu.addItem(item("Check for Updates…", #selector(checkForUpdates))) }
+    }
+
+    @objc private func checkForUpdates() {
+        Updates.shared.check()
     }
 
     @objc private func openLicense() {

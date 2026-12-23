@@ -1,13 +1,18 @@
 name: Signed build
 
-# Builds a Developer ID signed, notarized and stapled <App>.dmg. Publishes nothing: the DMG is
-# attached to the run. Push to app/<App>--signed to start it.
+# Builds a Developer ID signed, notarized and stapled <App>.dmg.
+# - Push to app/<App>--signed: a test build, attached to the run. Publishes nothing.
+# - Push to app/<App>--rehearsal--signed: exactly what a release does, but publishes nothing.
+# - Push the tag lagoondock-vX.Y.Z: publishes LagoonDock in milan458/lagoondock-releases, where the
+#   app's updater finds appcast.xml. Needs SPARKLE_PUBLIC_KEY (variable), SPARKLE_ED_PRIVATE_KEY and
+#   RELEASES_TOKEN; release-keys.yml checks them.
 # Secrets: MACOS_CERTIFICATE_P12_BASE64, MACOS_CERTIFICATE_PASSWORD, APPLE_TEAM_ID,
 # NOTARY_KEY_P8_BASE64, NOTARY_KEY_ID, NOTARY_ISSUER_ID.
 
 on:
   push:
     branches: ["app/*--signed"]
+    tags: ["lagoondock-v*"]
 
 permissions:
   contents: read
@@ -60,7 +65,12 @@ jobs:
 
       - name: App and version
         run: |
-          name="${GITHUB_REF#refs/heads/app/}"; app="${name%%--*}"
+          name="${GITHUB_REF#refs/heads/app/}"; app="${name%%--*}"; mode=test
+          case "$GITHUB_REF" in
+            refs/tags/lagoondock-v*) app=Harbor; mode=release;;
+            *--rehearsal--signed) mode=rehearsal;;
+          esac
+          echo "MODE=$mode" >> "$GITHUB_ENV"
           [[ "$app" =~ ^[A-Za-z]+$ ]] && [ -f "apps/$app/Package.swift" ]
           echo "APP=$app" >> "$GITHUB_ENV"
           echo "NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "apps/$app/Support/Info.plist")" >> "$GITHUB_ENV"
@@ -85,6 +95,28 @@ jobs:
           # -c: only whether it is there, never the content.
           [ "$(echo "$KEY_P8" | base64 --decode 2>/dev/null | grep -c 'BEGIN PRIVATE KEY')" = 1 ] || fail "NOTARY_KEY_P8_BASE64 is not a base64 copy of the .p8 file"
           exit $bad
+
+      - name: Turn the test build into a release
+        if: env.MODE != 'test'
+        env:
+          PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          HAS_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY != '' }}
+          HAS_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
+        run: |
+          P="apps/$APP/Support/Info.plist"; bad=0
+          fail() { echo "::error::$1"; bad=1; }
+          [ -n "$PUBLIC_KEY" ] && [ "$HAS_KEY" = true ] && [ "$HAS_TOKEN" = true ] || fail "A Sparkle key or RELEASES_TOKEN is missing"
+          if grep -q 'liveProduct: ""' "apps/$APP/Sources/$APP/Core/License.swift"; then
+            if [ "$MODE" = release ]; then fail "The live Dodo product IDs are missing in License.swift"; else echo "::warning::The live Dodo product IDs are missing: no Buy buttons"; fi
+          fi
+          [ "$MODE" != release ] || [ "$GITHUB_REF" = "refs/tags/lagoondock-v$VERSION" ] || fail "The tag doesn't match version $VERSION in Info.plist"
+          [ $bad = 0 ]
+          /usr/libexec/PlistBuddy -c "Delete :LicenseTesting" "$P"
+          /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $PUBLIC_KEY" "$P"
+          # Sparkle compares the build number to decide what is newer, so it only ever goes up.
+          BUILD=$((100 + GITHUB_RUN_NUMBER))
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$P"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
 
       - name: Import the Developer ID certificate into a temporary keychain
         env:
@@ -164,11 +196,60 @@ jobs:
           pgrep -x "$EXEC" || { echo "::error::$NAME did not stay open"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 1; }
           echo "launch check ok"
 
+      - name: Sign the update and write the feed
+        if: env.MODE != 'test'
+        env:
+          ED_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+        run: |
+          app="$RUNNER_TEMP/$NAME.app/Contents/Info.plist"
+          ! /usr/libexec/PlistBuddy -c "Print :LicenseTesting" "$app" 2>/dev/null || { echo "::error::This is still a test build"; exit 1; }
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app")" = "$PUBLIC_KEY" ]
+          SIGN=$(find "apps/$APP/.build/artifacts" -path "*/bin/sign_update" -type f | grep -v old_dsa | head -1)
+          [ -x "$SIGN" ] || { echo "::error::Sparkle's sign_update wasn't found"; exit 1; }
+          cd dist
+          cp "$NAME.dmg" "$NAME-$VERSION.dmg"
+          ATTRS=$(printf '%s' "$ED_KEY" | "../$SIGN" --ed-key-file - "$NAME-$VERSION.dmg")
+          grep -q 'sparkle:edSignature="[^"]*" length="[0-9]*"' <<<"$ATTRS" || { echo "::error::sign_update gave no signature"; exit 1; }
+          PAGE="https://github.com/milan458/lagoondock-releases/releases"
+          cat > appcast.xml <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>$NAME</title>
+              <link>$PAGE</link>
+              <language>en</language>
+              <item>
+                <title>$NAME $VERSION</title>
+                <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+                <sparkle:version>$BUILD</sparkle:version>
+                <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <sparkle:fullReleaseNotesLink>$PAGE/tag/v$VERSION</sparkle:fullReleaseNotesLink>
+                <enclosure url="$PAGE/download/v$VERSION/$NAME-$VERSION.dmg" $ATTRS type="application/octet-stream"/>
+              </item>
+            </channel>
+          </rss>
+          XML
+          xmllint --noout appcast.xml
+          cat appcast.xml
+
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.NAME }}-${{ env.VERSION }}-signed
-          path: dist/${{ env.NAME }}.dmg
+          name: ${{ env.NAME }}-${{ env.VERSION }}-${{ env.MODE == 'test' && 'signed' || env.MODE }}
+          path: |
+            dist/${{ env.NAME }}.dmg
+            dist/appcast.xml
           retention-days: 30
+
+      - name: Publish
+        if: env.MODE == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          cd dist
+          gh release create "v$VERSION" --repo milan458/lagoondock-releases --title "$NAME $VERSION" \
+            --notes-file "../apps/$APP/RELEASE_NOTES.md" "$NAME-$VERSION.dmg" "$NAME.dmg" appcast.xml
 
       - name: Remove the keychain
         if: always()
