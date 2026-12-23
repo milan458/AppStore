@@ -273,6 +273,8 @@ final class PulledWidgets {
         cards[id].map { $0.panel.frame.insetBy(dx: PulledSize.margin, dy: PulledSize.margin) }
     }
     var debugCount: Int { cards.count }
+    /// Really on screen, not just saved.
+    func debugSeen(_ id: UUID) -> Bool { cards[id].map { $0.panel.isVisible && $0.panel.occlusionState.contains(.visible) && $0.model.dry && $0.model.opacity == 1 } ?? false }
     func debugLevel(_ id: UUID) -> Int { cards[id]?.panel.level.rawValue ?? 0 }
     #endif
 
@@ -691,7 +693,7 @@ final class PulledWidgets {
         let z = max(0.3, min(b.half.width / max(1, b.big.width), b.half.height / max(1, b.big.height)))
         let wide = z * (1 - b.q * 0.5), tall = z * (1 + b.q * 0.5)
         card.model.scale = water.shore.side.isVertical ? CGSize(width: tall, height: wide) : CGSize(width: wide, height: tall)
-        card.model.opacity = Double(max(0, min(1, (b.grown - 0.45) / 0.4)))
+        card.model.opacity = Double(max(0, min(1, (b.grown - 0.15) / 0.4)))
         let dry = !water.wetBody
         if card.model.dry != dry { card.model.dry = dry }
         place(card, on: display)

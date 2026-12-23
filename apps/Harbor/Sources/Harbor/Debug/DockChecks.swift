@@ -596,7 +596,7 @@ extension SnapshotRenderer {
         } else {
             check("try on: dock exists", false)
         }
-        await pullChecks(check, dock, screen)
+        await pullChecks(check, dock, screen, backdrop)
         await glassDocks(check, dock, screen, backdrop)
         // Moving light: two pictures a moment apart differ, and nothing moves once it is switched off.
         guard let first = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString)
@@ -680,7 +680,7 @@ extension SnapshotRenderer {
     }
 
     /// Pulling widgets out of the dock: the water by itself, then on a real dock with real mouse events.
-    private static func pullChecks(_ check: (String, Bool) -> Void, _ base: DockConfig, _ screen: NSScreen) async {
+    private static func pullChecks(_ check: (String, Bool) -> Void, _ base: DockConfig, _ screen: NSScreen, _ backdrop: NSWindow) async {
         let bar = CGRect(x: 100, y: 700, width: 900, height: 72)
         func body() -> PullWater.Body {
             PullWater.Body(a: 400, o: -36, ta: 400, to: -36, small: CGSize(width: 55, height: 26), big: CGSize(width: 84, height: 45),
@@ -730,11 +730,11 @@ extension SnapshotRenderer {
         store.state.floating = []
         store.state.settings.waterEffect = true
         var dock = base
-        let film = Process()
-        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        film.arguments = ["-x", "-V", "26", folder.appendingPathComponent("pull.mov").path]
-        try? film.run()
-        await wait(2)
+        // Where a wallpaper is: behind the widgets on the desktop.
+        let level = backdrop.level
+        backdrop.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
+        backdrop.orderFrontRegardless()
+        defer { backdrop.level = level; backdrop.orderFrontRegardless() }
         guard let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) else { return check("pull: dock exists", false) }
         func center(_ i: Int) -> NSPoint {
             let r = controller.screenRect(forItem: dock.items[i].id.uuidString) ?? .zero
@@ -745,18 +745,53 @@ extension SnapshotRenderer {
                                              windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) else { return }
             NSApp.postEvent(e, atStart: false)
         }
-        func drag(_ from: NSPoint, _ to: NSPoint, _ window: NSWindow, seconds: Double, letGo: Bool = true) async {
-            send(.leftMouseDown, from, window)
+        func drag(_ from: NSPoint, _ to: NSPoint, _ window: NSWindow, seconds: Double, letGo: Bool = true, press: Bool = true) async {
+            if press { send(.leftMouseDown, from, window) }
             await wait(0.05)
             let n = max(4, Int(seconds * 60))
             for i in 1...n {
-                let t = CGFloat(i) / CGFloat(n)
+                let u = CGFloat(i) / CGFloat(n), t = u * u * (3 - 2 * u)
                 send(.leftMouseDragged, NSPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t), window)
                 await wait(1 / 60)
             }
             if letGo { send(.leftMouseUp, to, window) }
         }
         let clockAt = center(2)
+
+        // The film: a widget out, a panel out, the widget back, and once more slowly.
+        let film = Process()
+        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        film.arguments = ["-x", "-V", "29", folder.appendingPathComponent("pull.mov").path]
+        try? film.run()
+        await wait(2)
+        await drag(clockAt, NSPoint(x: clockAt.x + 20, y: clockAt.y + 390), controller.panel, seconds: 1)
+        await wait(2.6)
+        DockManager.debugMouse = center(3)
+        await wait(1.8)
+        let shown = DockFlyout.shared.frame
+        if let window = NSApp.windows.first(where: { $0.windowNumber == DockFlyout.shared.debugWindowNumber }) {
+            DockManager.debugMouse = away
+            let grip = NSPoint(x: shown.midX, y: shown.maxY - 20)
+            await drag(grip, NSPoint(x: grip.x + 260, y: grip.y + 130), window, seconds: 1.1)
+        }
+        await wait(2.6)
+        if let id = store.state.floating.first?.id, let frame = pulled.debugFrame(id),
+           let window = NSApp.windows.first(where: { ($0 as? PulledPanel)?.cardID == id }) {
+            await drag(NSPoint(x: frame.midX, y: frame.midY), NSPoint(x: clockAt.x, y: clockAt.y + 70), window, seconds: 0.9)
+        }
+        await wait(2.2)
+        HarborMotion.speed = 0.3
+        await drag(clockAt, NSPoint(x: clockAt.x + 20, y: clockAt.y + 390), controller.panel, seconds: 3.2)
+        await wait(6)
+        HarborMotion.speed = 1
+        _ = await finish(film, within: 30)
+        await wait(0.5)
+        check("pull: the film left two on the desktop", store.state.floating.count == 2 && !pulled.isActive)
+        check("pull: both can be seen (\(store.state.floating.filter { pulled.debugSeen($0.id) }.count))", store.state.floating.allSatisfy { pulled.debugSeen($0.id) })
+        await shootScreen("pull-0-desktop")
+        store.state.floating = []
+        await wait(0.5)
+
         // Held halfway, for a look at the neck; then let go.
         await drag(clockAt, NSPoint(x: clockAt.x + 20, y: clockAt.y + 175), controller.panel, seconds: 0.6, letGo: false)
         await wait(0.5)
@@ -781,6 +816,7 @@ extension SnapshotRenderer {
         if let first = first, let frame = pulled.debugFrame(first.id) {
             check("pull: near where it was let go", hypot(frame.midX - clockAt.x - 60, frame.midY - clockAt.y - 400) < 40)
             check("pull: rests behind windows", pulled.debugLevel(first.id) < 0)
+            check("pull: and can be seen there", pulled.debugSeen(first.id))
             pulled.change(first.id) { $0.above = true }
             await wait(0.3)
             check("pull: comes in front when asked", pulled.debugLevel(first.id) >= NSWindow.Level.floating.rawValue)
@@ -804,12 +840,13 @@ extension SnapshotRenderer {
         if DockFlyout.shared.showsWidget, let window = NSApp.windows.first(where: { $0.windowNumber == DockFlyout.shared.debugWindowNumber }) {
             DockManager.debugMouse = away
             let grip = NSPoint(x: open.midX, y: open.maxY - 20)
-            await drag(grip, NSPoint(x: grip.x + 220, y: grip.y + 90), window, seconds: 0.5, letGo: false)
+            await drag(grip, NSPoint(x: grip.x + 90, y: grip.y + 60), window, seconds: 0.5, letGo: false)
             await wait(0.4)
             await shootScreen("pull-5-panel-neck")
-            await drag(grip, NSPoint(x: grip.x + 200, y: grip.y + 230), window, seconds: 0.5)
+            // No higher than a hand could go on this small display.
+            await drag(NSPoint(x: grip.x + 90, y: grip.y + 60), NSPoint(x: grip.x + 260, y: grip.y + 130), window, seconds: 0.5, press: false)
             await wait(3)
-            check("pull: a whole panel comes out", store.state.floating.contains { $0.expanded && $0.item.widget == .weather })
+            check("pull: a whole panel comes out", store.state.floating.contains { $0.expanded && $0.item.widget == .weather && pulled.debugSeen($0.id) })
             await shootScreen("pull-6-panel")
         } else {
             check("pull: the weather panel opened", false)
@@ -836,7 +873,6 @@ extension SnapshotRenderer {
             await wait(5)
             check("pull: Place on Desktop does the same", store.state.floating.count == 1 && !pulled.isActive)
         }
-        _ = await finish(film, within: 30)
         store.state.settings.waterEffect = false
         await drag(clockAt, NSPoint(x: clockAt.x - 80, y: clockAt.y + 300), controller.panel, seconds: 0.4)
         await wait(0.6)
