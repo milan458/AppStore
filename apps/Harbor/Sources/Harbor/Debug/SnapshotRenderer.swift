@@ -7,7 +7,7 @@ import SwiftUI
 /// appearances, then quits. CI publishes the images so the look can be checked without a Mac.
 @MainActor
 enum SnapshotRenderer {
-    private static var folder = URL(fileURLWithPath: "/tmp")
+    static var folder = URL(fileURLWithPath: "/tmp")
     /// These ask for permission or start hardware when opened.
     private static let skippedDetails: Set<WidgetKind> = [.calendar, .reminders, .bluetooth, .voiceMemo]
 

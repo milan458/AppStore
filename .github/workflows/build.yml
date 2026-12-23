@@ -145,7 +145,7 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           cd "apps/${{ matrix.app }}"
           set -o pipefail
-          swift build 2>&1 | tail -40
+          swift build > "$RUNNER_TEMP/debug-build.txt" 2>&1 || { grep -A4 "error:" "$RUNNER_TEMP/debug-build.txt" | head -80; exit 1; }
           export HARBOR_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" HARBOR_DATA_DIR="$RUNNER_TEMP/snapshot-data"
           mkdir -p "$HARBOR_SNAPSHOT_DIR"
           "$(swift build --show-bin-path)/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' Support/Info.plist)" > "$HARBOR_SNAPSHOT_DIR/log.txt" 2>&1 &
