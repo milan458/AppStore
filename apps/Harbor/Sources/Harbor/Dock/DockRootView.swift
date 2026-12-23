@@ -135,7 +135,9 @@ struct DockBackgroundView: View {
                 shape.fill(HarborTheme.dockTint(theme))
             case .glass:
                 // The glass itself is behind this whole stack; see `glass`.
-                shape.fill(GlassBar.veil(config))
+                // It gives way to the panel's cover when one opens, so the two are the same glass.
+                shape.fill(GlassBar.veil(config)).opacity(joined ? 0 : 1)
+                    .animation(.easeOut(duration: 0.14), value: joined)
             case .tinted:
                 ColorFill(hex: config.tintHex, hex2: config.tintHex2)
                     .overlay {

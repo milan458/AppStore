@@ -92,7 +92,7 @@ enum HarborTheme {
     /// `--text-secondary`
     static let textSecondary = rgb(0x9C, 0xA3, 0xAF)
     /// `--accent-water` and its set.
-    static let accentWater = adaptive(dark: 0x0EA5E9, light: 0x0369A1)
+    static let accentWater = adaptive(dark: 0x7DD3FC, light: 0x005A8F)
     static let waterFill = rgb(0x03, 0x69, 0xA1)
     /// A paler water for light tiles, so the navy label stays readable over it.
     static let waterFillOnLight = rgb(0x38, 0xBD, 0xF8)

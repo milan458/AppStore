@@ -738,7 +738,7 @@ extension SnapshotRenderer {
             let strip = CGRect(x: first.minX, y: screen.frame.maxY - first.maxY - 6, width: 300, height: 5)
             let old = backdrop.contentView
             var seen: [Data?] = []
-            for color in [NSColor.systemRed, NSColor.systemBlue] {
+            for color in [NSColor.systemRed, NSColor.systemBlue, NSColor.white, NSColor.black] {
                 let plain = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
                 plain.wantsLayer = true
                 plain.layer?.backgroundColor = color.cgColor
@@ -749,6 +749,20 @@ extension SnapshotRenderer {
                 seen.append(pixels(name, in: strip, of: screen))
             }
             check("glass: shows what is behind it, live", seen[0] != nil && seen[0] != seen[1])
+            // The hardest case for each: light text over white, dark text over black.
+            for (index, glass) in GlassLook.all.enumerated() {
+                for (name, color) in [("white", NSColor.white), ("black", NSColor.black)] {
+                    var dock = base
+                    glass.apply(to: &dock)
+                    store.state.docks = [dock]
+                    let plain = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
+                    plain.wantsLayer = true
+                    plain.layer?.backgroundColor = color.cgColor
+                    backdrop.contentView = plain
+                    await wait(1)
+                    await shootScreen("glass-hard-\(index)-\(name)")
+                }
+            }
             backdrop.contentView = old
         }
         for name in ["Lagoon", "Coral", "Driftwood"] {
@@ -962,7 +976,6 @@ private struct PlateSheet: View {
         }
     }
 }
-#endif
 
 /// Recipes for glass side by side, to choose from by eye.
 @available(macOS 26, *)
@@ -1028,3 +1041,4 @@ private struct GlassLab: View {
         }
     }
 }
+#endif

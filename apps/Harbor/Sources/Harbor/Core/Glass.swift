@@ -233,6 +233,8 @@ struct GlassTilePlate: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let light = look.plate.isLight
+        // Darker than the dock, not lighter: white text has to hold over a white window too.
+        let well = look.clearTiles ? 0.36 : 0.2
         ZStack {
             if !look.onBar {
                 if #available(macOS 26, *) {
@@ -243,7 +245,7 @@ struct GlassTilePlate: View {
                 shape.fill(light ? Color.white.opacity(look.clearTiles ? 0.1 : 0.35) : Color.black.opacity(look.clearTiles ? 0.2 : 0.4))
             }
             shape.fill(LinearGradient(colors: light ? [Color.white.opacity(0.5), Color.white.opacity(0.28)]
-                                                    : [Color.white.opacity(0.17), Color.white.opacity(0.07)],
+                                                    : [Color.black.opacity(well - 0.08), Color.black.opacity(well)],
                                       startPoint: .top, endPoint: .bottom))
             shape.strokeBorder(GlassBar.rim, lineWidth: 0.8).opacity(light ? 1 : 0.6)
         }
