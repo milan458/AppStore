@@ -236,7 +236,7 @@ extension SnapshotRenderer {
                 && RGB.contrast(c.accent, c.onAccent) >= 4.49
         }
         for look in Look.all where !readable(look.tone, [look.tile]) { print("dock-check info hard to read: \(look.name)") }
-        check("looks: ten, with text and accents that can be read", Look.all.count == 10 && Look.all.allSatisfy { readable($0.tone, [$0.tile]) })
+        check("looks: twenty, with text and accents that can be read", Look.all.count == 20 && Set(Look.all.map { $0.name }).count == 20 && Look.all.allSatisfy { readable($0.tone, [$0.tile]) })
         for p in Palette.all where !readable(p.tone, [p.tile, p.tile2]) { print("dock-check info hard to read: \(p.name)") }
         check("looks: text and accents can be read on every palette", Palette.all.allSatisfy { readable($0.tone, [$0.tile, $0.tile2]) })
         var bad = 0
@@ -256,6 +256,9 @@ extension SnapshotRenderer {
             let lines = (WidgetArtData.all[kind] ?? "").split(separator: "\n").count
             return lines > 0 && ArtLibrary.shapes(kind).count == lines
         } && SkyArtData.all.allSatisfy { ArtLibrary.sky($0.key).count == $0.value.split(separator: "\n").count })
+
+        let words = [(0, 1, "twelve o'clock"), (9, 14, "quarter past nine"), (11, 58, "twelve o'clock"), (12, 35, "twenty-five to one"), (23, 30, "half past eleven")]
+        check("clock: the time in words", words.allSatisfy { ClockWords.lines(hour: $0.0, minute: $0.1).joined(separator: " ") == $0.2 })
 
         // Islands: surfaces that don't touch and hold every item.
         var dock = DockConfig()
@@ -494,7 +497,10 @@ extension SnapshotRenderer {
                 await shoot("mode-\(name.lowercased())-\(mode.rawValue)", PlateSheet(config: config(Look.named(name), mode)), look: nil)
             }
         }
-        await shoot("looks-page", LookSheet().frame(width: 700, height: 2900), look: nil)
+        await shoot("looks-page", LookSheet().frame(width: 700, height: 3500), look: nil)
+        for name in ["Lagoon", "Coral", "Obsidian", "Quarry"] {
+            await shoot("styles-\(name.lowercased())", StyleSheet(config: config(Look.named(name))), look: nil)
+        }
     }
 
     /// The looks and shapes on a real dock, trying one on, and a panel growing from islands.
@@ -554,6 +560,44 @@ extension SnapshotRenderer {
         } else {
             check("try on: dock exists", false)
         }
+        // Moving light: two pictures a moment apart differ, and nothing moves once it is switched off.
+        func surface(_ name: String) async -> Data? {
+            await shootScreen(name)
+            let file = folder.appendingPathComponent(name + ".png")
+            guard let image = NSImage(contentsOf: file), let whole = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                  let r = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString)
+            else { return nil }
+            let scale = CGFloat(whole.width) / screen.frame.width
+            // The strip of dock between the first icon and the top edge.
+            let strip = CGRect(x: r.minX * scale, y: (screen.frame.maxY - r.maxY - 6) * scale, width: 300 * scale, height: 5 * scale)
+            guard let part = whole.cropping(to: strip) else { return nil }
+            var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: &bytes, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
+                                          space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+            context.flush()
+            return Data(bytes)
+        }
+        MotionBudget.shared.refresh()
+        print("dock-check info moving light allowed here: \(MotionBudget.shared.allowed)")
+        for (name, moves) in [("on", true), ("off", false)] {
+            dock.movingLight = moves
+            store.state.docks = [dock]
+            await wait(0.8)
+            let a = await surface("moving-\(name)-1")
+            await wait(3)
+            let b = await surface("moving-\(name)-2")
+            check("moving light \(name)", a != nil && b != nil && (a != b) == (moves && MotionBudget.shared.allowed))
+        }
+
+        // Does this macOS still honour a window that asks not to be shared?
+        let panels = NSApp.windows.filter { $0 is DockPanel }
+        panels.forEach { $0.sharingType = .none }
+        await wait(0.6)
+        await shootScreen("sharing-none")
+        panels.forEach { $0.sharingType = .readOnly }
+
         backdrop.orderOut(nil)
         store.state.settings.widgetHoverPanels = false
         store.state.docks = []
@@ -622,6 +666,53 @@ private struct EditorSheet: View {
 }
 
 /// Every widget over one dock's own colours.
+/// Every style of every widget that has more than one.
+private struct StyleSheet: View {
+    let config: DockConfig
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(WidgetKind.allCases.filter { !$0.styleOptions.isEmpty }, id: \.self) { kind in
+                HStack(spacing: 14) {
+                    ForEach(kind.styleOptions) { option in
+                        HStack(spacing: 6) {
+                            WidgetTile(kind: kind, size: .small, tile: 60, style: option.id).frame(width: 60, height: 60)
+                            WidgetTile(kind: kind, size: .medium, tile: 60, style: option.id).frame(width: 126, height: 60)
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 14) {
+                BatteryStyles(charging: false, level: 0.64)
+                BatteryStyles(charging: true, level: 0.18)
+                WidgetTile(kind: .nowPlaying, size: .wide, tile: 60, style: "cover").frame(width: 192, height: 60)
+                WidgetTile(kind: .nowPlaying, size: .wide, tile: 60, style: "record").frame(width: 192, height: 60)
+                WidgetTile(kind: .notes, size: .wide, tile: 60, style: "paper").frame(width: 192, height: 60)
+            }
+        }
+        .environment(\.dockLook, config.look)
+        .padding(16)
+        .background(ColorFill(hex: config.tintHex, hex2: config.tintHex2))
+    }
+}
+
+/// The test Mac has no battery, so the cells are drawn by hand.
+private struct BatteryStyles: View {
+    let charging: Bool
+    let level: Double
+    @Environment(\.dockLook) private var look
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach([WidgetSize.small, .medium], id: \.self) { size in
+                let ctx = TileContext(kind: .battery, size: size, tile: 60, style: "cells", look: look)
+                TileChrome(ctx: ctx) { BatteryCells(ctx: ctx, level: level, charging: charging) }
+                    .frame(width: size == .small ? 60 : 126, height: 60)
+            }
+        }
+    }
+}
+
 private struct PlateSheet: View {
     let config: DockConfig
     var wide = false

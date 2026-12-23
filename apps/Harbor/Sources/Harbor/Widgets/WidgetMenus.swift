@@ -316,7 +316,8 @@ struct WidgetQuickSettings: View {
 
     static func height(for kind: WidgetKind) -> CGFloat {
         let base: CGFloat = 162
-        var extra: CGFloat = kind.styleOptions.isEmpty ? 0 : 52
+        let rows = (kind.styleOptions.count + ChipRow.perRow - 1) / ChipRow.perRow
+        var extra: CGFloat = rows == 0 ? 0 : 52 + CGFloat(rows - 1) * 28
         switch kind {
         case .water: extra += 220
         case .pomodoro: extra += 150
@@ -456,6 +457,17 @@ struct ChipRow: View {
     let onSelect: (String) -> Void
 
     var body: some View {
+        // Long lists wrap instead of being cut off at the panel's edge.
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(stride(from: 0, to: options.count, by: ChipRow.perRow)), id: \.self) { start in
+                row(Array(options[start..<min(options.count, start + ChipRow.perRow)]))
+            }
+        }
+    }
+
+    static let perRow = 3
+
+    private func row(_ options: [(String, String)]) -> some View {
         HStack(spacing: 5) {
             ForEach(Array(options.enumerated()), id: \.offset) { pair in
                 let option = pair.element

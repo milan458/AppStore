@@ -722,6 +722,11 @@ struct DockAppearanceEditor: View {
                         Picker("Surface", selection: tone(\.finish)) {
                             ForEach(LookFinish.allCases) { Text($0.title).tag($0) }
                         }
+                        if dock.toneInUse.finish.moves {
+                            Toggle("Moving light", isOn: $dock.movingLight)
+                            Text("The surface drifts slowly. It stays still in Low Power Mode and with Reduce Motion.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     Text("Colours that would be hard to read on the tile are adjusted when drawn.")
                         .font(.caption).foregroundStyle(.secondary)

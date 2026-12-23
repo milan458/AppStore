@@ -19,7 +19,9 @@ struct SystemGaugeTile: View {
                       text: "\(Int(stats.diskUsedFraction * 100))%",
                       detail: "\(Format.bytes(stats.diskFree)) free")
         case .battery:
-            if let level = stats.battery {
+            if let level = stats.battery, ctx.resolvedStyle == "cells" {
+                BatteryCells(ctx: ctx, level: level, charging: stats.charging)
+            } else if let level = stats.battery {
                 GaugeTile(ctx: ctx, label: stats.charging ? "Charging" : "Battery", value: level,
                           text: "\(Int(level * 100))%", detail: stats.charging ? "Plugged in" : "On battery")
             } else {

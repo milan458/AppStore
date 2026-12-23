@@ -4,14 +4,48 @@ import SwiftUI
 // MARK: - Now playing
 
 struct NowPlayingTile: View {
-    let ctx: TileContext
+    private let base: TileContext
     @ObservedObject private var service = NowPlayingService.shared
 
+    init(ctx: TileContext) { base = ctx }
+
+    /// v1.11: the artwork fills a medium or wide tile, with the words on it.
+    private var onCover: Bool { base.framed && base.size != .small && base.resolvedStyle == "cover" }
+    private var isRecord: Bool { base.resolvedStyle == "record" }
+
+    private var ctx: TileContext {
+        guard onCover else { return base }
+        var c = base
+        c.scene = .onScene
+        return c
+    }
+
     var body: some View {
+        if onCover {
+            tile
+                .foregroundStyle(ctx.ink.primary)
+                .environment(\.tileInk, ctx.ink)
+                .background {
+                    CoverFill(image: service.artwork, artSide: 0)
+                        // Dark enough for white words on any artwork.
+                        .overlay(LinearGradient(colors: [Color.black.opacity(0.72), Color.black.opacity(0.5)], startPoint: .leading, endPoint: .trailing))
+                        .bleed(ctx)
+                }
+        } else {
+            tile
+        }
+    }
+
+    @ViewBuilder
+    private var tile: some View {
         switch ctx.size {
         case .small:
             ZStack {
-                CoverFill(image: service.artwork, artSide: ctx.inner * 0.9).bleed(ctx)
+                if isRecord {
+                    RecordDisc(image: service.artwork, side: ctx.tile - ctx.pad)
+                } else {
+                    CoverFill(image: service.artwork, artSide: ctx.inner * 0.9).bleed(ctx)
+                }
                 if service.hasPlayer {
                     Button {
                         service.command("playpause")
@@ -56,11 +90,16 @@ struct NowPlayingTile: View {
     }
 
     /// Runs to the tile's top, bottom and leading edges.
+    @ViewBuilder
     private var cover: some View {
-        CoverFill(image: service.artwork, artSide: ctx.inner * 0.9)
-            .frame(width: ctx.tile * 0.86 + max(0, ctx.padX - ctx.pad))
-            .padding(.vertical, -ctx.pad)
-            .padding(.leading, -ctx.padX)
+        if isRecord {
+            RecordDisc(image: service.artwork, side: ctx.tile - ctx.pad).padding(.vertical, -ctx.pad)
+        } else if !onCover {
+            CoverFill(image: service.artwork, artSide: ctx.inner * 0.9)
+                .frame(width: ctx.tile * 0.86 + max(0, ctx.padX - ctx.pad))
+                .padding(.vertical, -ctx.pad)
+                .padding(.leading, -ctx.padX)
+        }
     }
 
     private var titles: some View {

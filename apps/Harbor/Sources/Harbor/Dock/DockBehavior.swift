@@ -64,7 +64,7 @@ struct NotchHangBackground: View {
                         ColorFill(hex: config.tintHex, hex2: config.tintHex2)
                             .overlay {
                                 if let tone = config.surfaceTone, tone.finish != .plain {
-                                    LookFinishView(finish: tone.finish, accent: tone.accent, light: config.lightBackdrop ?? false)
+                                    DockFinish(tone: tone, light: config.lightBackdrop ?? false, moving: config.movingLight)
                                 }
                             }
                             .opacity(config.tintOpacity)

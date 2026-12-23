@@ -298,6 +298,8 @@ struct DockConfig: Codable, Identifiable, Equatable {
     /// v1.10: text, accent, type and surface that go with the colours. nil works them out from the colours.
     var tone: DockTone?
     var shape: DockShape = .bar
+    /// v1.11: surfaces such as water and stars drift slowly.
+    var movingLight = true
     var showMinimized = false
 
     init() {}
@@ -310,7 +312,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         case autoHide, hideInFullScreen, showRunningApps, showBadges, windowPreviews, alwaysOnTop
         case collapse, desktopLevel
         case notchMode, swapWithSystemDock, whenSystemDockVisible
-        case runningAppsFolder, showMinimized, bigWindows, tintHex2, imagePath, imageDim, plate, tone, shape
+        case runningAppsFolder, showMinimized, bigWindows, tintHex2, imagePath, imageDim, plate, tone, shape, movingLight
     }
 
     init(from decoder: Decoder) throws {
@@ -367,6 +369,7 @@ struct DockConfig: Codable, Identifiable, Equatable {
         plate = c.value(.plate, d.plate)
         tone = (try? c.decodeIfPresent(DockTone.self, forKey: .tone)) ?? nil
         shape = c.value(.shape, d.shape)
+        movingLight = c.value(.movingLight, d.movingLight)
     }
 
     /// Orientation of the item row.

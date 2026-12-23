@@ -11,6 +11,15 @@ struct PomodoroTile: View {
     private var tint: Color { ctx.tint(timer.phase == .work ? HarborTheme.accentDanger : HarborTheme.accentOK) }
 
     var body: some View {
+        switch ctx.size == .wide ? "tomato" : ctx.resolvedStyle {
+        case "ring": PomodoroRing(ctx: ctx, tint: tint, line: phaseLine)
+        case "fill": PomodoroFill(ctx: ctx, tint: tint, line: phaseLine)
+        default: tomato
+        }
+    }
+
+    @ViewBuilder
+    private var tomato: some View {
         switch ctx.size {
         case .small:
             ArtRing(ctx: ctx, value: timer.progress, text: Format.duration(timer.remaining), tint: tint)
@@ -87,10 +96,33 @@ struct PomodoroTile: View {
 // MARK: - Notes
 
 struct NotesTile: View {
-    let ctx: TileContext
+    private let base: TileContext
     @ObservedObject private var store = NotesStore.shared
 
+    init(ctx: TileContext) { base = ctx }
+
+    private var onPaper: Bool { base.framed && base.size != .small && base.resolvedStyle == "paper" }
+
+    private var ctx: TileContext {
+        guard onPaper else { return base }
+        var c = base
+        c.scene = .onPaper
+        return c
+    }
+
     var body: some View {
+        if onPaper {
+            tile
+                .foregroundStyle(ctx.ink.primary)
+                .environment(\.tileInk, ctx.ink)
+                .background(NotePaper().bleed(ctx))
+        } else {
+            tile
+        }
+    }
+
+    @ViewBuilder
+    private var tile: some View {
         switch ctx.size {
         case .small:
             // v1.10: the tile is the note.
@@ -126,7 +158,7 @@ struct NotesTile: View {
 
     private func notePreview(_ note: QuickNote?, lines: Int) -> some View {
         HStack(spacing: ctx.pad * 0.8) {
-            WidgetArt(kind: .notes, side: ctx.inner * 0.84)
+            if !onPaper { WidgetArt(kind: .notes, side: ctx.inner * 0.84) }
             noteText(note, lines: lines)
         }
     }

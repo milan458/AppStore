@@ -40,6 +40,8 @@ struct ClockTile: View {
     @ViewBuilder
     private func small(_ now: Date, _ w: WidgetSettings) -> some View {
         switch ctx.resolvedStyle {
+        case "stacked": StackedClock(ctx: ctx, now: now, h24: w.clock24Hour)
+        case "words": WordClock(ctx: ctx, now: now)
         case "analog":
             AnalogClockFace(date: now, tint: ctx.accent, showSeconds: true).tileFill()
         case "flip":
@@ -68,6 +70,8 @@ struct ClockTile: View {
     @ViewBuilder
     private func medium(_ now: Date, _ w: WidgetSettings) -> some View {
         switch ctx.resolvedStyle {
+        case "stacked": StackedClock(ctx: ctx, now: now, h24: w.clock24Hour)
+        case "words": WordClock(ctx: ctx, now: now)
         case "analog":
             HStack(spacing: ctx.pad) {
                 AnalogClockFace(date: now, tint: ctx.accent, showSeconds: true)
@@ -273,10 +277,29 @@ struct CalendarTile: View {
     var body: some View {
         let now = ticker.now
         switch ctx.size {
-        case .small: dateBadge(now, showCount: true)
+        case .small:
+            if ctx.resolvedStyle == "page" {
+                CalendarPage(ctx: ctx, now: now, side: ctx.framed ? ctx.tile : ctx.inner, bleeds: ctx.framed)
+                    .padding(ctx.framed ? -ctx.pad : 0)
+                    .tileFill()
+            } else {
+                dateBadge(now, showCount: true)
+            }
         case .medium:
             if ctx.resolvedStyle == "week" {
                 weekStrip(now)
+            } else if ctx.resolvedStyle == "month" {
+                MonthDots(ctx: ctx, now: now, busy: Set(service.events.map { Calendar.current.startOfDay(for: $0.start) }))
+            } else if ctx.resolvedStyle == "page" {
+                HStack(spacing: ctx.pad) {
+                    CalendarPage(ctx: ctx, now: now, side: ctx.inner)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(service.nextEvent?.title ?? now.formatted(.dateTime.weekday(.wide))).font(ctx.title).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(service.nextEvent.map { $0.allDay ? "All day" : EventFormat.relative($0.start) } ?? (service.eventsAllowed ? "No more events" : "Allow access"))
+                            .font(ctx.caption).foregroundStyle(ctx.ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    Spacer(minLength: 0)
+                }
             } else {
                 nextEvent(now)
             }

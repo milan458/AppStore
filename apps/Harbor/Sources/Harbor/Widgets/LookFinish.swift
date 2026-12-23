@@ -20,7 +20,7 @@ struct LookFinishView: View {
                     Gradient.Stop(color: Color.black.opacity(0), location: 0.6),
                     Gradient.Stop(color: Color.black.opacity(light ? 0.05 : 0.16), location: 1)
                 ], startPoint: .top, endPoint: .bottom)
-            case .water, .stars, .wood, .sand, .pebbles:
+            default:
                 if let image = FinishPictures.image(finish, accent: accent) {
                     Image(nsImage: image).resizable(resizingMode: .tile)
                 }
@@ -67,6 +67,12 @@ enum FinishPictures {
         case .wood: wood(context, w, h)
         case .sand: sand(context, w, h)
         case .stars: stars(context, w, h)
+        case .aurora: paint(context, w, h) { aurora($0, $1, accent) }
+        case .rain: rain(context, w, h, RGB.mix(accent, .white, 0.5))
+        case .marble: pixels(context, w, h, tint: accent, alpha: marble(w, h))
+        case .weave: paint(context, w, h, weave)
+        case .brushed: brushed(context, w, h)
+        case .grid: grid(context, w, h, accent)
         case .pebbles: pebbles(context, w, h, accent)
         case .plain, .sheen: return nil
         }
@@ -88,6 +94,117 @@ enum FinishPictures {
                 bytes[i + 2] = UInt8(tint.b * a * 255)
                 bytes[i + 3] = UInt8(a * 255)
             }
+        }
+    }
+
+    /// A colour and a strength for every pixel, from its place in the picture (0 to 1).
+    private static func paint(_ context: CGContext, _ w: Int, _ h: Int, _ at: (Double, Double) -> (RGB, Double)) {
+        guard let data = context.data else { return }
+        let row = context.bytesPerRow
+        let bytes = data.bindMemory(to: UInt8.self, capacity: row * h)
+        for y in 0..<h {
+            for x in 0..<w {
+                let (c, strength) = at(Double(x) / Double(w), Double(y) / Double(h))
+                let a = max(0, min(1, strength))
+                let i = y * row + x * 4
+                bytes[i] = UInt8(max(0, min(1, c.r)) * a * 255)
+                bytes[i + 1] = UInt8(max(0, min(1, c.g)) * a * 255)
+                bytes[i + 2] = UInt8(max(0, min(1, c.b)) * a * 255)
+                bytes[i + 3] = UInt8(a * 255)
+            }
+        }
+    }
+
+    /// Two soft curtains of light, the accent turning to violet along the way.
+    private static func aurora(_ u: Double, _ v: Double, _ accent: RGB) -> (RGB, Double) {
+        let turn = 2 * Double.pi
+        var strength = 0.0
+        for band in 0..<2 {
+            let shift = Double(band) * 1.9
+            let wave: Double = 0.13 * sin(turn * u + shift)
+            let ripple: Double = 0.05 * sin(turn * 3 * u + 2 * shift)
+            let centre = 0.22 + 0.36 * Double(band) + wave + ripple
+            var d = abs(v - centre)
+            d = min(d, 1 - d)
+            let falloff = d / 0.17
+            let glow: Double = 0.6 + 0.4 * sin(turn * (Double(4 + band) * u) + shift)
+            strength += exp(-falloff * falloff) * glow
+        }
+        let violet = RGB(hex: "#8A6BFF")
+        let blend: Double = 0.5 + 0.5 * sin(turn * u + 0.8)
+        return (RGB.mix(accent, violet, blend * 0.8), min(0.5, strength * 0.46))
+    }
+
+    private static func rain(_ context: CGContext, _ w: Int, _ h: Int, _ tint: RGB) {
+        var dice = Dice(state: 33)
+        context.setLineCap(.round)
+        for _ in 0..<54 {
+            let x = CGFloat(dice.next() * Double(w - 4) + 2)
+            let y = CGFloat(dice.next() * Double(h))
+            let long = CGFloat(14 + dice.next() * 26)
+            context.setLineWidth(CGFloat(1.2 + dice.next() * 1.2))
+            context.setStrokeColor(CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: CGFloat(0.12 + dice.next() * 0.3)))
+            // Drawn again one picture lower and higher, so a drop crossing the edge is whole.
+            for shift in [CGFloat(-h), 0, CGFloat(h)] {
+                context.move(to: CGPoint(x: x, y: y + shift))
+                context.addLine(to: CGPoint(x: x, y: y + shift + long))
+                context.strokePath()
+            }
+        }
+    }
+
+    /// Thin veins where a bent wave crosses zero.
+    private static func marble(_ w: Int, _ h: Int) -> [Double] {
+        let turn = 2 * Double.pi
+        var out = [Double](repeating: 0, count: w * h)
+        for y in 0..<h {
+            for x in 0..<w {
+                let u = Double(x) / Double(w)
+                let v = Double(y) / Double(h)
+                let slow: Double = 0.34 * sin(turn * (u + v)) + 0.18 * sin(turn * (2 * u - v) + 1.3)
+                let fine: Double = 0.07 * sin(turn * (5 * u + 3 * v) + 0.6) + 0.04 * sin(turn * (9 * u - 7 * v))
+                let main = abs(sin(turn * 0.5 * (2 * u + 2 * v + 2 * (slow + fine))))
+                let side = abs(sin(turn * 0.5 * (4 * u - 2 * v + 2 * (fine - slow) + 0.4)))
+                let bold = pow(1 - main, 16) * 0.62
+                let faint = pow(1 - side, 26) * 0.34
+                let cloud: Double = 0.035 * (1 + sin(turn * (u - v) + 2 * slow))
+                out[y * w + x] = min(0.7, bold + faint + cloud)
+            }
+        }
+        return out
+    }
+
+    /// Threads four points apart, over and under.
+    private static func weave(_ u: Double, _ v: Double) -> (RGB, Double) {
+        let threads = 64.0
+        let x = u * threads
+        let y = v * threads / 2
+        let over = (Int(x) + Int(y)) % 2 == 0
+        let across = over ? y - floor(y) : x - floor(x)
+        let round = sin(across * Double.pi)
+        return round > 0.55 ? (RGB.white, (round - 0.55) * 0.62) : (RGB(hex: "#3A2E1C"), (0.55 - round) * 0.26)
+    }
+
+    private static func brushed(_ context: CGContext, _ w: Int, _ h: Int) {
+        var dice = Dice(state: 17)
+        for y in 0..<h {
+            for _ in 0..<3 {
+                let bright = dice.next() < 0.55
+                let start = dice.next() * Double(w)
+                let long = Double(w) * (0.25 + dice.next() * 0.6)
+                let alpha = CGFloat(dice.next() * 0.085)
+                context.setFillColor(bright ? CGColor(srgbRed: 1, green: 0.93, blue: 0.86, alpha: alpha) : CGColor(srgbRed: 0, green: 0, blue: 0, alpha: alpha * 1.4))
+                context.fill(CGRect(x: start, y: Double(y), width: long, height: 1))
+                context.fill(CGRect(x: start - Double(w), y: Double(y), width: long, height: 1))
+            }
+        }
+    }
+
+    private static func grid(_ context: CGContext, _ w: Int, _ h: Int, _ accent: RGB) {
+        for (width, alpha) in [(CGFloat(6), CGFloat(0.05)), (CGFloat(1.4), CGFloat(0.26))] {
+            context.setFillColor(CGColor(srgbRed: accent.r, green: accent.g, blue: accent.b, alpha: alpha))
+            for x in stride(from: 16, to: w, by: 32) { context.fill(CGRect(x: CGFloat(x) - width / 2, y: 0, width: width, height: CGFloat(h))) }
+            for y in stride(from: 16, to: h, by: 32) { context.fill(CGRect(x: 0, y: CGFloat(y) - width / 2, width: CGFloat(w), height: width)) }
         }
     }
 

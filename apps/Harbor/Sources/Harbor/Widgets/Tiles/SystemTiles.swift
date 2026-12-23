@@ -43,6 +43,9 @@ struct SystemStatsTile: View {
             }
         case "network":
             network
+        case "columns":
+            StatColumns(ctx: ctx, values: [("CPU", stats.cpu, ctx.accent), ("RAM", stats.memoryFraction, ramTint),
+                                           ("SSD", stats.diskUsedFraction, diskTint)])
         default:
             metric("CPU", stats.cpu, ctx.accent, history: stats.cpuHistory, detail: nil)
         }

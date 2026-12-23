@@ -68,6 +68,8 @@ struct WeatherTile: View {
                         sunArc(current)
                     } else if ctx.resolvedStyle == "hourly" {
                         hourly
+                    } else if ctx.resolvedStyle == "days" {
+                        days(3)
                     } else {
                         now(current, day: day)
                     }
@@ -82,17 +84,7 @@ struct WeatherTile: View {
                             }
                         }
                         TileDivider()
-                        HStack(spacing: 0) {
-                            ForEach(Array(service.days(5).dropFirst().enumerated()), id: \.offset) { pair in
-                                VStack(spacing: 0) {
-                                    Text(pair.element.0).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
-                                    symbol(pair.element.1, day: true, scale: 0.3)
-                                    Text("\(Int(pair.element.2.rounded()))° \(Int(pair.element.3.rounded()))°")
-                                        .font(ctx.number(0.12, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                        }
+                        days(4)
                     }
                 }
             }
@@ -126,6 +118,21 @@ struct WeatherTile: View {
             .tileFill(.leading)
         }
         .tileFill()
+    }
+
+    /// The days after today.
+    private func days(_ count: Int) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(service.days(count + 1).dropFirst().enumerated()), id: \.offset) { pair in
+                VStack(spacing: 0) {
+                    Text(pair.element.0).font(ctx.caption).foregroundStyle(ctx.ink.secondary)
+                    symbol(pair.element.1, day: true, scale: 0.3)
+                    Text("\(Int(pair.element.2.rounded()))° \(Int(pair.element.3.rounded()))°")
+                        .font(ctx.number(0.12, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
     }
 
     private var hourly: some View {

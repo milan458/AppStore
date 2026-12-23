@@ -124,14 +124,33 @@ extension WidgetKind {
         case .clock:
             return [WidgetStyleOption(id: "analog", title: "Analog"),
                     WidgetStyleOption(id: "digital", title: "Digital"),
-                    WidgetStyleOption(id: "flip", title: "Flip")]
+                    WidgetStyleOption(id: "flip", title: "Flip"),
+                    WidgetStyleOption(id: "stacked", title: "Stacked"),
+                    WidgetStyleOption(id: "words", title: "In Words")]
         case .weather:
             return [WidgetStyleOption(id: "now", title: "Now"),
                     WidgetStyleOption(id: "hourly", title: "Hourly Forecast"),
-                    WidgetStyleOption(id: "sun", title: "Sunrise & Sunset")]
+                    WidgetStyleOption(id: "sun", title: "Sunrise & Sunset"),
+                    WidgetStyleOption(id: "days", title: "Next Days")]
         case .calendar:
             return [WidgetStyleOption(id: "next", title: "Next Event"),
-                    WidgetStyleOption(id: "week", title: "Week Strip")]
+                    WidgetStyleOption(id: "week", title: "Week Strip"),
+                    WidgetStyleOption(id: "month", title: "Month"),
+                    WidgetStyleOption(id: "page", title: "Page")]
+        case .pomodoro:
+            return [WidgetStyleOption(id: "tomato", title: "Tomato"),
+                    WidgetStyleOption(id: "ring", title: "Ring"),
+                    WidgetStyleOption(id: "fill", title: "Fill")]
+        case .nowPlaying:
+            return [WidgetStyleOption(id: "player", title: "Player"),
+                    WidgetStyleOption(id: "cover", title: "Cover"),
+                    WidgetStyleOption(id: "record", title: "Record")]
+        case .notes:
+            return [WidgetStyleOption(id: "plain", title: "Plain"),
+                    WidgetStyleOption(id: "paper", title: "Paper")]
+        case .battery:
+            return [WidgetStyleOption(id: "gauge", title: "Gauge"),
+                    WidgetStyleOption(id: "cells", title: "Cells")]
         case .progress:
             return [WidgetStyleOption(id: "day", title: "Day"),
                     WidgetStyleOption(id: "month", title: "Month"),
@@ -142,7 +161,8 @@ extension WidgetKind {
                     WidgetStyleOption(id: "ram", title: "RAM"),
                     WidgetStyleOption(id: "storage", title: "Storage"),
                     WidgetStyleOption(id: "battery", title: "Battery"),
-                    WidgetStyleOption(id: "network", title: "Network")]
+                    WidgetStyleOption(id: "network", title: "Network"),
+                    WidgetStyleOption(id: "columns", title: "Columns")]
         case .github:
             return [WidgetStyleOption(id: "contributions", title: "Contributions"),
                     WidgetStyleOption(id: "pulls", title: "Pull Requests"),

@@ -40,7 +40,7 @@ enum LookFont: String, Codable, CaseIterable, Identifiable {
 
 /// What the surface of the dock is made of.
 enum LookFinish: String, Codable, CaseIterable, Identifiable {
-    case plain, sheen, water, stars, wood, sand, pebbles
+    case plain, sheen, water, stars, aurora, rain, wood, sand, pebbles, marble, weave, brushed, grid
     var id: String { rawValue }
     var title: String { self == .pebbles ? "Petals" : rawValue.capitalized }
 }
@@ -246,7 +246,28 @@ struct Look: Identifiable, Equatable {
         Look("Coral", "Pink, round and cheerful", "#FFD9CF", "#FFC0B3", "#FFF3EE", ink: "#431A14", soft: "#93594D", accent: "#D63F2C",
              font: .rounded, finish: .pebbles, radius: 0.46, corner: 32),
         Look("Salt Flat", "Clean white and one clear blue", "#EEF0F3", "#DFE3E8", "#FFFFFF", ink: "#15181D", soft: "#69717D", accent: "#2563EB",
-             radius: 0.25, corner: 20)
+             radius: 0.25, corner: 20),
+        // v1.11
+        Look("Northern Lights", "Green curtains over a cold sky", "#0B1424", "#13283A", "#1C3347", ink: "#EAF7F5", soft: "#A7C2C8", accent: "#7CF5C4",
+             finish: .aurora, radius: 0.4, corner: 28),
+        Look("Monsoon", "Warm rain on slate", "#26323D", "#394956", "#435560", ink: "#F2F7FA", soft: "#C3D0D8", accent: "#8FD3FF",
+             finish: .rain, radius: 0.34, corner: 24),
+        Look("Obsidian", "Black glass, veins of gold", "#0C0C0E", "#17171A", "#232327", ink: "#F5F1E8", soft: "#A9A49A", accent: "#E4C277",
+             finish: .marble, radius: 0.3, corner: 22),
+        Look("Copper", "Brushed metal with a green patina", "#3A2019", "#6A3B28", "#5A3326", ink: "#FFF1E7", soft: "#E0B59D", accent: "#7FE0C3",
+             finish: .brushed, radius: 0.24, corner: 18),
+        Look("Blackberry", "Dark fruit, pink cream", "#2A0F2E", "#4A1A48", "#572659", ink: "#FFEFFB", soft: "#D9AFD3", accent: "#FF8FC7",
+             font: .rounded, finish: .sheen, radius: 0.46, corner: 32),
+        Look("Neon Pier", "Midnight arcade by the water", "#0A0816", "#170D2B", "#21163A", ink: "#F6EEFF", soft: "#B5A3D6", accent: "#35E6FF",
+             finish: .grid, glow: "#FF3FB4", radius: 0.22, corner: 16),
+        Look("Quarry", "White marble, slate lettering", "#F3F3F1", "#E2E3E2", "#FFFFFF", ink: "#1E2226", soft: "#676D73", accent: "#3F5E7A",
+             font: .serif, finish: .marble, radius: 0.28, corner: 20),
+        Look("Linen", "Woven cloth, navy and madder", "#E6E2D8", "#D6D0C2", "#F8F5EE", ink: "#23303D", soft: "#666B73", accent: "#B0413E",
+             finish: .weave, radius: 0.3, corner: 22),
+        Look("Citrus", "Lemon peel in the sun", "#FFF0B3", "#FFDD85", "#FFFAE6", ink: "#3B2C05", soft: "#7A6732", accent: "#C25A00",
+             font: .rounded, finish: .sheen, radius: 0.42, corner: 30),
+        Look("Lilac Fog", "Soft violet morning", "#E7E1F7", "#D3CBEF", "#F8F5FF", ink: "#2A2144", soft: "#6E6490", accent: "#6D4AD6",
+             finish: .sheen, radius: 0.37, corner: 26)
     ]
 
     static func named(_ name: String) -> Look { all.first { $0.name == name } ?? all[0] }
