@@ -266,6 +266,7 @@ final class ToolbarStrip {
         timer?.invalidate()
         let t = Timer(timeInterval: 1, repeats: true) { _ in
             MainActor.assumeIsolated {
+                RunningAppsMonitor.shared.checkFront()
                 // Not while a slider is being dragged.
                 if NSEvent.pressedMouseButtons == 0 { SystemControls.shared.refresh(devices: false) }
             }
@@ -302,8 +303,23 @@ struct ToolbarView: View {
     @ObservedObject private var running = RunningAppsMonitor.shared
     @ObservedObject private var store = HarborStore.shared
 
-    private var front: NSRunningApplication? {
-        running.apps.first { $0.processIdentifier == running.frontmostPID }
+    private var front: NSRunningApplication? { running.workingApp }
+
+    /// The app has to be in front for its shortcut to reach the right window.
+    private func run(_ command: AppCommand, in app: NSRunningApplication) {
+        let pid = app.processIdentifier
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier != pid else {
+            if !KeySender.send(command.key, command.flags, to: pid) { controls.needAccess() }
+            return
+        }
+        app.activate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            MainActor.assumeIsolated {
+                // Still not there: better to do nothing than to press keys in another app.
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+                if !KeySender.send(command.key, command.flags, to: pid) { SystemControls.shared.needAccess() }
+            }
+        }
     }
 
     private var shown: [SystemControl] {
@@ -338,7 +354,7 @@ struct ToolbarView: View {
                     } else {
                         ForEach(AppCommand.commands(for: app.bundleIdentifier ?? "")) { command in
                             ToolButton(title: command.title, symbol: command.symbol, help: command.title) {
-                                if !KeySender.send(command.key, command.flags, to: app.processIdentifier) { controls.needAccess() }
+                                run(command, in: app)
                             }
                         }
                     }

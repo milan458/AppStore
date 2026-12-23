@@ -8,6 +8,8 @@ final class RunningAppsMonitor: ObservableObject {
 
     @Published private(set) var apps: [NSRunningApplication] = []
     @Published private(set) var frontmostPID: pid_t = 0
+    /// The last app that was in front, other than Harbor and system pop-ups. The toolbar's commands are for it.
+    @Published private(set) var workingApp: NSRunningApplication?
     /// Fires with the bundle ID of a newly launched app (used by automation).
     let launched = PassthroughSubject<String, Never>()
     let activated = PassthroughSubject<String, Never>()
@@ -47,6 +49,26 @@ final class RunningAppsMonitor: ObservableObject {
             $0.activationPolicy == .regular && $0.processIdentifier != ownPID
         }
         frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+        updateWorkingApp()
+    }
+
+    /// Cheap enough to call every second: publishes only when something changed.
+    func checkFront() {
+        let now = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+        guard now != frontmostPID || workingApp == nil else { return }
+        frontmostPID = now
+        updateWorkingApp()
+    }
+
+    private func updateWorkingApp() {
+        var next = apps.first { $0.processIdentifier == frontmostPID }
+        if next == nil, let old = workingApp, !old.isTerminated { next = old }
+        // Nothing seen yet: the app that owns the menu bar, then Finder.
+        if next == nil, let owner = NSWorkspace.shared.menuBarOwningApplication {
+            next = apps.first { $0.processIdentifier == owner.processIdentifier }
+        }
+        if next == nil { next = apps.first { $0.bundleIdentifier == "com.apple.finder" } }
+        if next?.processIdentifier != workingApp?.processIdentifier { workingApp = next }
     }
 
     func runningApp(for item: DockItem) -> NSRunningApplication? {

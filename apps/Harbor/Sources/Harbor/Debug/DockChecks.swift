@@ -214,6 +214,7 @@ extension SnapshotRenderer {
             } else {
                 check("\(name): toolbar opens", false)
             }
+            check("\(name): toolbar has an app to give commands to", RunningAppsMonitor.shared.workingApp != nil)
             await shootScreen("dock-\(name)-toolbar")
             store.state.settings.toolbarOpen = false
             await wait(0.4)
