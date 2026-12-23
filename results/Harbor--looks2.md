@@ -1,7 +1,7 @@
 # Harbor--looks2: PASSED
 branch: app/Harbor--looks2
-commit: e9043ab78fd2c6094701089b158edca75443a059
-date: 2026-12-23T14:17:28Z
+commit: 61edc61bc1e1c7549a073de833742645138e165e
+date: 2026-12-23T18:23:32Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -9,33 +9,33 @@ not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/
 
 ## Log tail
 Fetching https://github.com/sparkle-project/Sparkle
-[1/45284] Fetching sparkle
-Fetched https://github.com/sparkle-project/Sparkle from cache (2.15s)
+[1/45300] Fetching sparkle
+Fetched https://github.com/sparkle-project/Sparkle from cache (3.75s)
 Computing version for https://github.com/sparkle-project/Sparkle
-Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (6.63s)
+Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (9.82s)
 Creating working copy for https://github.com/sparkle-project/Sparkle
 Working copy of https://github.com/sparkle-project/Sparkle resolved at 2.11.1
 Downloading binary artifact https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-[16384/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (1.11s)
+[31828/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
+Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (0.93s)
 0%: Compute target dependency graph
 Building targets in dependency order
 Target dependency graph (3 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 5557e6f7840c4e7f3c5abe85049b4d68
+Build description signature: 8ff9aeb1cbf4e003f29efaf1c90f9b97
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/5557e6f7840c4e7f3c5abe85049b4d68.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/8ff9aeb1cbf4e003f29efaf1c90f9b97.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
-0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
+0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Process Sparkle.xcframework (macOS)
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 23%: Write LagoonDock_const_extract_protocols.json (x86_64)
 23%: Write LagoonDock.SwiftFileList (x86_64)
 23%: Write LagoonDock.LinkFileList (x86_64)
@@ -47,8 +47,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 23%: Write LagoonDock.DependencyStaticMetadataFileList
 23%: Write LagoonDock.DependencyMetadataFileList
 not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Autoupdatewarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updaterwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloaderwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installerwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Sparkle
-54%: Planning Swift module Harbor (x86_64)
 54%: Planning Swift module Harbor (arm64)
+54%: Planning Swift module Harbor (x86_64)
 92%: Link LagoonDock (x86_64)
 95%: Link LagoonDock (arm64)
 98%: Create universal binary LagoonDock
@@ -63,8 +63,8 @@ Build complete!
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
---prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
+--prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
 /Users/runner/work/AppStore/AppStore/dist/LagoonDock.app: valid on disk
