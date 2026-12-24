@@ -178,6 +178,15 @@ struct PullWater {
         return (heights[i] * (1 - f) + heights[min(n - 1, i + 1)] * f) * room
     }
 
+    /// Something small goes through the surface: a dent or a swell, and a few drops.
+    mutating func disturb(at a: CGFloat, speed: CGFloat, wide: CGFloat, drops count: Int) {
+        splash(a, speed, wide)
+        for _ in 0..<count {
+            drops.append(Drop(a: a + CGFloat.random(in: -14...14), o: 3, va: CGFloat.random(in: -80...80),
+                              vo: CGFloat.random(in: 130...270), r: CGFloat.random(in: 1.8...4), small: true))
+        }
+    }
+
     private func cell(_ a: CGFloat) -> Int {
         let n = heights.count
         return max(1, min(n - 2, Int(((a - shore.lo) / max(1, shore.hi - shore.lo) * CGFloat(n - 1)).rounded())))

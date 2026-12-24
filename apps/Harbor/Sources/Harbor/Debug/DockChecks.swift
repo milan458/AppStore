@@ -317,7 +317,8 @@ extension SnapshotRenderer {
             }
         }
         check("looks: text and accents can be read on hand-picked tiles (\(bad) bad)", bad == 0)
-        check("looks: every widget has a drawing that parses", WidgetKind.allCases.allSatisfy { kind in
+        // Agents has its spider, made of pixels.
+        check("looks: every widget has a drawing that parses", WidgetKind.allCases.filter { $0 != .agents }.allSatisfy { kind in
             let lines = (WidgetArtData.all[kind] ?? "").split(separator: "\n").count
             return lines > 0 && ArtLibrary.shapes(kind).count == lines
         } && SkyArtData.all.allSatisfy { ArtLibrary.sky($0.key).count == $0.value.split(separator: "\n").count })
@@ -674,6 +675,7 @@ extension SnapshotRenderer {
             check("try on: dock exists", false)
         }
         await pullChecks(check, dock, screen, backdrop)
+        await petChecks(check, dock, screen)
         await glassDocks(check, dock, screen, backdrop)
         // Moving light: two pictures a moment apart differ, and nothing moves once it is switched off.
         guard let first = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[0].id.uuidString)

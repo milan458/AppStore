@@ -23,6 +23,9 @@ final class AgentCenter: ObservableObject {
     @Published var notify = true { didSet { save() } }
     @Published private(set) var folders: [String] = []
     @Published var open: UUID?
+    /// A task ended and nobody has looked at it yet.
+    @Published private(set) var unread = false
+    private var looking = false
 
     private var runs: [UUID: AgentRun] = [:]
     private var watchers = 0
@@ -193,6 +196,7 @@ final class AgentCenter: ObservableObject {
         if case .finished(let ok, _) = event {
             questions.removeAll { $0.task == id }
             runs[id] = nil
+            if !looking { unread = true }
             if let task = tasks.first(where: { $0.id == id }) {
                 tell(ok ? "\(task.agent.title) finished" : "\(task.agent.title) stopped early", "\(task.title)\n\(task.result)")
             }
@@ -344,6 +348,12 @@ final class AgentCenter: ObservableObject {
         }
     }
 
+    /// The Agents panel opened or closed.
+    func look(_ on: Bool) {
+        looking = on
+        if unread { unread = false }
+    }
+
     func refreshOthers() {
         guard !polling, listable, let found = found, let path = found.paths[.claude] else { return }
         polling = true
@@ -412,6 +422,7 @@ final class AgentCenter: ObservableObject {
         self.questions = questions
         self.others = others
         self.open = open
+        unread = questions.isEmpty && tasks.first.map { $0.state != .working } ?? false
         listable = false
     }
 

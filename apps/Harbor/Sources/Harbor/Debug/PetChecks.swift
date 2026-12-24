@@ -1,0 +1,203 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+
+/// Debug builds only: the Agents spider on real docks, on every edge of the display.
+extension SnapshotRenderer {
+    static func petChecks(_ check: (String, Bool) -> Void, _ base: DockConfig, _ screen: NSScreen) async {
+        let store = HarborStore.shared, pet = AgentPet.shared, center = AgentCenter.shared
+        let mouse = DockManager.debugMouse
+        let away = NSPoint(x: screen.frame.midX, y: screen.frame.midY + 120)
+        DockManager.debugMouse = away
+        HarborMotion.debugReduced = false
+        store.state.settings.waterEffect = true
+        defer {
+            HarborMotion.debugReduced = nil
+            HarborMotion.speed = 1
+            DockManager.debugMouse = mouse
+            store.state.settings.spiderComesOut = true
+            center.showSample(tasks: [], questions: [], others: [], open: nil)
+            store.state.docks = [base]
+        }
+
+        var task = AgentTask(agent: .claude, mode: .ask, prompt: "Fix the failing login test", folder: "/Users/you/Projects/storefront", session: "a")
+        task.add(.tool, "Run the login tests")
+        var finished = task
+        finished.state = .done
+        finished.result = "Fixed."
+        var other = AgentTask(agent: .codex, mode: .edit, prompt: "Add a dark mode", folder: "/Users/you/Projects/website", session: "b")
+        other.add(.tool, "Changed settings.css")
+        let question = AgentQuestion(id: "q", task: task.id, agent: .claude, wants: "run a command", detail: "swift test", reason: "", isEdit: false)
+        func show(_ tasks: [AgentTask], ask: Bool = false) { center.showSample(tasks: tasks, questions: ask ? [question] : [], others: [], open: nil) }
+
+        let app = { (name: String) in DockItem.app(url: URL(fileURLWithPath: "/System/Applications/\(name).app")) }
+        func widget(_ kind: WidgetKind, _ size: WidgetSize = .small) -> DockItem {
+            var item = DockItem.widget(kind)
+            item.widgetSize = size
+            return item
+        }
+        var dock = base
+        func put(_ edge: DockEdge, _ size: WidgetSize, _ shape: DockShape = .bar) async -> DockController? {
+            dock.edge = edge
+            dock.shape = shape
+            dock.items = [app("Notes"), app("Music"), widget(.clock, size), widget(.agents, size), widget(.weather, size), widget(.pomodoro), widget(.battery)]
+            store.state.docks = [dock]
+            _ = await until(5) { DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)?.screenRect(forItem: dock.items[3].id.uuidString) != nil }
+            await wait(0.8)
+            return DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID)
+        }
+        func dry(_ controller: DockController) -> Bool { !controller.model.flyoutJoined && controller.model.water.heights.isEmpty && !pet.debugWet }
+        /// On the dock's edge, and not past its ends.
+        func stands(_ controller: DockController) -> Bool {
+            guard let p = pet.debugSpot else { return false }
+            let band = controller.bandOnScreen
+            switch controller.model.metrics.anchor {
+            case .bottom: return p.y > band.maxY && p.y < band.maxY + 60 && p.x > band.minX && p.x < band.maxX
+            case .top: return p.y < band.minY && p.y > band.minY - 60 && p.x > band.minX && p.x < band.maxX
+            case .left: return p.x > band.maxX && p.x < band.maxX + 60 && p.y > band.minY && p.y < band.maxY
+            case .right: return p.x < band.minX && p.x > band.minX - 60 && p.y > band.minY && p.y < band.maxY
+            }
+        }
+
+        // The whole story on the bottom edge, filmed.
+        guard let controller = await put(.bottom, .medium) else { return check("spider: dock exists", false) }
+        check("spider: at home with no tasks", !pet.isOut && dry(controller))
+        await shootScreen("pet-0-asleep")
+        let film = Process()
+        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        film.arguments = ["-x", "-V", "26", folder.appendingPathComponent("pet.mov").path]
+        try? film.run()
+        await wait(2)
+        pet.debugFrames = 0
+        pet.debugWork = 0
+        let began = Date()
+        show([task])
+        check("spider: comes out for a task", await until(4) { pet.isOut })
+        check("spider: the dock turns to water for the splash", await until(3) { pet.debugWet })
+        check("spider: lands on the dock", await until(3) { pet.debugWalk?.isJumping == false } && stands(controller))
+        check("spider: the dock is itself again", await until(6) { dry(controller) })
+        var inside = true, places: [CGFloat] = []
+        for _ in 0..<40 {
+            await wait(0.1)
+            inside = inside && stands(controller)
+            places.append(pet.debugSpot?.x ?? 0)
+        }
+        check("spider: roams (\(Int((places.max() ?? 0) - (places.min() ?? 0))) points) and stays on", inside && (places.max() ?? 0) - (places.min() ?? 0) > 15)
+        print("dock-check info spider: \(Int(Double(pet.debugFrames) / Date().timeIntervalSince(began))) frames a second, "
+              + "\(Int(pet.debugWork / Double(max(1, pet.debugFrames)) * 10000)) tenths of a ms of work in each")
+        if let p = pet.debugSpot { DockManager.debugMouse = p }
+        await wait(0.2)
+        check("spider: clicks go through it while it works", !pet.debugTakesMouse)
+        DockManager.debugMouse = away
+        show([task], ask: true)
+        check("spider: stops for a question", await until(3) { pet.debugWalk?.act == .asking })
+        await wait(1.2)
+        await shootScreen("pet-3-asks")
+        check("spider: clicks still go past it", !pet.debugTakesMouse)
+        if let p = pet.debugSpot { DockManager.debugMouse = p }
+        check("spider: it can be clicked", await until(1) { pet.debugTakesMouse })
+        if let p = pet.debugSpot, let window = NSApp.windows.first(where: { $0.windowNumber == pet.debugWindow }) {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let e = NSEvent.mouseEvent(with: type, location: window.convertPoint(fromScreen: p), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) }
+            }
+        }
+        check("spider: a click opens the question", await until(2) { PopoverController.shared.isShown } && pet.debugClicks == 1)
+        await wait(1)
+        await shootScreen("pet-4-question")
+        DockManager.debugMouse = away
+        show([task])
+        pet.clearTheWay()
+        check("spider: the panel closes once it is answered", await until(2) { !PopoverController.shared.isShown })
+        check("spider: back to work", await until(2) { pet.debugWalk?.act == .working })
+        await wait(1)
+        show([finished])
+        check("spider: shows a tick", await until(2) { pet.debugWalk?.act == .done })
+        await wait(0.8)
+        await shootScreen("pet-5-done")
+        check("spider: the result waits to be read", center.unread)
+        check("spider: goes home", await until(12) { !pet.isOut })
+        check("spider: and the dock is dry", await until(6) { dry(controller) && pet.debugWalk == nil })
+        await shootScreen("pet-6-home")
+        _ = await finish(film, within: 30)
+
+        // The jump, slowly.
+        HarborMotion.speed = 0.12
+        show([task])
+        _ = await until(4) { pet.isOut }
+        _ = await until(6) { pet.debugWet }
+        await wait(0.9)
+        await shootScreen("pet-1-splash")
+        _ = await until(12) { pet.debugWalk?.isJumping == false }
+        await wait(0.4)
+        await shootScreen("pet-2-lands")
+        HarborMotion.speed = 1
+        // Two tasks: a number, and it stays for the second one.
+        show([task, other])
+        await wait(1.5)
+        await shootScreen("pet-7-two")
+        show([finished, other])
+        let tick = await until(2) { pet.debugWalk?.act == .done }
+        let on = await until(4) { pet.debugWalk?.act == .working }
+        check("spider: a tick, then on with the other task", tick && on)
+        // Stopped: home without a tick.
+        var stopped = other
+        stopped.state = .stopped
+        show([finished, stopped])
+        var ticked = false
+        let gone = await until(12) {
+            if pet.debugWalk?.act == .done { ticked = true }
+            return !pet.isOut
+        }
+        check("spider: stopping sends it home without a tick", gone && !ticked)
+        await wait(2)
+
+        // Panels, the switch, Reduce Motion, and docks that go away.
+        _ = controller.openWidget(.agents)
+        await wait(0.8)
+        show([task])
+        await wait(1.6)
+        check("spider: waits while the panel is open", !pet.isOut && PopoverController.shared.isShown)
+        pet.clearTheWay()
+        check("spider: comes out when it closes", await until(4) { pet.isOut })
+        await wait(1)
+        store.state.settings.spiderComesOut = false
+        check("spider: the switch sends it home", await until(12) { !pet.isOut })
+        await wait(1.5)
+        check("spider: and keeps it there", !pet.isOut)
+        await shootScreen("pet-8-stays")
+        store.state.settings.spiderComesOut = true
+        HarborMotion.debugReduced = true
+        await wait(1.5)
+        check("spider: Reduce Motion keeps it home", !pet.isOut)
+        HarborMotion.debugReduced = false
+        check("spider: out again", await until(4) { pet.isOut })
+        await wait(1)
+        store.state.docks = []
+        check("spider: leaves with its dock", await until(3) { !pet.isOut && !pet.debugWet })
+        show([])
+
+        // The other edges, small tiles, islands.
+        for (edge, name) in [(DockEdge.top, "top"), (.left, "left"), (.right, "right")] {
+            guard let controller = await put(edge, .small) else { check("spider \(name): dock exists", false); continue }
+            show([task], ask: true)
+            check("spider \(name): comes out", await until(5) { pet.isOut && pet.debugWalk?.isJumping == false })
+            await wait(1.4)
+            check("spider \(name): stands on the edge", stands(controller) && pet.debugWalk?.act == .asking)
+            await shootScreen("pet-edge-\(name)")
+            show([finished])
+            check("spider \(name): goes home", await until(12) { !pet.isOut })
+            check("spider \(name): leaves the dock dry", await until(6) { dry(controller) })
+        }
+        if let controller = await put(.bottom, .medium, .islands) {
+            show([task])
+            check("spider islands: comes out", await until(5) { pet.isOut && pet.debugWalk?.isJumping == false })
+            check("spider islands: the islands stay", !controller.model.flyoutJoined)
+            await wait(1.5)
+            await shootScreen("pet-islands")
+            show([])
+            check("spider islands: goes home", await until(12) { !pet.isOut })
+        }
+    }
+}
+#endif

@@ -164,7 +164,7 @@ struct SettingsHit: Identifiable {
             .clock: "24-hour time seconds world clocks", .pomodoro: "focus short long break sound sessions", .clipboard: "items passwords paste",
             .weather: "city fahrenheit celsius units", .water: "daily goal glass size remind", .calendar: "events days", .downloads: "recent",
             .screenshots: "folder recent", .currency: "quick list codes rates", .github: "account token contribution green enterprise",
-            .agents: "ai claude code codex coding agent task terminal"
+            .agents: "ai claude code codex coding agent task terminal spider pet colour color"
         ]
         hits += WidgetKind.allCases.map { SettingsHit(title: $0.title, section: .widgets, kind: $0, words: "widget style " + $0.blurb + " " + (words[$0] ?? "")) }
         return hits

@@ -5,36 +5,21 @@ import SwiftUI
 
 // MARK: - Tile
 
-/// A light that goes round while an agent works.
-private struct WorkingRing: View {
-    let tint: Color
-    let track: Color
-    let width: CGFloat
-    @State private var turning = false
-    @Environment(\.accessibilityReduceMotion) private var still
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(track, lineWidth: width)
-            Circle().trim(from: 0, to: 0.28)
-                .stroke(tint, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                .rotationEffect(.degrees(turning ? 270 : -90))
-                .animation(still ? nil : Animation.linear(duration: 1.6).repeatForever(autoreverses: false), value: turning)
-        }
-        .padding(width / 2)
-        .onAppear { turning = true }
-    }
-}
-
 struct AgentsTile: View {
     let ctx: TileContext
     @ObservedObject private var center = AgentCenter.shared
+    @ObservedObject private var pet = AgentPet.shared
+
+    /// The bubble's room on the tile. The spider on the dock starts from the same place.
+    static func figureSide(_ size: WidgetSize, tile: CGFloat) -> CGFloat {
+        size == .small ? tile * 0.56 : (tile - max(4, tile * 0.12) * 2) * 0.98
+    }
 
     var body: some View {
         Group {
             switch ctx.size {
             case .small: small
-            case .medium, .wide: HStack(spacing: ctx.pad) { figure(ctx.inner * 0.92); words }
+            case .medium, .wide: HStack(spacing: ctx.pad) { figure; words }
             }
         }
         .onAppear { if !ctx.isPreview { center.watch(true) } }
@@ -46,7 +31,7 @@ struct AgentsTile: View {
     private var tasks: [AgentTask] { ctx.isPreview ? [] : center.tasks }
     /// The task the tile talks about: one that asks, then one that works, then the newest.
     private var current: AgentTask? {
-        tasks.first { center.isWaiting($0) } ?? tasks.first { $0.state == .working } ?? tasks.first
+        tasks.first { center.isWaiting($0) } ?? tasks.first { $0.state == .working } ?? (center.unread ? tasks.first : nil)
     }
 
     /// Dark digits on a light badge, white ones on a dark badge.
@@ -56,15 +41,16 @@ struct AgentsTile: View {
         return light > 0.55 ? Color.black.opacity(0.85) : Color.white
     }
 
-    private func figure(_ side: CGFloat) -> some View {
-        ZStack {
-            if waiting == 0 && working > 0 {
-                WorkingRing(tint: ctx.accent, track: ctx.ink.track, width: max(2, ctx.tile * 0.05))
-                WidgetArt(kind: .agents, side: side * 0.68)
-            } else {
-                WidgetArt(kind: .agents, side: side * 0.94)
-            }
-        }
+    private var unread: Bool { !ctx.isPreview && center.unread && waiting == 0 }
+    private var mode: PetBubble.Mode {
+        if ctx.isPreview { return .asleep }
+        if pet.isOut { return .empty }
+        return waiting > 0 ? .asking : (working > 0 ? .busy : .asleep)
+    }
+
+    private var figure: some View {
+        let side = AgentsTile.figureSide(ctx.size, tile: ctx.tile)
+        return PetBubble(mode: mode, side: side, moving: !ctx.isPreview)
         .frame(width: side, height: side)
         .overlay(alignment: .topTrailing) {
             if waiting > 0 {
@@ -73,14 +59,20 @@ struct AgentsTile: View {
                     .foregroundStyle(badgeInk)
                     .frame(width: ctx.tile * 0.27, height: ctx.tile * 0.27)
                     .background(Circle().fill(ctx.ink.warn))
+            } else if unread && working == 0 {
+                Image(systemName: "checkmark")
+                    .font(.system(size: max(7, ctx.tile * 0.13), weight: .heavy))
+                    .foregroundStyle(Color.black.opacity(0.8))
+                    .frame(width: ctx.tile * 0.25, height: ctx.tile * 0.25)
+                    .background(Circle().fill(Color(hex: "#6FE07A")))
             }
         }
     }
 
     private var small: some View {
         VStack(spacing: 0) {
-            figure(ctx.tile * 0.56)
-            Text(waiting > 0 ? "Asks you" : (working > 0 ? "Working" : "Agents"))
+            figure
+            Text(waiting > 0 ? "Asks you" : (working > 0 ? "Working" : (unread ? "Done" : "Agents")))
                 .font(ctx.caption)
                 .foregroundStyle(waiting > 0 ? ctx.ink.primary : ctx.ink.secondary)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -105,7 +97,7 @@ struct AgentsTile: View {
                     }
                 }
             } else {
-                line("Agents", working > 0 ? "\(working) working" : "Give one a task")
+                line("Agents", working > 0 ? "\(working) working" : "Give it a task")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -171,12 +163,21 @@ struct AgentsDetail: View {
         .padding(14)
         .onAppear {
             center.watch(true)
+            center.look(true)
             if center.questions.isEmpty { typing = true }
         }
-        .onDisappear { center.watch(false) }
+        .onDisappear {
+            center.watch(false)
+            center.look(false)
+        }
     }
 
     // MARK: Compose
+
+    /// Off it goes: the panel closes so the spider can come out.
+    private func run() {
+        if center.start() != nil { AgentPet.shared.clearTheWay() }
+    }
 
     private var ready: Bool {
         !center.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !center.folder.isEmpty && center.path(center.agent) != nil
@@ -189,7 +190,7 @@ struct AgentsDetail: View {
                 .font(.system(size: 13))
                 .lineLimit(2...5)
                 .focused($typing)
-                .onSubmit { center.start() }
+                .onSubmit { run() }
             HStack(spacing: 6) {
                 Menu {
                     ForEach(AgentKind.allCases) { agent in
@@ -216,7 +217,7 @@ struct AgentsDetail: View {
                 } label: { Label(center.mode.title, systemImage: center.mode.symbol) }
                 .help(center.mode.explanation)
                 Spacer(minLength: 0)
-                Button("Run") { center.start() }
+                Button("Run") { run() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!ready)
             }
@@ -292,6 +293,11 @@ struct AgentQuestionCard: View {
     let question: AgentQuestion
     let task: AgentTask?
 
+    private func answer(_ answer: AgentAnswer) {
+        AgentCenter.shared.answer(question, answer)
+        if AgentCenter.shared.questions.isEmpty { AgentPet.shared.clearTheWay() }
+    }
+
     private var lines: Int { question.detail.split(separator: "\n", omittingEmptySubsequences: false).count }
 
     var body: some View {
@@ -319,13 +325,13 @@ struct AgentQuestionCard: View {
             .frame(height: min(150, CGFloat(lines) * 14 + 18))
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.07)))
             HStack {
-                Button("Allow") { AgentCenter.shared.answer(question, .allow) }.buttonStyle(.borderedProminent)
+                Button("Allow") { answer(.allow) }.buttonStyle(.borderedProminent)
                 if question.isEdit {
-                    Button("Allow All Edits") { AgentCenter.shared.answer(question, .allowEdits) }
+                    Button("Allow All Edits") { answer(.allowEdits) }
                         .help("For the rest of this run")
                 }
                 Spacer()
-                Button("Don't Allow") { AgentCenter.shared.answer(question, .deny) }
+                Button("Don't Allow") { answer(.deny) }
             }
             .controlSize(.small)
         }
@@ -487,8 +493,22 @@ private struct AgentStepLine: View {
 
 struct AgentsSettings: View {
     @ObservedObject private var center = AgentCenter.shared
+    @ObservedObject private var store = HarborStore.shared
 
     var body: some View {
+        Section("The Spider") {
+            Toggle("Let it out on the dock", isOn: $store.state.settings.spiderComesOut)
+            Text(store.state.settings.spiderComesOut
+                 ? "It comes out while an agent works, stops when one needs you and goes home when the last task is done. Clicks go through it to your icons and windows, except when it has a question."
+                 : "It stays in its bubble on the widget and still shows what your agents are doing.")
+                .font(.caption).foregroundStyle(.secondary)
+            LabeledContent("Colour") { SpiderColors(hex: $store.state.settings.spiderHex) }
+            HStack(spacing: 14) {
+                ForEach([PetBubble.Mode.asleep, .busy, .asking, .empty], id: \.self) { mode in PetBubble(mode: mode, side: 50, moving: true) }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
+        }
         Section("On This Mac") {
             ForEach(AgentKind.allCases) { agent in
                 LabeledContent(agent.needs) {

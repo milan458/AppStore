@@ -6,7 +6,7 @@ import Combine
 // and shows a tick when a task is done.
 
 enum MenuBarIcon: String, Codable, CaseIterable, Identifiable {
-    case spider, stillSpider, dock
+    case dock, spider, stillSpider
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -29,13 +29,21 @@ enum SpiderInk: String, Codable, CaseIterable {
     case automatic
     /// Plain at rest, then a colour for each thing an agent does.
     case mood
-    /// The colour in `menuBarHex`.
+    /// The same colour as the Agents spider.
     case picked
+
+    var title: String {
+        switch self {
+        case .automatic: return "Black or White"
+        case .mood: return "Changes with Its Mood"
+        case .picked: return "Same as the Agents Spider"
+        }
+    }
 }
 
 /// What Settings says about the menu bar icon.
 struct SpiderLook: Equatable {
-    var icon = MenuBarIcon.spider
+    var icon = MenuBarIcon.dock
     var ink = SpiderInk.automatic
     var hex = SpiderLook.colors[0].1
 
@@ -43,7 +51,7 @@ struct SpiderLook: Equatable {
     init(_ settings: AppSettings) {
         icon = settings.menuBarIcon
         ink = settings.menuBarInk
-        hex = settings.menuBarHex
+        hex = settings.spiderHex
     }
 
     static let colors: [(String, String)] = [("Lagoon", "#19B8B0"), ("Sky", "#2E9BFF"), ("Violet", "#9B6BFF"), ("Coral", "#FF6B5E"),

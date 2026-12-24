@@ -456,9 +456,13 @@ struct AppSettings: Codable, Equatable {
     /// v1.14: widgets come out of the dock like out of water. Off, they are simply placed.
     var waterEffect = true
     /// v1.18: what LagoonDock looks like in the menu bar.
-    var menuBarIcon: MenuBarIcon = .spider
+    var menuBarIcon: MenuBarIcon = .dock
     var menuBarInk: SpiderInk = .automatic
-    var menuBarHex = "#19B8B0"
+    // v1.19
+    /// The Agents spider's colour, on the dock and (if chosen) in the menu bar.
+    var spiderHex = SpiderLook.colors[0].1
+    /// Off, it stays in its bubble.
+    var spiderComesOut = true
 
     init() {}
 
@@ -466,7 +470,9 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarIcon, menuBarInk, menuBarHex
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarInk, spiderComesOut
+        // The spider moved to the dock in 1.19, so the menu bar starts again from the plain symbol.
+        case menuBarIcon = "menuBarSymbol", spiderHex = "menuBarHex"
     }
 
     init(from decoder: Decoder) throws {
@@ -495,7 +501,8 @@ struct AppSettings: Codable, Equatable {
         waterEffect = c.value(.waterEffect, d.waterEffect)
         menuBarIcon = c.value(.menuBarIcon, d.menuBarIcon)
         menuBarInk = c.value(.menuBarInk, d.menuBarInk)
-        menuBarHex = c.value(.menuBarHex, d.menuBarHex)
+        spiderHex = c.value(.spiderHex, d.spiderHex)
+        spiderComesOut = c.value(.spiderComesOut, d.spiderComesOut)
     }
 }
 

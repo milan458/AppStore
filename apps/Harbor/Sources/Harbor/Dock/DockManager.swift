@@ -19,6 +19,7 @@ final class DockManager {
 
     func start() {
         PulledWidgets.shared.start()
+        AgentPet.shared.start()
         HarborStore.shared.$state
             .map { $0.settings.hiddenFromCapture }
             .removeDuplicates()
@@ -202,6 +203,7 @@ final class DockManager {
         }
         DockFlyout.shared.tick(mouse: mouse, now: now)
         PulledWidgets.shared.tick(mouse: mouse)
+        AgentPet.shared.tick(mouse: mouse)
     }
 
     private var lastSystemDockFrame: NSRect?

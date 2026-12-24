@@ -36,6 +36,16 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.19
+1. The Agents widget is now a spider asleep in an air bubble. Give it a task and press Run: the panel closes, the spider wakes, pops out with a splash and walks along the dock while the agent works.
+2. Click icons under and beside it: every click reaches the icon, and the spider makes way for the pointer.
+3. When the agent asks something the spider stops, raises its front legs and shows "!". Click it or the widget to answer.
+4. When the task is done it hops, shows a tick, walks home and dives in. The widget says Done until you open the result.
+5. Start two tasks: one spider, with a small 2. It goes home after the last one.
+6. Settings › Widgets › Agents › The Spider: keep it in its bubble, or change its colour. With Reduce Motion it stays in its bubble.
+7. The menu bar shows the plain dock symbol again. The 1.18 spider is still there under Settings › General › Menu bar.
+8. Try docks on the left, right and top, one that hides itself, and two displays.
+
 ## LagoonDock 1.18
 1. A small pixel spider sleeps in its air bubble in the menu bar and breathes. Check it on a light and a dark wallpaper.
 2. Run a task in Agents: it walks. When the agent asks something it jumps beside a "!" (and a number when there is more than one question). When the task is done it shows a tick for a few seconds.

@@ -168,7 +168,8 @@ struct WidgetArt: View {
     let side: CGFloat
 
     var body: some View {
-        ArtCanvas(shapes: ArtLibrary.shapes(kind), side: side)
+        // The Agents spider is made of pixels, not shapes.
+        if kind == .agents { PetBubble(side: side) } else { ArtCanvas(shapes: ArtLibrary.shapes(kind), side: side) }
     }
 }
 

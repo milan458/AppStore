@@ -36,7 +36,7 @@ struct GeneralSettingsView: View {
                 }
                 Text(store.state.settings.menuBarIcon.blurb).font(.caption).foregroundStyle(.secondary)
                 if store.state.settings.menuBarIcon != .dock {
-                    LabeledContent("Colour") { SpiderColors(ink: $store.state.settings.menuBarInk, hex: $store.state.settings.menuBarHex) }
+                    Picker("Colour", selection: $store.state.settings.menuBarInk) { ForEach(SpiderInk.allCases, id: \.self) { Text($0.title).tag($0) } }
                     SpiderPreview(look: SpiderLook(store.state.settings))
                 }
             }
@@ -130,34 +130,25 @@ struct GeneralSettingsView: View {
     }
 }
 
-/// The spider's colours: black or white, one for each mood, or one you pick.
+/// The spider's colours: ready-made ones, or your own.
 struct SpiderColors: View {
-    @Binding var ink: SpiderInk
     @Binding var hex: String
 
     var body: some View {
         HStack(spacing: 8) {
-            dot("Black or white", on: ink == .automatic, colors: [.black, .white]) { ink = .automatic }
-            dot("Changes with its mood", on: ink == .mood, colors: [Color(hex: "#19B8B0"), Color(hex: "#FFA51F"), Color(hex: "#4DBB52")]) { ink = .mood }
-            Divider().frame(height: 18)
             ForEach(SpiderLook.colors, id: \.1) { name, value in
-                dot(name, on: ink == .picked && hex.caseInsensitiveCompare(value) == .orderedSame, colors: [Color(hex: value)]) {
-                    hex = value
-                    ink = .picked
-                }
+                dot(name, on: hex.caseInsensitiveCompare(value) == .orderedSame, Color(hex: value)) { hex = value }
             }
-            ColorPicker("Your own colour", selection: Binding(get: { Color(hex: hex) }, set: { hex = NSColor($0).hexString; ink = .picked }), supportsOpacity: false)
+            ColorPicker("Your own colour", selection: Binding(get: { Color(hex: hex) }, set: { hex = NSColor($0).hexString }), supportsOpacity: false)
                 .labelsHidden()
                 .help("Your own colour")
         }
     }
 
-    /// Several colours share the circle as equal stripes.
-    private func dot(_ name: String, on: Bool, colors: [Color], action: @escaping () -> Void) -> some View {
+    private func dot(_ name: String, on: Bool, _ color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }
+            Circle().fill(color)
                 .frame(width: 18, height: 18)
-                .clipShape(Circle())
                 .overlay(Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1))
                 .padding(3)
                 .overlay(Circle().strokeBorder(on ? Color.accentColor : .clear, lineWidth: 2))

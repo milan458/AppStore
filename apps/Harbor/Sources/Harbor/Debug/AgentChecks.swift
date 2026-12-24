@@ -66,7 +66,7 @@ extension SnapshotRenderer {
             out({"method": "turn/completed", "params": {"threadId": "t1", "turn": {"id": "u1", "status": "completed", "error": None}}})
     """#
 
-    private static func until(_ seconds: Double = 12, _ done: () -> Bool) async -> Bool {
+    static func until(_ seconds: Double = 12, _ done: () -> Bool) async -> Bool {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end {
             if done() { return true }
@@ -106,7 +106,10 @@ extension SnapshotRenderer {
             return center.start()
         }
 
-        // The menu bar spider follows the same tasks.
+        // The menu bar spider follows the same tasks, when it is chosen.
+        check("menu bar: a plain dock symbol to begin with", AppSettings().menuBarIcon == .dock)
+        HarborStore.shared.state.settings.menuBarIcon = .spider
+        defer { HarborStore.shared.state.settings.menuBarIcon = .dock }
         let spider = MenuSpider()
         spider.start()
         defer { spider.stop() }
@@ -238,6 +241,10 @@ extension SnapshotRenderer {
         center.showSample(tasks: [], questions: [], others: [], open: nil)
         await agentShot("missing", .darkGlass)
         await agentTiles("idle")
+        for dark in [false, true] {
+            await shoot("agents-settings-\(dark ? "dark" : "light")", Form { AgentsSettings() }.formStyle(.grouped).frame(width: 620, height: 640),
+                        look: NSAppearance(named: dark ? .darkAqua : .aqua))
+        }
         center.folder = ""
     }
 
@@ -307,7 +314,10 @@ private struct AgentTileSheet: View {
                     WidgetTile(kind: .agents, size: .wide, tile: 64, slot: 0, themeOverride: theme).frame(width: 204, height: 64)
                 }
             }
-            WidgetArt(kind: .agents, side: 160)
+            HStack(spacing: 10) {
+                ForEach([PetBubble.Mode.asleep, .busy, .asking, .empty], id: \.self) { PetBubble(mode: $0, side: 100) }
+                ForEach([18, 24, 36, 48], id: \.self) { WidgetArt(kind: .agents, side: CGFloat($0)) }
+            }
         }
         .padding(16)
         .background(Color(white: 0.45))
