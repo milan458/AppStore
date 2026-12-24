@@ -172,18 +172,21 @@ final class ClaudeRun: AgentRun {
                          "--permission-mode", launch.mode.claudeMode, "--settings", settingsFile.path]
         if let session = launch.session { arguments += ["--resume", session] }
         let process = AgentProcess(path: launch.path, arguments: arguments, folder: launch.folder, searchPath: launch.searchPath)
+        // Finishing lets go of this run, so each callback holds on to it until it has cleaned up.
         try process.start(onLine: { [weak self] line in
+            guard let self = self else { return }
             for event in ClaudeReader.events(line) {
                 if case .finished(let ok, let text) = event {
-                    self?.finish(ok: ok, text: text)
-                    self?.clean()
-                } else {
-                    self?.onEvent(event)
+                    self.clean()
+                    self.finish(ok: ok, text: text)
+                } else if !self.finished {
+                    self.onEvent(event)
                 }
             }
         }, onExit: { [weak self] status, errors in
-            self?.finish(ok: false, text: errors.isEmpty ? "Claude Code stopped before it finished (code \(status))." : errors)
-            self?.clean()
+            guard let self = self else { return }
+            self.clean()
+            self.finish(ok: false, text: errors.isEmpty ? "Claude Code stopped before it finished (code \(status))." : errors)
         })
         // The prompt goes in as input, so nothing in it can be read as an option.
         process.write(Data(launch.prompt.utf8))

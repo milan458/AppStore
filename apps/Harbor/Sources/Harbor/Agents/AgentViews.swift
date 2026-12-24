@@ -34,24 +34,7 @@ struct AgentsTile: View {
         Group {
             switch ctx.size {
             case .small: small
-            case .medium: HStack(spacing: ctx.pad) { figure(ctx.inner * 0.92); words }
-            case .wide:
-                HStack(spacing: ctx.pad) {
-                    figure(ctx.inner * 0.92)
-                    words.layoutPriority(1)
-                    if rest.isEmpty == false {
-                        TileDivider()
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(rest) { task in
-                                HStack(spacing: 4) {
-                                    Circle().fill(color(task)).frame(width: 5, height: 5)
-                                    Text(task.title).font(ctx.caption).lineLimit(1)
-                                }
-                            }
-                        }
-                        .frame(width: ctx.tile * 1.25, alignment: .leading)
-                    }
-                }
+            case .medium, .wide: HStack(spacing: ctx.pad) { figure(ctx.inner * 0.92); words }
             }
         }
         .onAppear { if !ctx.isPreview { center.watch(true) } }
@@ -65,16 +48,12 @@ struct AgentsTile: View {
     private var current: AgentTask? {
         tasks.first { center.isWaiting($0) } ?? tasks.first { $0.state == .working } ?? tasks.first
     }
-    private var rest: [AgentTask] { Array(tasks.filter { $0.id != current?.id }.prefix(3)) }
 
-    private func color(_ task: AgentTask) -> Color {
-        if center.isWaiting(task) { return ctx.ink.warn }
-        switch task.state {
-        case .working: return ctx.accent
-        case .done: return ctx.ink.ok
-        case .failed: return ctx.ink.danger
-        case .stopped: return ctx.ink.tertiary
-        }
+    /// Dark digits on a light badge, white ones on a dark badge.
+    private var badgeInk: Color {
+        guard let c = NSColor(ctx.ink.warn).usingColorSpace(.sRGB) else { return .black }
+        let light = 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent
+        return light > 0.55 ? Color.black.opacity(0.85) : Color.white
     }
 
     private func figure(_ side: CGFloat) -> some View {
@@ -91,7 +70,7 @@ struct AgentsTile: View {
             if waiting > 0 {
                 Text("\(min(waiting, 9))")
                     .font(.system(size: max(8, ctx.tile * 0.17), weight: .bold))
-                    .foregroundStyle(Color.black.opacity(0.85))
+                    .foregroundStyle(badgeInk)
                     .frame(width: ctx.tile * 0.27, height: ctx.tile * 0.27)
                     .background(Circle().fill(ctx.ink.warn))
             }
@@ -335,7 +314,7 @@ struct AgentQuestionCard: View {
                     .textSelection(.enabled)
                     .fixedSize()
                     .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minWidth: 336, alignment: .leading)
             }
             .frame(height: min(150, CGFloat(lines) * 14 + 18))
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.07)))

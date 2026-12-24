@@ -201,6 +201,7 @@ extension SnapshotRenderer {
         await agentShot("empty", .darkGlass)
         center.showSample(tasks: [one, two, three], questions: [], others: elsewhere, open: one.id)
         await agentShot("working", .darkGlass)
+        center.showSample(tasks: [one, two, three], questions: [], others: [], open: one.id)
         await agentTiles("working")
         center.showSample(tasks: [one, two, three], questions: [ask, edit], others: [], open: one.id)
         await agentShot("asking", .darkGlass)
