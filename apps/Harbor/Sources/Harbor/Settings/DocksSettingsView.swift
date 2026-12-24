@@ -559,6 +559,7 @@ struct LabeledSlider: View {
     private var label: String {
         if percent { return "\(Int((value * 100).rounded()))\(unit)" }
         if unit == "×" { return String(format: "%.2f×", value) }
+        if unit == "s" { return String(format: "%.1f s", value) }
         return "\(Int(value))\(unit.isEmpty ? "" : " " + unit)"
     }
 

@@ -184,8 +184,8 @@ struct ProfileSettingsSections: View {
                 ForEach(store.state.profiles) { profile in
                     HStack {
                         Image(systemName: profile.symbol).frame(width: 20)
-                        TextField("Name", text: profileName(profile.id)).textFieldStyle(.plain)
-                        Text("\(profile.enabledDockIDs.count) docks").foregroundStyle(.secondary).font(.caption)
+                        TextField("Name", text: profileName(profile.id)).textFieldStyle(.plain).labelsHidden()
+                        Text(profile.enabledDockIDs.count == 1 ? "1 dock" : "\(profile.enabledDockIDs.count) docks").foregroundStyle(.secondary).font(.caption)
                         if store.state.activeProfileID == profile.id {
                             Text("Active").font(.caption).foregroundStyle(HarborTheme.accentOK)
                         }

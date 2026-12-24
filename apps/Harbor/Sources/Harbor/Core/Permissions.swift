@@ -129,7 +129,8 @@ final class PermissionCenter: ObservableObject {
         s[.notifications] = states[.notifications] ?? .unknown
         if s != states { states = s }
 
-        UNUserNotificationCenter.current().getNotificationSettings { settings in
+        // Outside an .app (the picture run) macOS has no notification settings and stops the program.
+        if Bundle.main.bundleURL.pathExtension == "app" { UNUserNotificationCenter.current().getNotificationSettings { settings in
             let value: PermissionState
             switch settings.authorizationStatus {
             case .authorized, .provisional, .ephemeral: value = .granted
@@ -142,7 +143,7 @@ final class PermissionCenter: ObservableObject {
                     PermissionCenter.shared.setState(.notifications, value)
                 }
             }
-        }
+        } }
         DispatchQueue.global(qos: .utility).async {
             let value = PermissionCenter.automationState(ask: false)
             DispatchQueue.main.async {

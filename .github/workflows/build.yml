@@ -159,3 +159,5 @@ jobs:
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" "$RUNNER_TEMP/snapshots.zip" --prerelease --target "$GITHUB_SHA" \
             --title "${{ matrix.app }} UI snapshots (${GITHUB_SHA::7})" --notes "Rendered with sample data by CI. Not an app build."
+          # A run that crashed or was cut short still publishes its pictures, but must not pass.
+          if grep -qE "Terminating app|Fatal error" "$HARBOR_SNAPSHOT_DIR/log.txt"; then echo "error: the picture run crashed"; exit 1; fi
