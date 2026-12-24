@@ -3,6 +3,27 @@ import SwiftUI
 
 // v1.17 Agents: the tile and the panel.
 
+/// A light that goes round while an agent works.
+private struct WorkingRing: View {
+    let tint: Color
+    let track: Color
+    let width: CGFloat
+    @State private var turning = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(track, lineWidth: width)
+            Circle().trim(from: 0, to: 0.28)
+                .stroke(tint, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(turning ? 270 : -90))
+                .animation(still ? nil : Animation.linear(duration: 1.6).repeatForever(autoreverses: false), value: turning)
+        }
+        .padding(width / 2)
+        .onAppear { turning = true }
+    }
+}
+
 // MARK: - Tile
 
 struct AgentsTile: View {
