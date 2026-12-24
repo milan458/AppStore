@@ -36,6 +36,12 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.18
+1. A small pixel spider hangs in the menu bar and blinks now and then. Check it on a light and a dark wallpaper.
+2. Run a task in Agents: it walks. When the agent asks something it waves, with a number beside it. When the task is done it bounces on its thread.
+3. Click it while it waves: the question is at the top of the menu and opens the Agents panel. **Give an Agent a Task…** opens the panel too.
+4. Settings › General › Menu bar: choose Spider, Spider Holding Still or Dock Symbol.
+
 ## LagoonDock 1.17
 Agents runs tasks with the Claude Code or Codex already on your Mac. Try it in a folder you can afford to change.
 1. Add the Agents widget (Developer), then click it or press ⌃⌥⌘T. Settings › Widgets › Agents shows what it found.

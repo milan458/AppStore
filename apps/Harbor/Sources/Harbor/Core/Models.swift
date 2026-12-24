@@ -455,6 +455,8 @@ struct AppSettings: Codable, Equatable {
     var hiddenFromCapture = false
     /// v1.14: widgets come out of the dock like out of water. Off, they are simply placed.
     var waterEffect = true
+    /// v1.18: what LagoonDock looks like in the menu bar.
+    var menuBarIcon: MenuBarIcon = .spider
 
     init() {}
 
@@ -462,7 +464,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarIcon
     }
 
     init(from decoder: Decoder) throws {
@@ -489,6 +491,7 @@ struct AppSettings: Codable, Equatable {
         toolbarHidden = c.value(.toolbarHidden, d.toolbarHidden)
         hiddenFromCapture = c.value(.hiddenFromCapture, d.hiddenFromCapture)
         waterEffect = c.value(.waterEffect, d.waterEffect)
+        menuBarIcon = c.value(.menuBarIcon, d.menuBarIcon)
     }
 }
 

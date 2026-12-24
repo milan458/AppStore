@@ -5,17 +5,28 @@ import AppKit
 final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let menu = NSMenu()
+    private let spider = MenuSpider()
 
     override init() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
-        if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "LagoonDock")
-            button.image?.isTemplate = true
-        }
+        statusItem.button?.imagePosition = .imageLeading
+        spider.onChange = { [weak self] in self?.drawIcon() }
+        spider.start()
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
+    }
+
+    private func drawIcon() {
+        guard let button = statusItem.button else { return }
+        button.image = spider.image
+        let title = spider.waiting > 0 ? "\(spider.waiting)" : ""
+        if button.title != title { button.title = title }
+        if button.toolTip != spider.words {
+            button.toolTip = spider.words
+            button.setAccessibilityLabel(spider.words)
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -42,6 +53,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             menu.addItem(item("Quit LagoonDock", #selector(quit), key: "q"))
             return
         }
+
+        // What the spider is waving about
+        for question in AgentCenter.shared.questions.prefix(3) {
+            let i = item("\(question.agent.title) wants to \(question.wants)…", #selector(openAgents(_:)))
+            i.representedObject = question.task
+            i.image = NSImage(systemSymbolName: "hand.raised.fill", accessibilityDescription: nil)
+            menu.addItem(i)
+        }
+        menu.addItem(item("Give an Agent a Task…", #selector(openAgents(_:)), key: "t", mods: [.control, .option, .command]))
+        menu.addItem(.separator())
 
         let hidden = store.settings.docksHidden
         menu.addItem(item(hidden ? "Show Docks" : "Hide Docks", #selector(toggleDocks), key: "d", mods: [.control, .option, .command]))
@@ -124,6 +145,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openLicense() {
         AppDelegate.shared?.showSettings(section: .license, dockID: nil)
+    }
+
+    @objc private func openAgents(_ sender: NSMenuItem) {
+        if let task = sender.representedObject as? UUID { AgentCenter.shared.open = task }
+        // The menu has to be gone before the panel opens.
+        DispatchQueue.main.async {
+            if DockManager.shared.openWidget(.agents) { return }
+            // No dock on screen has the Agents widget yet.
+            AppDelegate.shared?.showSettings(section: .widgets, dockID: nil)
+        }
     }
 
     @objc private func toggleDocks() {

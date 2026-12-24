@@ -30,6 +30,12 @@ struct GeneralSettingsView: View {
                     Button("Check for Updates…") { Updates.shared.check() }
                 }
             }
+            Section("Menu bar") {
+                Picker("Icon", selection: $store.state.settings.menuBarIcon) {
+                    ForEach(MenuBarIcon.allCases) { Text($0.title).tag($0) }
+                }
+                Text(store.state.settings.menuBarIcon.blurb).font(.caption).foregroundStyle(.secondary)
+            }
             Section("Docks") {
                 Toggle("Hide all docks", isOn: $store.state.settings.docksHidden)
                 Toggle("Keep docks out of screenshots and screen sharing", isOn: $store.state.settings.hiddenFromCapture)

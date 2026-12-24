@@ -106,6 +106,14 @@ extension SnapshotRenderer {
             return center.start()
         }
 
+        // The menu bar spider follows the same tasks.
+        let spider = MenuSpider()
+        spider.start()
+        defer { spider.stop() }
+        let drawings = [SpiderMood.resting, .working, .asking, .done].flatMap { mood in (0..<4).map { SpiderArt.rows(mood, step: $0) } }
+        check("spider: every drawing is the right size", drawings.allSatisfy { $0.count == SpiderArt.height && $0.allSatisfy { $0.count == SpiderArt.width } })
+        check("spider: rests with no tasks", spider.mood == .resting && spider.waiting == 0)
+
         center.folder = ""
         check("needs a folder", start("make a file") == nil && center.problem != nil && center.draft == "make a file")
         center.folder = work.path
@@ -113,11 +121,16 @@ extension SnapshotRenderer {
         // Yes
         let first = start("make a file")
         check("a task starts and the box clears", state(first)?.state == .working && center.draft.isEmpty)
+        check("spider: walks while it works", spider.mood == .working)
         check("the question arrives", await until { center.questions.contains { $0.task == first } })
         check("it shows the whole command", center.questions.first?.wants == "run a command" && center.questions.first?.detail == "touch made.txt")
+        check("spider: waves and counts the question", spider.mood == .asking && spider.waiting == 1)
         check("nothing has happened yet", !files.fileExists(atPath: work.appendingPathComponent("made.txt").path))
         if let question = center.questions.first { center.answer(question, .allow) }
         check("yes: it finishes", await until { state(first)?.state == .done })
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        check("spider: bounces when it is done", spider.waiting == 0 && (still || spider.mood == .done))
+        check("spider: then rests", await until { spider.mood == .resting })
         check("yes: the file is there", files.fileExists(atPath: work.appendingPathComponent("made.txt").path))
         check("the result shows once", state(first)?.result == "Made the file." && state(first)?.steps.map(\.text) == ["Create made.txt"])
         try? files.removeItem(at: work.appendingPathComponent("made.txt"))
@@ -167,7 +180,10 @@ extension SnapshotRenderer {
         check("lists other sessions that need you", await until { center.others.first?.state == .waiting && center.others.first?.folderName == "site" })
 
         for task in center.tasks { center.remove(task.id) }
+        check("spider: rests at the end", await until { spider.mood == .resting })
         await agentPictures()
+        await shoot("spider", SpiderSheet(), look: nil)
+        await shoot("spider-settings", GeneralSettingsView().frame(width: 620, height: 560), look: nil)
         try? files.removeItem(at: base)
         print("agent-check failures: \(failures)")
     }
@@ -225,6 +241,33 @@ extension SnapshotRenderer {
 
     private static func agentTiles(_ name: String) async {
         await shoot("agents-tiles-\(name)", AgentTileSheet(), look: nil)
+    }
+}
+
+private struct SpiderSheet: View {
+    private let frames: [(String, SpiderMood, Int)] = [("Resting", .resting, 0), ("Blink", .resting, 1), ("Walking", .working, 0), ("Walking", .working, 1),
+                                                       ("Waving", .asking, 0), ("Waving", .asking, 1), ("Done", .done, 0), ("Done", .done, 2)]
+    var body: some View {
+        VStack(spacing: 0) {
+            row(.black, Color(white: 0.93))
+            row(.white, Color(white: 0.14))
+        }
+    }
+
+    private func row(_ ink: Color, _ back: Color) -> some View {
+        HStack(spacing: 18) {
+            ForEach(frames.indices, id: \.self) { i in
+                VStack(spacing: 10) {
+                    Image(nsImage: SpiderArt.image(frames[i].1, step: frames[i].2)).resizable().interpolation(.none).renderingMode(.template)
+                        .frame(width: 76, height: 72)
+                    Image(nsImage: SpiderArt.image(frames[i].1, step: frames[i].2)).renderingMode(.template)
+                    Text(frames[i].0).font(.caption)
+                }
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(18)
+        .background(back)
     }
 }
 
