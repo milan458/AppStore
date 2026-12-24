@@ -248,8 +248,8 @@ struct PetWalk {
         }
     }
 
-    private mutating func land() {
-        touches.append(.land(x))
+    private mutating func land(softly: Bool = false) {
+        touches.append(softly ? .tap(x) : .land(x))
         squashSpeed = -7
         for i in feet.indices {
             feet[i].x = x + feet[i].side * PetWalk.reach[feet[i].n]
@@ -290,7 +290,7 @@ struct PetWalk {
         x = clamped(x)
         hop = max(0, hop - dt)
         let up: CGFloat = hop > 0 ? sin(hop / 0.45 * .pi) * 10 : 0
-        if wasUp && up == 0 { land() }
+        if wasUp && up == 0 { land(softly: true) }
         wasUp = up > 0
         y += (ground(x) - PetWalk.stand - up - y) * min(1, dt * (up > 0 ? 40 : 16))
         for i in feet.indices {
@@ -565,6 +565,17 @@ struct PetPicture: Equatable {
         }
     }
 
+    func enlarged(_ times: Int) -> PetPicture {
+        var out = PetPicture(n: n * times)
+        for y in 0..<out.n {
+            for x in 0..<out.n {
+                let from = ((y / times) * n + x / times) * 4, to = (y * out.n + x) * 4
+                for c in 0..<4 { out.bytes[to + c] = bytes[from + c] }
+            }
+        }
+        return out
+    }
+
     var image: CGImage? {
         guard let data = CGDataProvider(data: Data(bytes) as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: space,
@@ -590,11 +601,7 @@ struct PetBubble: View {
     /// Its size in the bubble.
     static let fit: CGFloat = 0.72
 
-    /// Whole pixels where there is room for them.
-    static func cell(_ side: CGFloat) -> CGFloat {
-        let whole = (side / CGFloat(cells) * 2).rounded(.down) / 2
-        return whole >= 0.5 ? whole : side / CGFloat(cells)
-    }
+    static func cell(_ side: CGFloat) -> CGFloat { side / CGFloat(cells) }
 
     private var pause: Double {
         switch mode {
@@ -620,12 +627,11 @@ struct PetBubble: View {
 
     @ViewBuilder
     private func picture(_ clock: CGFloat) -> some View {
-        let width = PetBubble.cell(side) * CGFloat(PetBubble.cells)
-        if let image = PetBubble.pixels(mode, clock: clock, hex: hex ?? store.state.settings.spiderHex).image {
+        // Drawn larger and made smaller, so its squares come out even at any size.
+        if let image = PetBubble.pixels(mode, clock: clock, hex: hex ?? store.state.settings.spiderHex).enlarged(6).image {
             Image(decorative: image, scale: 1)
                 .resizable()
-                .interpolation(side < CGFloat(PetBubble.cells) ? .medium : .none)
-                .frame(width: width, height: width)
+                .interpolation(.high)
         }
     }
 
