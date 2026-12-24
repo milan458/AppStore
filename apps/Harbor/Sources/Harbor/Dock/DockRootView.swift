@@ -323,11 +323,12 @@ struct DockTileView: View {
     /// Only what has a picture or a tile; separators and gaps leave the shelf bare.
     @ViewBuilder
     private func reflection(_ tile: CGFloat) -> some View {
-        let depth = max(4, min(12, CGFloat(model.config.padding)))
+        let depth = max(3, min(14, CGFloat(model.config.padding) - ShelfBar.lip))
         if [.app, .folder, .file].contains(item.kind) && item.customIcon.isEmpty && !display.isPlaceholder {
             ShelfReflection(picture: IconCache.icon(forPath: item.path), hex: "", tile: tile, depth: depth)
         } else if item.kind == .widget {
-            ShelfReflection(picture: nil, hex: model.config.plate.hex, tile: tile, depth: depth)
+            ShelfReflection(picture: nil, hex: ShelfReflection.hex(item, plate: model.config.plate.hex, style: item.widget.styleInUse(item.widgetStyle, size: item.widgetSize, look: model.config.look.worn)),
+                            tile: tile, depth: depth)
         }
     }
 

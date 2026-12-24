@@ -48,6 +48,7 @@ struct DockFinish: View {
     var body: some View {
         if moving && tone.finish.moves && budget.allowed {
             MovingFinish(finish: tone.finish, accent: tone.accent)
+                .opacity(tone.finish.strength(light: light))
                 .background { if tone.finish == .reef { ReefBed(light: light) } }
         } else {
             LookFinishView(finish: tone.finish, accent: tone.accent, light: light)

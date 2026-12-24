@@ -58,7 +58,8 @@ struct LiveNow: Equatable {
                 return Look(look.name, look.blurb, tone(a, 0.3, 0.95), tone(b, 0.36, 0.9), tone(a, 0.07, 0.99), ink: tone(a, 0.7, 0.18), soft: tone(a, 0.4, 0.42),
                             accent: tone(b, 0.85, 0.5), finish: .sleeve, radius: look.tone.radius, corner: look.corner)
             }
-            return Look(look.name, look.blurb, tone(a, 0.8, 0.3), tone(b, 0.75, 0.48), tone(a, 0.7, 0.36), ink: "#FFFFFF", soft: tone(a, 0.16, 0.85),
+            return Look(look.name, look.blurb, tone(a, 0.8, 0.3), tone(b, 0.75, 0.48),
+                        PaletteMaker.readable(RGB(hex: tone(a, 0.7, 0.36)), dark: true, ratio: 9.5).hex, ink: "#FFFFFF", soft: tone(a, 0.16, 0.85),
                         accent: tone(b, 0.4, 1), finish: .sleeve, radius: look.tone.radius, corner: look.corner)
         default:
             return nil
@@ -244,7 +245,7 @@ struct ReefBed: View {
 /// The Boat Deck: a glossy shelf seen from slightly above, with a front edge.
 struct ShelfBar: View {
     let config: DockConfig
-    static let lip: CGFloat = 5
+    static let lip: CGFloat = 4
 
     var body: some View {
         Canvas { context, size in
@@ -285,19 +286,34 @@ struct ShelfReflection: View {
     let picture: NSImage?
     let hex: String
     let tile: CGFloat
+    /// From the bottom of the tile to the front edge.
     let depth: CGFloat
+    /// An app's picture has an empty rim, so its mirror image starts a little higher.
+    private var rim: CGFloat { picture == nil ? 0 : tile * 0.09 }
+
+    /// The colour along the bottom of a widget, where it isn't the dock's own tile colour.
+    static func hex(_ item: DockItem, plate: String, style: String) -> String {
+        switch item.widget {
+        case .weather: return "#2F72D6"
+        case .calendar: return style == "page" ? "#FFFFFF" : plate
+        case .notes: return item.widgetSize == .small ? "#FFD95A" : plate
+        case .moonPhase: return "#141B3C"
+        case .water: return "#1C6E9C"
+        default: return plate
+        }
+    }
 
     var body: some View {
         Group {
             if let picture = picture {
-                Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit).frame(width: tile, height: tile).scaleEffect(x: 1, y: -1)
+                Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit).frame(width: tile, height: tile).scaleEffect(x: 1, y: -1).offset(y: -tile * 0.09)
             } else {
                 RoundedRectangle(cornerRadius: tile * 0.25, style: .continuous).fill(Color(hex: hex)).frame(height: tile)
             }
         }
-        .frame(height: depth, alignment: .top)
+        .frame(height: depth + rim, alignment: .top)
         .clipped()
-        .mask(LinearGradient(colors: [.black.opacity(0.5), .black.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+        .mask(LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom))
         .offset(y: depth)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

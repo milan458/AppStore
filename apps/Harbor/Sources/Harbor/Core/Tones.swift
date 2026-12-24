@@ -48,7 +48,7 @@ enum LookFinish: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .pebbles: return "Petals"
         case .sky: return "Sky Outside"
-        case .sleeve: return "Record Grooves"
+        case .sleeve: return "Album Colours"
         case .chart: return "Sea Chart"
         default: return rawValue.capitalized
         }
@@ -281,7 +281,7 @@ struct Look: Identifiable, Equatable {
         // v1.16
         Look("Sea Chart", "Old map paper and a plotted course", "#EFE4C8", "#E3D3AC", "#FBF6E8", ink: "#2B3A4A", soft: "#5E6872", accent: "#B6453A",
              font: .serif, finish: .chart, radius: 0.2, corner: 12),
-        Look("Boat Deck", "A tilted shelf with reflections", "#C3CEDA", "#F2F6FA", "#2B3748", ink: "#FFFFFF", soft: "#C6D1DF", accent: "#8CC8FF",
+        Look("Boat Deck", "A tilted shelf with reflections", "#B9C6D4", "#E3EAF1", "#2B3748", ink: "#FFFFFF", soft: "#C6D1DF", accent: "#8CC8FF",
              finish: .shelf, radius: 0.25, corner: 10),
         Look("Record Sleeve", "The colours of the album that's playing", "#5A1746", "#B23A3C", "#6E2140", ink: "#FFF4EA", soft: "#F0C3B0", accent: "#FFC39A",
              finish: .sleeve, radius: 0.2, corner: 18),

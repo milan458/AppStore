@@ -23,7 +23,7 @@ struct LookFinishView: View {
             case .reef:
                 ReefBed(light: light).overlay { picture }
             default:
-                picture
+                picture.opacity(finish.strength(light: light))
             }
         }
         .allowsHitTesting(false)
@@ -36,6 +36,11 @@ struct LookFinishView: View {
             Image(nsImage: image).resizable(resizingMode: .tile)
         }
     }
+}
+
+extension LookFinish {
+    /// White clouds are for the day. At night they are only a shade lighter than the sky.
+    func strength(light: Bool) -> Double { self == .clouds && !light ? 0.16 : 1 }
 }
 
 @MainActor
@@ -75,7 +80,7 @@ enum FinishPictures {
         case .sand: sand(context, w, h)
         case .stars: stars(context, w, h)
         case .aurora: paint(context, w, h) { aurora($0, $1, accent) }
-        case .rain: rain(context, w, h, RGB.mix(accent, .white, 0.5))
+        case .rain: rain(context, w, h, RGB.contrast(accent, .white) > 4.5 ? RGB.mix(accent, .white, 0.05) : RGB.mix(accent, .white, 0.5))
         case .marble: pixels(context, w, h, tint: accent, alpha: marble(w, h))
         case .weave: paint(context, w, h, weave)
         case .brushed: brushed(context, w, h)
@@ -360,7 +365,9 @@ enum FinishPictures {
 
     private static func fish(_ context: CGContext, _ w: Int, _ h: Int, _ accent: RGB) {
         let school: [(Double, Double, Double, String)] = [(0.12, 0.86, 1, "#FFB03A"), (0.46, 0.62, 0.8, "#FF7A5C"), (0.8, 0.9, 0.7, "#FFE27A"),
-                                                          (0.3, 0.3, 0.85, "#FFE27A"), (0.68, 0.36, 1, "#FFB03A"), (0.94, 0.12, 0.8, "#FF7A5C")]
+                                                          (0.3, 0.3, 0.85, "#FFE27A"), (0.68, 0.36, 1, "#FFB03A"), (0.94, 0.12, 0.8, "#FF7A5C"),
+                                                          // Small ones along the top, where no tile hides them.
+                                                          (0.24, 0.962, 0.45, "#FFE27A"), (0.31, 0.95, 0.38, "#FFE27A"), (0.62, 0.958, 0.5, "#FFB03A"), (0.97, 0.955, 0.42, "#FF7A5C")]
         for (x, y, size, hex) in school {
             wrapped(context, w, h, at: CGPoint(x: x * Double(w), y: y * Double(h))) {
                 context.scaleBy(x: CGFloat(size * Double(scale)), y: CGFloat(size * Double(scale)))
