@@ -263,13 +263,43 @@ extension SnapshotRenderer {
                 && RGB.contrast(c.accent, c.onAccent) >= 4.49
         }
         for look in Look.all where !readable(look.tone, [look.tile]) { print("dock-check info hard to read: \(look.name)") }
-        check("looks: twenty, with text and accents that can be read", Look.all.count == 20 && Set(Look.all.map { $0.name }).count == 20 && Look.all.allSatisfy { readable($0.tone, [$0.tile]) })
+        check("looks: twenty-six, with text and accents that can be read", Look.all.count == 26 && Set(Look.all.map { $0.name }).count == 26 && Look.all.allSatisfy { readable($0.tone, [$0.tile]) })
         for look in Look.all {
             guard let other = look.opposite, other.isDark != look.isDark, readable(other.tone, [other.tile]) else {
                 check("looks: \(look.name) has another side that can be read", false)
                 continue
             }
         }
+        // The looks that change by themselves, in every state they can be in.
+        var live = LiveNow()
+        var states: [(String, Look)] = []
+        for sky in SkyKind.allCases {
+            for day in [true, false] {
+                live.sky = sky
+                live.day = day
+                if let look = live.worn(Look.named("Weatherglass"), light: .designed) {
+                    check("weatherglass: \(sky.rawValue) \(day ? "day" : "night") is \(day ? "light" : "dark")", look.isDark != day)
+                    states.append((sky.rawValue, look))
+                }
+            }
+        }
+        for h in stride(from: 0.0, to: 1.0, by: 0.1) {
+            for s in [0.0, 0.4, 1.0] {
+                live.album = [RGB.hsb(h, s, 0.7), RGB.hsb(h + 0.35, s, 0.9)]
+                for light in [DockLight.designed, .light] {
+                    if let look = live.worn(Look.named("Record Sleeve"), light: light) {
+                        if look.isDark == (light == .light) { print("dock-check info sleeve side: \(h) \(s) \(look.dock) \(look.dock2)") }
+                        states.append(("album", look))
+                    }
+                }
+            }
+        }
+        check("live looks: ten skies and sixty album covers can be read", states.count == 70 && states.allSatisfy { readable($0.1.tone, [$0.1.tile]) })
+        var glass = DockConfig()
+        Look.named("Weatherglass").apply(to: &glass)
+        check("live looks: what is saved stays", glass.resolved(dark: false) != glass && glass.wornLook?.name == "Weatherglass")
+        check("styles: the look suggests, a choice wins", WidgetKind.clock.styleInUse("", size: .medium, look: "Terminal") == "digital"
+              && WidgetKind.clock.styleInUse("flip", size: .medium, look: "Terminal") == "flip" && WidgetKind.clock.styleInUse("", size: .medium) == "analog")
         for p in Palette.all where !readable(p.tone, [p.tile, p.tile2]) { print("dock-check info hard to read: \(p.name)") }
         check("looks: text and accents can be read on every palette", Palette.all.allSatisfy { readable($0.tone, [$0.tile, $0.tile2]) })
         var bad = 0
@@ -582,6 +612,50 @@ extension SnapshotRenderer {
             }
         }
         dock.shape = .bar
+        LiveLooks.shared.frozen = true
+        let before = LiveNow.current
+        Look.named("Weatherglass").apply(to: &dock)
+        store.state.docks = [dock]
+        for sky in SkyKind.allCases {
+            for day in [true, false] {
+                var next = LiveNow()
+                next.sky = sky
+                next.day = day
+                LiveLooks.shared.show(next)
+                await wait(0.7)
+                await shootScreen("live-sky-\(sky.rawValue)-\(day ? "day" : "night")")
+            }
+        }
+        Look.named("Record Sleeve").apply(to: &dock)
+        store.state.docks = [dock]
+        for (name, a, b) in [("blue", "#1C5FA8", "#F2A33A"), ("green", "#2F7D4A", "#D9C26A"), ("grey", "#8A8A8A", "#3A3A3A")] {
+            var next = LiveNow()
+            next.album = [RGB(hex: a), RGB(hex: b)]
+            LiveLooks.shared.show(next)
+            await wait(0.7)
+            await shootScreen("live-album-\(name)")
+        }
+        if let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) {
+            check("record sleeve: the dock takes the album's colours", controller.model.config.tintHex != Look.named("Record Sleeve").dock && store.state.docks[0] == dock)
+        }
+        LiveLooks.shared.show(before)
+        Look.named("Boat Deck").apply(to: &dock)
+        dock.edge = .left
+        store.state.docks = [dock]
+        await wait(0.9)
+        await shootScreen("live-boatdeck-left")
+        dock.edge = .bottom
+        store.state.docks = [dock]
+        await wait(0.9)
+        if let controller = DockManager.shared.controller(dockID: dock.id, screenID: screen.harborID) {
+            let r = controller.screenRect(forItem: dock.items[3].id.uuidString) ?? .zero
+            DockManager.debugMouse = NSPoint(x: r.midX, y: r.midY)
+            await wait(1.8)
+            check("boat deck: a panel opens", DockFlyout.shared.isOpen)
+            await shootScreen("live-boatdeck-panel")
+            DockManager.debugMouse = away
+            await wait(1)
+        }
         Look.named("Lagoon").apply(to: &dock)
         store.state.docks = [dock]
         await wait(0.6)

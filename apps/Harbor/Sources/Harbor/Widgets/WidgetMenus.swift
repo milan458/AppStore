@@ -17,6 +17,10 @@ enum WidgetActions {
         update(itemID, inDock: dockID) { $0.widgetSize = size }
     }
 
+    /// The look a dock wears, for the styles it brings.
+    static func look(_ dockID: UUID) -> String? { HarborStore.shared.state.docks.first { $0.id == dockID }?.look.worn }
+
+    /// An empty style follows the look.
     static func setStyle(_ style: String, item itemID: UUID, dock dockID: UUID) {
         update(itemID, inDock: dockID) { $0.widgetStyle = style }
     }
@@ -154,15 +158,20 @@ struct WidgetContextMenuItems: View {
         let styles = item.widget.styleOptions(for: item.widgetSize)
         if !styles.isEmpty {
             Menu(item.widget == .progress ? "Show" : "Style") {
+                Toggle("Follow the Look", isOn: Binding(
+                    get: { item.widgetStyle.isEmpty },
+                    set: { on in if on { WidgetActions.setStyle("", item: item.id, dock: dockID) } }
+                ))
+                Divider()
                 ForEach(styles) { option in
                     Toggle(option.title, isOn: Binding(
-                        get: { item.widget.styleInUse(item.widgetStyle, size: item.widgetSize) == option.id },
+                        get: { !item.widgetStyle.isEmpty && item.widget.styleInUse(item.widgetStyle, size: item.widgetSize) == option.id },
                         set: { on in if on { WidgetActions.setStyle(option.id, item: item.id, dock: dockID) } }
                     ))
                 }
                 Divider()
                 Button("Use This Style in Every Dock") {
-                    WidgetActions.setStyleEverywhere(item.widget.styleInUse(item.widgetStyle, size: item.widgetSize), kind: item.widget)
+                    WidgetActions.setStyleEverywhere(item.widget.styleInUse(item.widgetStyle, size: item.widgetSize, look: WidgetActions.look(dockID)), kind: item.widget)
                 }
             }
         }
@@ -367,7 +376,7 @@ struct WidgetQuickSettings: View {
                 if !item.widget.styleOptions(for: item.widgetSize).isEmpty {
                     section(item.widget == .progress ? "Show" : "Style") {
                         ChipRow(options: item.widget.styleOptions(for: item.widgetSize).map { ($0.id, $0.title) },
-                                selection: item.widget.styleInUse(item.widgetStyle, size: item.widgetSize),
+                                selection: item.widget.styleInUse(item.widgetStyle, size: item.widgetSize, look: WidgetActions.look(dockID)),
                                 tint: item.widget.accent) { id in
                             WidgetActions.setStyle(id, item: itemID, dock: dockID)
                         }

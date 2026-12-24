@@ -53,6 +53,7 @@ struct WidgetsSettingsView: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .onAppear { reader.scrollTo(model.widget) }
                 .onChange(of: model.widget) { _, kind in reader.scrollTo(kind) }
             }
             Menu("All \(WidgetKind.allCases.count) Widgets") {
@@ -119,10 +120,11 @@ private struct WidgetStyleSection: View {
                 Text("This widget has one style. Its colours follow the dock's look.").font(.caption).foregroundStyle(.secondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], spacing: 12) {
+                    followCard
                     ForEach(options) { card($0) }
                 }
                 .padding(.vertical, 4)
-                Text(places.isEmpty ? "Not in a dock yet. Click a style to see it, then add it below."
+                Text(places.isEmpty ? "Not in a dock yet. Add it below, then pick a style."
                      : "A click changes it in every dock and on the desktop. For one place only, use the list below.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -135,22 +137,32 @@ private struct WidgetStyleSection: View {
     }
 
     private func card(_ option: WidgetStyleOption) -> some View {
-        let on = !places.isEmpty && places.allSatisfy { kind.styleInUse($0.widgetStyle, size: $0.widgetSize) == option.id }
+        choice(option.title, style: option.id, size: size(for: option.id),
+               on: !places.isEmpty && places.allSatisfy { !$0.widgetStyle.isEmpty && kind.styleInUse($0.widgetStyle, size: $0.widgetSize) == option.id })
+    }
+
+    /// No style of its own: the one the dock's look brings, or the first.
+    private var followCard: some View {
+        choice("Follow the Look", style: "", size: kind.styleOptions(for: .medium).isEmpty ? kind.defaultSize : .medium,
+               on: !places.isEmpty && places.allSatisfy { $0.widgetStyle.isEmpty })
+    }
+
+    private func choice(_ title: String, style: String, size: WidgetSize, on: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return Button {
-            WidgetActions.setStyleEverywhere(option.id, kind: kind)
+            WidgetActions.setStyleEverywhere(style, kind: kind)
             for i in store.state.floating.indices where store.state.floating[i].item.widget == kind {
-                store.state.floating[i].item.widgetStyle = option.id
+                store.state.floating[i].item.widgetStyle = style
             }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
-                sample(style: option.id, size: size(for: option.id))
+                sample(style: style, size: size)
                     .frame(maxWidth: .infinity)
                     .frame(height: 92)
                     .background(MiniWallpaper())
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 HStack {
-                    Text(option.title).font(.system(size: 12, weight: .semibold))
+                    Text(title).font(.system(size: 12, weight: .semibold))
                     Spacer()
                     if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
                 }
@@ -162,7 +174,7 @@ private struct WidgetStyleSection: View {
         }
         .buttonStyle(.plain)
         .disabled(places.isEmpty)
-        .accessibilityLabel(option.title)
+        .accessibilityLabel(title)
     }
 
     private func sample(style: String, size: WidgetSize) -> some View {
@@ -216,9 +228,10 @@ private struct WidgetPlacesSection: View {
                     let options = kind.styleOptions(for: place.item.widgetSize)
                     if !options.isEmpty {
                         Picker("Style", selection: Binding(
-                            get: { kind.styleInUse(place.item.widgetStyle, size: place.item.widgetSize) },
+                            get: { place.item.widgetStyle.isEmpty ? "" : kind.styleInUse(place.item.widgetStyle, size: place.item.widgetSize) },
                             set: { WidgetActions.setStyle($0, item: place.id, dock: place.dock.id) }
                         )) {
+                            Text("Follow the Look").tag("")
                             ForEach(options) { Text($0.title).tag($0.id) }
                         }
                         .labelsHidden()

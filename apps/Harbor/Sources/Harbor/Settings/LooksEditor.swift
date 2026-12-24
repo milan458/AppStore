@@ -32,7 +32,7 @@ struct DockLooksEditor: View {
                 } }
                 if dock.hasLightAndDark && filter == .all {
                     LightPicker(dock: Binding(get: { dock }, set: { next in change { $0 = next } }))
-                        .frame(maxWidth: 420)
+                        .frame(maxWidth: 420, alignment: .leading)
                 }
                 if filter.shows(.dark) || filter.shows(.light) { group("Looks", "Colours, type, surface and glow that belong together. Point at one to see it on your dock.") {
                     LazyVGrid(columns: cards, spacing: 12) {
@@ -280,6 +280,7 @@ struct LightPicker: View {
 
     private var shown: DockLight {
         if dock.light != .designed { return dock.light }
+        if dock.wornLook?.tone.finish == .sky { return .automatic }
         return (dock.wornLook?.isDark ?? true) ? .dark : .light
     }
 
@@ -289,7 +290,7 @@ struct LightPicker: View {
                 ForEach([DockLight.automatic, .light, .dark]) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            Text(shown == .automatic ? "Changes with your Mac's Light and Dark Mode." : "Stays \(shown.rawValue) in both Light and Dark Mode.")
+            Text(dock.wornLook?.tone.finish == .sky && shown != .light && shown != .dark ? "Follows day and night outside." : shown == .automatic ? "Changes with your Mac's Light and Dark Mode." : "Stays \(shown.rawValue) in both Light and Dark Mode.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

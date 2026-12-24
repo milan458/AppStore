@@ -42,6 +42,7 @@ final class DockManager {
             }
             .store(in: &cancellables)
 
+        LiveLooks.shared.start()
         // v1.13: docks set to Automatic change with Light and Dark Mode.
         NSApp.publisher(for: \.effectiveAppearance)
             .map { _ in SystemLook.isDark }

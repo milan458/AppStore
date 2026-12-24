@@ -149,6 +149,8 @@ struct DockLook: Equatable {
     /// v1.13: for glass tiles: whether a bar is drawn behind them, and which glass they are without one.
     var onBar = true
     var clearTiles = false
+    /// v1.16: the look worn, for the widget styles it brings.
+    var worn: String?
 }
 
 /// How a panel joined to a dock is drawn: a theme's own surface, or a plain colour with that
@@ -222,6 +224,7 @@ extension DockConfig {
     var look: DockLook {
         var result = DockLook(plate: plate, lightBackdrop: lightBackdrop)
         if background == .tinted && tintOpacity > 0.45 && shape != .bare { result.backdrop = tintHex2.isEmpty ? [tintHex] : [tintHex, tintHex2] }
+        if background == .tinted { result.worn = tone?.name }
         if plate.mode == .color { result.tone = tone ?? DockTone.derived(from: plate.surface.map { RGB(hex: $0) }) }
         if plate.mode == .glass {
             result.tone = glassTone

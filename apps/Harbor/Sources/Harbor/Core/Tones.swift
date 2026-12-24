@@ -41,8 +41,18 @@ enum LookFont: String, Codable, CaseIterable, Identifiable {
 /// What the surface of the dock is made of.
 enum LookFinish: String, Codable, CaseIterable, Identifiable {
     case plain, sheen, water, stars, aurora, rain, wood, sand, pebbles, marble, weave, brushed, grid
+    /// v1.16. `sky` and `sleeve` stand for whatever the weather and the music are; see `LiveNow`.
+    case chart, shelf, sleeve, reef, sky, clouds, snow, pixels
     var id: String { rawValue }
-    var title: String { self == .pebbles ? "Petals" : rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .pebbles: return "Petals"
+        case .sky: return "Sky Outside"
+        case .sleeve: return "Record Grooves"
+        case .chart: return "Sea Chart"
+        default: return rawValue.capitalized
+        }
+    }
 }
 
 /// The outline of the dock behind its tiles.
@@ -267,7 +277,20 @@ struct Look: Identifiable, Equatable {
         Look("Citrus", "Lemon peel in the sun", "#FFF0B3", "#FFDD85", "#FFFAE6", ink: "#3B2C05", soft: "#7A6732", accent: "#C25A00",
              font: .rounded, finish: .sheen, radius: 0.42, corner: 30),
         Look("Lilac Fog", "Soft violet morning", "#E7E1F7", "#D3CBEF", "#F8F5FF", ink: "#2A2144", soft: "#6E6490", accent: "#6D4AD6",
-             finish: .sheen, radius: 0.37, corner: 26)
+             finish: .sheen, radius: 0.37, corner: 26),
+        // v1.16
+        Look("Sea Chart", "Old map paper and a plotted course", "#EFE4C8", "#E3D3AC", "#FBF6E8", ink: "#2B3A4A", soft: "#5E6872", accent: "#B6453A",
+             font: .serif, finish: .chart, radius: 0.2, corner: 12),
+        Look("Boat Deck", "A tilted shelf with reflections", "#C3CEDA", "#F2F6FA", "#2B3748", ink: "#FFFFFF", soft: "#C6D1DF", accent: "#8CC8FF",
+             finish: .shelf, radius: 0.25, corner: 10),
+        Look("Record Sleeve", "The colours of the album that's playing", "#5A1746", "#B23A3C", "#6E2140", ink: "#FFF4EA", soft: "#F0C3B0", accent: "#FFC39A",
+             finish: .sleeve, radius: 0.2, corner: 18),
+        Look("Reef", "Fish drift behind your widgets", "#0A5C86", "#157FA6", "#06324B", ink: "#FFFFFF", soft: "#BFDDEB", accent: "#FFB03A",
+             font: .rounded, finish: .reef, radius: 0.37, corner: 26),
+        Look("Weatherglass", "The sky outside: sun, cloud, rain or stars", "#5FAEEB", "#C3E5FA", "#F5FBFF", ink: "#0F2C47", soft: "#365672", accent: "#0B66B8",
+             finish: .sky, radius: 0.4, corner: 28),
+        Look("Pixel Pier", "Blocky, bright and square", "#1A1440", "#241C5A", "#2C2366", ink: "#FFFFFF", soft: "#C9C2FF", accent: "#31D6C4",
+             font: .mono, finish: .pixels, radius: 0.06, corner: 6)
     ]
 
     static func named(_ name: String) -> Look { all.first { $0.name == name } ?? all[0] }

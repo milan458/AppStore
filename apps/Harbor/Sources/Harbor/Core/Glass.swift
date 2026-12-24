@@ -81,6 +81,7 @@ extension DockConfig {
 
     /// This dock as it should be drawn now. What is saved stays as chosen.
     func resolved(dark: Bool) -> DockConfig {
+        if let live = liveSide { return live }
         guard light != .designed else { return self }
         let night = light == .automatic ? dark : light == .dark
         var c = self
@@ -143,7 +144,13 @@ extension Look {
         "Quarry": ["#1A1D20", "#2A2E32", "#363B40", "#F4F5F5", "#AEB5BB", "#9CC3E6"],
         "Linen": ["#232B34", "#303B46", "#3C4854", "#F3EFE6", "#B9BBB8", "#F09A8C"],
         "Citrus": ["#33270A", "#4D3A0E", "#5E4918", "#FFF5D6", "#D9C48E", "#FFC933"],
-        "Lilac Fog": ["#211A38", "#322851", "#413566", "#F3EEFF", "#BDB1DC", "#B99CFF"]
+        "Lilac Fog": ["#211A38", "#322851", "#413566", "#F3EEFF", "#BDB1DC", "#B99CFF"],
+        "Sea Chart": ["#16242F", "#20343F", "#2A414E", "#F4ECD8", "#B6BFB8", "#F0907F"],
+        "Boat Deck": ["#2A3340", "#4A5767", "#3A475A", "#F5F8FC", "#BCC8D6", "#9AD0FF"],
+        "Record Sleeve": ["#F8D9CF", "#F3B9AE", "#FFF5F0", "#431328", "#8A5260", "#B23A3A"],
+        "Reef": ["#8FDDE8", "#C9F1F0", "#F2FCFC", "#0B3B4F", "#44707F", "#C2410C"],
+        "Weatherglass": ["#0B1638", "#22356B", "#24365F", "#EEF5FF", "#B4C4DE", "#FFD97A"],
+        "Pixel Pier": ["#E4DFFF", "#CFC6FA", "#F8F6FF", "#1E1650", "#5F5690", "#B02472"]
     ]
 }
 

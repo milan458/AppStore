@@ -45,7 +45,8 @@ struct WidgetTile: View {
 
     var body: some View {
         // Vertical docks give a widget a tall slot, so they always use the small layout.
-        let ctx = TileContext(kind: kind, size: vertical ? .small : size, tile: tile, style: style,
+        let ctx = TileContext(kind: kind, size: vertical ? .small : size, tile: tile,
+                              style: style.isEmpty ? Look.style(look.worn, kind, vertical ? .small : size) : style,
                               theme: themeOverride ?? store.state.widgets.theme, slot: slot, framed: framed,
                               itemID: itemID, isPreview: isPreview, look: look)
         TileChrome(ctx: ctx) {

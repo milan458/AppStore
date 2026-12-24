@@ -151,7 +151,7 @@ struct PulledCardView: View {
                 Menu("Style") {
                     ForEach(styles) { option in
                         Toggle(option.title, isOn: Binding(
-                            get: { kind.styleInUse(card.item.widgetStyle, size: card.item.widgetSize) == option.id },
+                            get: { kind.styleInUse(card.item.widgetStyle, size: card.item.widgetSize, look: WidgetActions.look(card.dockID)) == option.id },
                             set: { on in if on { all.change(card.id) { $0.item.widgetStyle = option.id } } }))
                     }
                 }

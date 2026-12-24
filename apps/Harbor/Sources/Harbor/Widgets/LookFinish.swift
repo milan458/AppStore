@@ -13,21 +13,28 @@ struct LookFinishView: View {
             switch finish {
             case .plain:
                 Color.clear
-            case .sheen:
+            case .sheen, .shelf, .sleeve:
                 LinearGradient(stops: [
                     Gradient.Stop(color: Color.white.opacity(light ? 0.55 : 0.17), location: 0),
                     Gradient.Stop(color: Color.white.opacity(light ? 0.12 : 0.03), location: 0.42),
                     Gradient.Stop(color: Color.black.opacity(0), location: 0.6),
                     Gradient.Stop(color: Color.black.opacity(light ? 0.05 : 0.16), location: 1)
                 ], startPoint: .top, endPoint: .bottom)
+            case .reef:
+                ReefBed(light: light).overlay { picture }
             default:
-                if let image = FinishPictures.image(finish, accent: accent) {
-                    Image(nsImage: image).resizable(resizingMode: .tile)
-                }
+                picture
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if let image = FinishPictures.image(finish, accent: accent) {
+            Image(nsImage: image).resizable(resizingMode: .tile)
+        }
     }
 }
 
@@ -74,7 +81,12 @@ enum FinishPictures {
         case .brushed: brushed(context, w, h)
         case .grid: grid(context, w, h, accent)
         case .pebbles: pebbles(context, w, h, accent)
-        case .plain, .sheen: return nil
+        case .chart: chart(context, w, h, accent)
+        case .reef: fish(context, w, h, accent)
+        case .clouds, .sky: clouds(context, w, h)
+        case .snow: snow(context, w, h)
+        case .pixels: blocks(context, w, h, accent)
+        case .plain, .sheen, .shelf, .sleeve: return nil
         }
         guard let image = context.makeImage() else { return nil }
         return NSImage(cgImage: image, size: NSSize(width: width, height: height))
@@ -301,6 +313,110 @@ enum FinishPictures {
             let alpha = big ? 0.85 : 0.25 + dice.next() * 0.5
             context.setFillColor(CGColor(srgbRed: 0.88, green: 0.92, blue: 1, alpha: alpha))
             context.fillEllipse(in: CGRect(x: 4 + dice.next() * Double(w - 8), y: 4 + dice.next() * Double(h - 8), width: size, height: size))
+        }
+    }
+
+    private static func color(_ c: RGB, _ alpha: Double) -> CGColor { CGColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: CGFloat(alpha)) }
+
+    /// Draws at every neighbour too, so what crosses an edge comes back in on the other side.
+    private static func wrapped(_ context: CGContext, _ w: Int, _ h: Int, at p: CGPoint, _ body: () -> Void) {
+        for dx in [-w, 0, w] {
+            for dy in [-h, 0, h] {
+                context.saveGState()
+                context.translateBy(x: p.x + CGFloat(dx), y: p.y + CGFloat(dy))
+                body()
+                context.restoreGState()
+            }
+        }
+    }
+
+    /// Meridians, parallels, and a dashed course with its marks.
+    private static func chart(_ context: CGContext, _ w: Int, _ h: Int, _ accent: RGB) {
+        let line = RGB(hex: "#4A7FA8")
+        context.setFillColor(color(line, 0.3))
+        for x in stride(from: 32, to: w, by: 64) { context.fill(CGRect(x: x, y: 0, width: 1, height: h)) }
+        for y in stride(from: 32, to: h, by: 64) { context.fill(CGRect(x: 0, y: y, width: w, height: 1)) }
+        context.setFillColor(color(line, 0.45))
+        for x in stride(from: 32, to: w, by: 16) {
+            for y in stride(from: 32, to: h, by: 64) { context.fill(CGRect(x: x, y: y - 3, width: 1, height: 7)) }
+        }
+        context.setStrokeColor(color(accent, 0.8))
+        context.setLineWidth(3)
+        context.setLineCap(.round)
+        for (middle, phase) in [(0.72, 0.0), (0.22, 2.2)] {
+            // Sixteen dashes to a picture, so they meet at its edges.
+            for dash in 0..<16 {
+                context.beginPath()
+                for step in 0...6 {
+                    let u = (Double(dash) + Double(step) / 10) / 16
+                    let y = (middle + 0.12 * sin(2 * Double.pi * u + phase) + 0.03 * sin(6 * Double.pi * u)) * Double(h)
+                    let p = CGPoint(x: u * Double(w), y: y)
+                    if step == 0 { context.move(to: p) } else { context.addLine(to: p) }
+                }
+                context.strokePath()
+            }
+        }
+    }
+
+    private static func fish(_ context: CGContext, _ w: Int, _ h: Int, _ accent: RGB) {
+        let school: [(Double, Double, Double, String)] = [(0.12, 0.86, 1, "#FFB03A"), (0.46, 0.62, 0.8, "#FF7A5C"), (0.8, 0.9, 0.7, "#FFE27A"),
+                                                          (0.3, 0.3, 0.85, "#FFE27A"), (0.68, 0.36, 1, "#FFB03A"), (0.94, 0.12, 0.8, "#FF7A5C")]
+        for (x, y, size, hex) in school {
+            wrapped(context, w, h, at: CGPoint(x: x * Double(w), y: y * Double(h))) {
+                context.scaleBy(x: CGFloat(size * Double(scale)), y: CGFloat(size * Double(scale)))
+                context.setFillColor(color(RGB(hex: hex), 0.95))
+                context.fillEllipse(in: CGRect(x: -9, y: -5, width: 18, height: 10))
+                context.beginPath()
+                context.move(to: CGPoint(x: -7, y: 0))
+                context.addLine(to: CGPoint(x: -14, y: 5))
+                context.addLine(to: CGPoint(x: -14, y: -5))
+                context.closePath()
+                context.fillPath()
+                context.setFillColor(color(.white, 0.55))
+                context.fill(CGRect(x: -1.5, y: -4.6, width: 2.2, height: 9.2))
+                context.setFillColor(color(RGB(hex: "#10202C"), 1))
+                context.fillEllipse(in: CGRect(x: 4.6, y: 0.4, width: 2, height: 2))
+            }
+        }
+    }
+
+    private static func clouds(_ context: CGContext, _ w: Int, _ h: Int) {
+        for (x, y, size, alpha) in [(0.2, 0.78, 1.0, 0.75), (0.66, 0.56, 0.8, 0.6), (0.42, 0.24, 1.1, 0.7), (0.9, 0.14, 0.75, 0.55)] {
+            wrapped(context, w, h, at: CGPoint(x: x * Double(w), y: y * Double(h))) {
+                context.scaleBy(x: CGFloat(size * Double(scale)), y: CGFloat(size * Double(scale)))
+                let puff = CGMutablePath()
+                for r in [CGRect(x: -34, y: -7, width: 68, height: 13), CGRect(x: -20, y: -6, width: 24, height: 22), CGRect(x: -4, y: -6, width: 28, height: 28)] {
+                    puff.addEllipse(in: r)
+                }
+                context.setFillColor(color(.white, alpha))
+                context.addPath(puff)
+                context.fillPath()
+            }
+        }
+    }
+
+    private static func snow(_ context: CGContext, _ w: Int, _ h: Int) {
+        var dice = Dice(state: 44)
+        for _ in 0..<70 {
+            let size = CGFloat(2 + dice.next() * 4)
+            let alpha = 0.5 + dice.next() * 0.45
+            wrapped(context, w, h, at: CGPoint(x: dice.next() * Double(w), y: dice.next() * Double(h))) {
+                context.setFillColor(color(.white, alpha))
+                context.fillEllipse(in: CGRect(x: 0, y: 0, width: size, height: size))
+            }
+        }
+    }
+
+    /// Small squares on a coarse grid.
+    private static func blocks(_ context: CGContext, _ w: Int, _ h: Int, _ accent: RGB) {
+        var dice = Dice(state: 64)
+        let tones = [RGB(hex: "#6C5CF0"), RGB(hex: "#FF5FA2"), accent, RGB(hex: "#FFD34D")]
+        let step = 8
+        for i in 0..<64 {
+            let x = Int(dice.next() * Double(w / step)) * step
+            let y = Int(dice.next() * Double(h / step)) * step
+            context.setFillColor(color(tones[i % 4], i % 4 == 0 ? 0.55 : 0.8))
+            context.fill(CGRect(x: x, y: y, width: step, height: step))
         }
     }
 

@@ -313,6 +313,7 @@ private struct SettingsHeader: View {
 struct SettingsDockPreview: View {
     let dock: DockConfig
     @ObservedObject private var trial = SettingsTrial.shared
+    @ObservedObject private var live = LiveLooks.shared
     @ObservedObject private var store = HarborStore.shared
     private let tile: CGFloat = 52
     private let gap: CGFloat = 6

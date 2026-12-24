@@ -36,6 +36,13 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.16
+
+1. Settings › **Looks**: the six new ones are Sea Chart, Boat Deck, Record Sleeve, Reef, Weatherglass and Pixel Pier.
+2. **Weatherglass** needs a city (Settings › Widgets › Weather). Without one it only knows day from night by the clock.
+3. **Record Sleeve**: play something in Music or Spotify. The colours change within a few seconds of the album.
+4. Widgets whose style you never picked now follow the look. Pick a style and it stays, whatever the look. **Follow the Look** undoes that.
+
 ## LagoonDock 1.15
 
 1. Open Settings. The menu on the left has three groups; type in **Search settings** (try "goal", "corner" or "GitHub") and click a result.

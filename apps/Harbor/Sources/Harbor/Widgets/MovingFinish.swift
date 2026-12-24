@@ -8,8 +8,8 @@ import SwiftUI
 extension LookFinish {
     var moves: Bool {
         switch self {
-        case .water, .stars, .aurora, .rain: return true
-        case .plain, .sheen, .wood, .sand, .pebbles, .marble, .weave, .brushed, .grid: return false
+        case .water, .stars, .aurora, .rain, .reef, .clouds, .snow: return true
+        case .plain, .sheen, .wood, .sand, .pebbles, .marble, .weave, .brushed, .grid, .chart, .shelf, .sleeve, .sky, .pixels: return false
         }
     }
 }
@@ -48,6 +48,7 @@ struct DockFinish: View {
     var body: some View {
         if moving && tone.finish.moves && budget.allowed {
             MovingFinish(finish: tone.finish, accent: tone.accent)
+                .background { if tone.finish == .reef { ReefBed(light: light) } }
         } else {
             LookFinishView(finish: tone.finish, accent: tone.accent, light: light)
         }
@@ -77,6 +78,8 @@ final class MovingFinishView: NSView {
         var seconds: Double = 60
         var opacity: Float = 1
         var flipped = false
+        /// Facing the other way, but still the right way up.
+        var mirrored = false
         /// Fades in and out instead of travelling.
         var breathes = false
     }
@@ -119,6 +122,7 @@ final class MovingFinishView: NSView {
             // One spare picture on the left and above, for the sheet to slide in from.
             made.tile.frame = CGRect(x: -w, y: 0, width: w, height: h)
             if sheet.flipped { made.tile.transform = CATransform3DMakeScale(-1, -1, 1) }
+            if sheet.mirrored { made.tile.transform = CATransform3DMakeScale(-1, 1, 1) }
             made.columns.instanceTransform = CATransform3DMakeTranslation(w, 0, 0)
             made.rows.instanceTransform = CATransform3DMakeTranslation(0, -h, 0)
             made.columns.addSublayer(made.tile)
@@ -144,6 +148,12 @@ final class MovingFinishView: NSView {
             return [Sheet(dx: w, seconds: 52, opacity: 0.85), Sheet(dx: -w, seconds: 71, opacity: 0.6, flipped: true)]
         case .rain:
             return [Sheet(dy: -h, seconds: 2.6, opacity: 0.85), Sheet(dy: -h, seconds: 4.2, opacity: 0.5, flipped: true)]
+        case .reef:
+            return [Sheet(dx: w, seconds: 46), Sheet(dx: -w, seconds: 67, opacity: 0.6, mirrored: true)]
+        case .clouds:
+            return [Sheet(dx: w, seconds: 95, opacity: 0.9), Sheet(dx: w, seconds: 150, opacity: 0.45, mirrored: true)]
+        case .snow:
+            return [Sheet(dy: -h, seconds: 13, opacity: 0.95), Sheet(dy: -h, seconds: 21, opacity: 0.6, mirrored: true)]
         default:
             return []
         }

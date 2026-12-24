@@ -38,14 +38,14 @@ final class NowPlayingService: ObservableObject {
         guard timer == nil else { return }
         let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                if HarborStore.shared.hasWidget(.nowPlaying) {
+                if HarborStore.shared.hasWidget(.nowPlaying) || LiveLooks.wearsSleeve {
                     self?.refresh()
                 }
             }
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
-        if HarborStore.shared.hasWidget(.nowPlaying) {
+        if HarborStore.shared.hasWidget(.nowPlaying) || LiveLooks.wearsSleeve {
             refresh()
         }
     }

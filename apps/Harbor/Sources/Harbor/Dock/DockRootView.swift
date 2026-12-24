@@ -141,6 +141,8 @@ struct DockBackgroundView: View {
                 // It gives way to the panel's cover when one opens, so the two are the same glass.
                 shape.fill(GlassBar.veil(config)).opacity(joined ? 0 : 1)
                     .animation(.easeOut(duration: 0.14), value: joined)
+            case .tinted where config.isShelf:
+                ShelfBar(config: config).opacity(joined ? 0 : 1)
             case .tinted:
                 ColorFill(hex: config.tintHex, hex2: config.tintHex2)
                     .overlay {
@@ -169,7 +171,7 @@ struct DockBackgroundView: View {
                 shape.strokeBorder(HarborTheme.dockBorder(theme), lineWidth: 1)
             } else if !glow.isEmpty {
                 shape.strokeBorder(Color(hex: glow).opacity(0.75), lineWidth: 1.2)
-            } else if config.showBorder && config.drawsBar && !joined && !glass {
+            } else if config.showBorder && config.drawsBar && !joined && !glass && !config.isShelf {
                 shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
             }
         }
@@ -256,6 +258,9 @@ struct DockTileView: View {
         let runningApp = running.runningApp(for: item)
 
         tileContent(runningApp: runningApp, hovered: hovered)
+            .overlay(alignment: .bottom) {
+                if model.config.isShelf && !model.flyoutJoined { reflection(m.tile) }
+            }
             .scaleEffect(scale, anchor: scaleAnchor(m.anchor))
             // With Reduce Motion widgets don't magnify; the hovered one gets a soft highlight.
             .overlay {
@@ -314,6 +319,17 @@ struct DockTileView: View {
     }
 
     // MARK: Content
+
+    /// Only what has a picture or a tile; separators and gaps leave the shelf bare.
+    @ViewBuilder
+    private func reflection(_ tile: CGFloat) -> some View {
+        let depth = max(4, min(12, CGFloat(model.config.padding)))
+        if [.app, .folder, .file].contains(item.kind) && item.customIcon.isEmpty && !display.isPlaceholder {
+            ShelfReflection(picture: IconCache.icon(forPath: item.path), hex: "", tile: tile, depth: depth)
+        } else if item.kind == .widget {
+            ShelfReflection(picture: nil, hex: model.config.plate.hex, tile: tile, depth: depth)
+        }
+    }
 
     @ViewBuilder
     private func tileContent(runningApp: NSRunningApplication?, hovered: Bool) -> some View {

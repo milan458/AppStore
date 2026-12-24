@@ -185,8 +185,10 @@ extension WidgetKind {
     }
 
     /// The style a menu ticks: the one chosen, or the first when that one does nothing at this size.
-    func styleInUse(_ style: String, size: WidgetSize) -> String {
+    /// `look` is the name of the dock's look, whose own suggestion counts while nothing is chosen.
+    func styleInUse(_ chosen: String, size: WidgetSize, look: String? = nil) -> String {
         let options = styleOptions(for: size)
+        let style = chosen.isEmpty ? Look.style(look, self, size) : chosen
         return options.contains { $0.id == style } ? style : (options.first?.id ?? "")
     }
 
