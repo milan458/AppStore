@@ -1,7 +1,7 @@
 # Harbor--morestyles: PASSED
 branch: app/Harbor--morestyles
-commit: 9c1a5feb630bd476c4d7ab2db504d511b7fbe471
-date: 2026-12-24T03:49:03Z
+commit: 983589609654c3b351127ef98cf90510429081e8
+date: 2026-12-24T04:13:54Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -10,25 +10,25 @@ not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/
 ## Log tail
 Fetching https://github.com/sparkle-project/Sparkle
 [1/45300] Fetching sparkle
-Fetched https://github.com/sparkle-project/Sparkle from cache (3.05s)
+Fetched https://github.com/sparkle-project/Sparkle from cache (3.11s)
 Computing version for https://github.com/sparkle-project/Sparkle
-Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (9.03s)
+Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (8.70s)
 Creating working copy for https://github.com/sparkle-project/Sparkle
 Working copy of https://github.com/sparkle-project/Sparkle resolved at 2.11.1
 Downloading binary artifact https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-[14413/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (0.96s)
+[32750/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
+Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (0.98s)
 0%: Compute target dependency graph
 Building targets in dependency order
 Target dependency graph (3 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 0fb13264e3237251d26165e4384ea08a
+Build description signature: 487fbbb91660dcfe7c60fe47c537d4f4
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/0fb13264e3237251d26165e4384ea08a.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/487fbbb91660dcfe7c60fe47c537d4f4.xcbuilddata
 
-0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
+0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
@@ -40,8 +40,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 23%: Write LagoonDock.SwiftFileList (x86_64)
 23%: Write LagoonDock.LinkFileList (x86_64)
 23%: Write LagoonDock-OutputFileMap.json (x86_64)
-23%: Write LagoonDock.SwiftFileList (arm64)
 23%: Write LagoonDock_const_extract_protocols.json (arm64)
+23%: Write LagoonDock.SwiftFileList (arm64)
 23%: Write LagoonDock.LinkFileList (arm64)
 23%: Write LagoonDock-OutputFileMap.json (arm64)
 23%: Write LagoonDock.DependencyStaticMetadataFileList
@@ -58,10 +58,10 @@ not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/
 Build complete!
 /Users/runner/work/AppStore/AppStore/dist/LagoonDock.app: replacing existing signature
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
---prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
---validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
 --validated:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
 --prepared:/Users/runner/work/AppStore/AppStore/dist/LagoonDock.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
