@@ -22,8 +22,7 @@ struct StyledStat: View {
                 GeometryReader { geo in
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        Rectangle().fill(ctx.accent.opacity(0.28))
-                            .overlay(alignment: .top) { Rectangle().fill(ctx.accent.opacity(0.75)).frame(height: 1.5) }
+                        Rectangle().fill(ctx.accent.opacity(ctx.ink.isLight ? 0.22 : 0.3))
                             .frame(height: geo.size.height * CGFloat(part))
                     }
                 }
@@ -59,7 +58,7 @@ struct StyledStat: View {
             }
             .tileFill()
         default:
-            words(small ? 0.38 : 0.48, tint: ctx.accent)
+            words(small ? 0.36 : 0.42, tint: ctx.accent)
         }
     }
 
@@ -153,13 +152,16 @@ struct WaterGlasses: View {
         .tileFill()
     }
 
+    /// Water stays blue on every look.
+    private var blue: Color { ctx.ink.isLight ? HarborTheme.rgb(0x2A, 0x8F, 0xD8) : HarborTheme.rgb(0x62, 0xC6, 0xFF) }
+
     private func glass(full: Bool) -> some View {
         ZStack(alignment: .bottom) {
             GlassShape().fill(ctx.ink.track)
-            if full { GlassShape().fill(ctx.accent) }
+            if full { GlassShape().fill(blue) }
         }
         .aspectRatio(0.82, contentMode: .fit)
-        .frame(maxWidth: ctx.tile * 0.24)
+        .frame(maxWidth: ctx.tile * (ctx.size == .small ? 0.15 : 0.24))
     }
 }
 

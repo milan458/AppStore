@@ -40,7 +40,7 @@ struct LookFinishView: View {
 
 extension LookFinish {
     /// White clouds are for the day. At night they are only a shade lighter than the sky.
-    func strength(light: Bool) -> Double { self == .clouds && !light ? 0.16 : 1 }
+    func strength(light: Bool) -> Double { (self == .clouds || self == .sky) && !light ? 0.16 : 1 }
 }
 
 @MainActor
@@ -80,7 +80,7 @@ enum FinishPictures {
         case .sand: sand(context, w, h)
         case .stars: stars(context, w, h)
         case .aurora: paint(context, w, h) { aurora($0, $1, accent) }
-        case .rain: rain(context, w, h, RGB.contrast(accent, .white) > 4.5 ? RGB.mix(accent, .white, 0.05) : RGB.mix(accent, .white, 0.5))
+        case .rain: rain(context, w, h, RGB.contrast(accent, .white) > 4.5 ? RGB.mix(accent, .white, 0.05) : RGB.mix(accent.b < accent.r ? RGB(hex: "#8FC4F2") : accent, .white, 0.5))
         case .marble: pixels(context, w, h, tint: accent, alpha: marble(w, h))
         case .weave: paint(context, w, h, weave)
         case .brushed: brushed(context, w, h)
