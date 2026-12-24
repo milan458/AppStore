@@ -25,7 +25,11 @@ final class AgentCenter: ObservableObject {
     @Published var open: UUID?
     /// A task ended and nobody has looked at it yet.
     @Published private(set) var unread = false
-    private var looking = false
+    private var lookers = 0
+    /// SwiftUI can say late that a closed panel is gone, so this also asks whether one is really open.
+    private var isSeen: Bool {
+        lookers > 0 && (PopoverController.shared.isShown || HarborStore.shared.state.floating.contains { $0.expanded && $0.item.widget == .agents })
+    }
 
     private var runs: [UUID: AgentRun] = [:]
     private var watchers = 0
@@ -196,7 +200,7 @@ final class AgentCenter: ObservableObject {
         if case .finished(let ok, _) = event {
             questions.removeAll { $0.task == id }
             runs[id] = nil
-            if !looking { unread = true }
+            if !isSeen { unread = true }
             if let task = tasks.first(where: { $0.id == id }) {
                 tell(ok ? "\(task.agent.title) finished" : "\(task.agent.title) stopped early", "\(task.title)\n\(task.result)")
             }
@@ -350,8 +354,8 @@ final class AgentCenter: ObservableObject {
 
     /// The Agents panel opened or closed.
     func look(_ on: Bool) {
-        looking = on
-        if unread { unread = false }
+        lookers = max(0, lookers + (on ? 1 : -1))
+        if on && unread { unread = false }
     }
 
     func refreshOthers() {
