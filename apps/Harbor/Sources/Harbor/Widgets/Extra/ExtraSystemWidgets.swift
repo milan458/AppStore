@@ -19,13 +19,13 @@ struct SystemGaugeTile: View {
                       text: "\(Int(stats.diskUsedFraction * 100))%",
                       detail: "\(Format.bytes(stats.diskFree)) free")
         case .battery:
-            if let level = stats.battery, ctx.resolvedStyle == "cells" {
+            if let level = stats.battery, ctx.resolvedStyle == "cells" && ctx.size != .wide {
                 BatteryCells(ctx: ctx, level: level, charging: stats.charging)
             } else if let level = stats.battery {
                 GaugeTile(ctx: ctx, label: stats.charging ? "Charging" : "Battery", value: level,
                           text: "\(Int(level * 100))%", detail: stats.charging ? "Plugged in" : "On battery")
             } else {
-                SimpleTile(ctx: ctx, value: "AC", label: "Power", detail: "This Mac has no battery")
+                SimpleTile(ctx: ctx, value: "AC", label: "Power", detail: "This Mac has no battery", progress: ctx.resolvedStyle == "gauge" || ctx.size == .wide ? nil : 1)
             }
         case .network:
             networkTile

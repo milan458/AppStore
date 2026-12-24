@@ -197,6 +197,15 @@ struct WaterTile: View {
     private var halo: Color { ctx.ink.isLight ? Color.clear : Color.black.opacity(0.55) }
 
     var body: some View {
+        if ctx.size != .wide && ctx.resolvedStyle == "glasses" {
+            WaterGlasses(ctx: ctx, done: water.today, goal: water.goal)
+                .help("Click to log a glass · right-click for reminders and goal")
+        } else {
+            wave
+        }
+    }
+
+    private var wave: some View {
         ZStack {
             LiquidFill(level: min(1, water.progress), animated: !ctx.isPreview, splashAt: water.lastLogged,
                        onLight: ctx.ink.isLight)

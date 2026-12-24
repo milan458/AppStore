@@ -165,24 +165,24 @@ extension Look {
     /// The widget styles that suit a look. A style somebody chose always wins.
     private static let styles: [String: [WidgetKind: String]] = [
         "Lagoon": [.pomodoro: "fill"],
-        "Night Swim": [.clock: "words", .weather: "sun"],
+        "Night Swim": [.moonPhase: "nights", .clock: "words", .weather: "sun"],
         "Driftwood": [.notes: "paper", .calendar: "page"],
-        "Terminal": [.clock: "digital", .battery: "cells", .pomodoro: "ring"],
+        "Terminal": [.cpu: "cells", .memory: "cells", .disk: "cells", .clock: "digital", .battery: "cells", .pomodoro: "ring"],
         "Shell": [.notes: "paper", .calendar: "page", .clock: "words"],
         "Coral": [.pomodoro: "fill"],
         "Salt Flat": [.clock: "digital", .pomodoro: "ring"],
         "Northern Lights": [.weather: "sun"],
         "Obsidian": [.clock: "stacked", .nowPlaying: "record"],
-        "Copper": [.clock: "flip"],
+        "Copper": [.cpu: "dial", .memory: "dial", .disk: "dial", .clock: "flip"],
         "Neon Pier": [.clock: "flip", .battery: "cells", .nowPlaying: "record"],
-        "Quarry": [.clock: "stacked", .calendar: "page"],
-        "Linen": [.notes: "paper", .calendar: "page"],
-        "Sea Chart": [.clock: "words", .notes: "paper", .weather: "sun", .pomodoro: "ring"],
-        "Boat Deck": [.clock: "flip", .battery: "cells", .calendar: "page", .nowPlaying: "cover"],
+        "Quarry": [.countdown: "big", .dateInfo: "big", .clock: "stacked", .calendar: "page"],
+        "Linen": [.quote: "book", .notes: "paper", .calendar: "page"],
+        "Sea Chart": [.quote: "book", .moonPhase: "nights", .clock: "words", .notes: "paper", .weather: "sun", .pomodoro: "ring"],
+        "Boat Deck": [.cpu: "dial", .memory: "dial", .disk: "dial", .timer: "dial", .clock: "flip", .battery: "cells", .calendar: "page", .nowPlaying: "cover"],
         "Record Sleeve": [.nowPlaying: "record", .clock: "stacked", .pomodoro: "ring"],
-        "Reef": [.clock: "digital", .pomodoro: "fill"],
+        "Reef": [.timer: "fill", .habits: "fill", .clock: "digital", .pomodoro: "fill"],
         "Weatherglass": [.weather: "sun", .clock: "digital"],
-        "Pixel Pier": [.clock: "digital", .battery: "cells", .pomodoro: "ring"]
+        "Pixel Pier": [.cpu: "cells", .memory: "cells", .disk: "cells", .clock: "digital", .battery: "cells", .pomodoro: "ring"]
     ]
 
     /// Empty when the look has no opinion on this widget at this size.

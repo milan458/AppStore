@@ -660,6 +660,8 @@ struct QuoteTile: View {
         switch ctx.size {
         case .small:
             CountGlyph(count: "Quote", label: "today", ctx: ctx)
+        case .medium where ctx.resolvedStyle == "book":
+            QuoteCard(ctx: ctx, quote: quote)
         default:
             VStack(alignment: .leading, spacing: 1) {
                 Text(quote.text).font(ctx.body).lineLimit(ctx.size == .wide ? 3 : 2).minimumScaleFactor(0.8)

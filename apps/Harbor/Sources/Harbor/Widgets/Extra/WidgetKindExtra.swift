@@ -133,6 +133,15 @@ struct SimpleTile: View {
     var progress: Double? = nil
 
     var body: some View {
+        if ctx.size != .wide && StyledStat.styles.contains(ctx.resolvedStyle) {
+            StyledStat(ctx: ctx, label: label, text: value, value: progress ?? 0)
+        } else {
+            standard
+        }
+    }
+
+    @ViewBuilder
+    private var standard: some View {
         switch ctx.size {
         case .small:
             if let p = progress {
@@ -209,6 +218,15 @@ struct GaugeTile: View {
     var detail: String = ""
 
     var body: some View {
+        if ctx.size != .wide && StyledStat.styles.contains(ctx.resolvedStyle) {
+            StyledStat(ctx: ctx, label: label, text: text, value: value)
+        } else {
+            standard
+        }
+    }
+
+    @ViewBuilder
+    private var standard: some View {
         switch ctx.size {
         case .small:
             ArtRing(ctx: ctx, value: value, text: text, tint: ctx.accent)

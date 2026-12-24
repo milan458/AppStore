@@ -42,6 +42,7 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 2. **Weatherglass** needs a city (Settings › Widgets › Weather). Without one it only knows day from night by the clock.
 3. **Record Sleeve**: play something in Music or Spotify. The colours change within a few seconds of the album.
 4. Widgets whose style you never picked now follow the look. Pick a style and it stays, whatever the look. **Follow the Look** undoes that.
+5. Settings › **Widgets**: CPU, Memory, Disk, Battery, Timer, Water, Moon, Quote and others now have more than one style.
 
 ## LagoonDock 1.15
 

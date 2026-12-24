@@ -426,7 +426,9 @@ struct MoonTile: View {
         let now = ticker.now
         let i = Moon.index(now)
         let full = Moon.next(0.5, after: now)
-        if ctx.size == .small && ctx.framed {
+        if ctx.size == .medium && ctx.resolvedStyle == "nights" {
+            MoonNights(ctx: ctx, now: now)
+        } else if ctx.size == .small && ctx.framed {
             ZStack {
                 NightSky().bleed(ctx)
                 MoonDisc(phase: Moon.age(now) / Moon.synodic, ctx: ctx).frame(width: ctx.inner * 0.88, height: ctx.inner * 0.88)

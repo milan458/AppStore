@@ -150,7 +150,31 @@ extension WidgetKind {
                     WidgetStyleOption(id: "paper", title: "Paper")]
         case .battery:
             return [WidgetStyleOption(id: "gauge", title: "Gauge"),
-                    WidgetStyleOption(id: "cells", title: "Cells")]
+                    WidgetStyleOption(id: "cells", title: "Cells"),
+                    WidgetStyleOption(id: "fill", title: "Fill"),
+                    WidgetStyleOption(id: "dial", title: "Dial")]
+        case .cpu, .memory, .disk:
+            return [WidgetStyleOption(id: "gauge", title: "Gauge"),
+                    WidgetStyleOption(id: "cells", title: "Cells"),
+                    WidgetStyleOption(id: "fill", title: "Fill"),
+                    WidgetStyleOption(id: "dial", title: "Dial")]
+        case .timer, .fasting, .caffeine, .habits, .eyeRest:
+            return [WidgetStyleOption(id: "picture", title: "Picture"),
+                    WidgetStyleOption(id: "big", title: "Big Number"),
+                    WidgetStyleOption(id: "fill", title: "Fill"),
+                    WidgetStyleOption(id: "dial", title: "Dial")]
+        case .countdown, .dateInfo, .journal, .expenses, .drives, .macInfo, .timeTracker, .alarm, .sleepCalc:
+            return [WidgetStyleOption(id: "picture", title: "Picture"),
+                    WidgetStyleOption(id: "big", title: "Big Number")]
+        case .water:
+            return [WidgetStyleOption(id: "wave", title: "Wave"),
+                    WidgetStyleOption(id: "glasses", title: "Glasses")]
+        case .moonPhase:
+            return [WidgetStyleOption(id: "tonight", title: "Tonight"),
+                    WidgetStyleOption(id: "nights", title: "Nights Around")]
+        case .quote:
+            return [WidgetStyleOption(id: "plain", title: "Plain"),
+                    WidgetStyleOption(id: "book", title: "Book")]
         case .progress:
             return [WidgetStyleOption(id: "day", title: "Day"),
                     WidgetStyleOption(id: "month", title: "Month"),
@@ -177,7 +201,9 @@ extension WidgetKind {
         func only(_ ids: String...) -> [WidgetStyleOption] { styleOptions.filter { ids.contains($0.id) } }
         switch (self, size) {
         case (.clock, .wide), (.calendar, .wide), (.pomodoro, .wide), (.progress, .wide), (.systemStats, .wide): return []
-        case (.weather, .small), (.weather, .wide), (.notes, .small): return []
+        case (.weather, .small), (.weather, .wide), (.notes, .small), (.moonPhase, .small), (.quote, .small): return []
+        case (.battery, .wide), (.cpu, .wide), (.memory, .wide), (.disk, .wide), (.water, .wide), (.moonPhase, .wide), (.quote, .wide): return []
+        case (_, .wide) where styleOptions.contains(where: { $0.id == "big" }): return []
         case (.calendar, .small): return only("next", "page")
         case (.nowPlaying, .small): return only("player", "record")
         default: return styleOptions

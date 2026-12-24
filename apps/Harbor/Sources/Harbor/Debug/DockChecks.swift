@@ -236,6 +236,8 @@ extension SnapshotRenderer {
         check("github: search finds a number", list.groups(.all, search: "#175").flatMap { $0.items }.map { $0.number } == [175])
         check("styles: none are offered where they do nothing", WidgetKind.clock.styleOptions(for: .wide).isEmpty && WidgetKind.weather.styleOptions(for: .small).isEmpty
               && WidgetKind.calendar.styleOptions(for: .small).count == 2 && WidgetKind.calendar.styleInUse("month", size: .small) == "next")
+        check("styles: thirty widgets have a choice, each with its own names", WidgetKind.allCases.filter { !$0.styleOptions.isEmpty }.count == 30
+              && WidgetKind.allCases.allSatisfy { Set($0.styleOptions.map { $0.id }).count == $0.styleOptions.count })
         var coral = worn
         check("light and dark: docks from before stay as they are", coral.resolved(dark: true) == coral && coral.resolved(dark: false) == coral)
         coral.light = .automatic
