@@ -21,7 +21,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func drawIcon() {
         guard let button = statusItem.button else { return }
         button.image = spider.image
-        let title = spider.waiting > 0 ? "\(spider.waiting)" : ""
+        let title = spider.number
         if button.title != title { button.title = title }
         if button.toolTip != spider.words {
             button.toolTip = spider.words
@@ -54,7 +54,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             return
         }
 
-        // What the spider is waving about
+        // What the spider is jumping about
         for question in AgentCenter.shared.questions.prefix(3) {
             let i = item("\(question.agent.title) wants to \(question.wants)…", #selector(openAgents(_:)))
             i.representedObject = question.task

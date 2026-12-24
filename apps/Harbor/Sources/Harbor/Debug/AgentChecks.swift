@@ -124,12 +124,11 @@ extension SnapshotRenderer {
         check("spider: walks while it works", spider.mood == .working)
         check("the question arrives", await until { center.questions.contains { $0.task == first } })
         check("it shows the whole command", center.questions.first?.wants == "run a command" && center.questions.first?.detail == "touch made.txt")
-        check("spider: waves and counts the question", spider.mood == .asking && spider.waiting == 1)
+        check("spider: jumps and counts the question", spider.mood == .asking && spider.waiting == 1)
         check("nothing has happened yet", !files.fileExists(atPath: work.appendingPathComponent("made.txt").path))
         if let question = center.questions.first { center.answer(question, .allow) }
         check("yes: it finishes", await until { state(first)?.state == .done })
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        check("spider: bounces when it is done", spider.waiting == 0 && (still || spider.mood == .done))
+        check("spider: shows a tick when it is done", spider.waiting == 0 && spider.mood == .done)
         check("spider: then rests", await until { spider.mood == .resting })
         check("yes: the file is there", files.fileExists(atPath: work.appendingPathComponent("made.txt").path))
         check("the result shows once", state(first)?.result == "Made the file." && state(first)?.steps.map(\.text) == ["Create made.txt"])
@@ -245,8 +244,8 @@ extension SnapshotRenderer {
 }
 
 private struct SpiderSheet: View {
-    private let frames: [(String, SpiderMood, Int)] = [("Resting", .resting, 0), ("Blink", .resting, 1), ("Walking", .working, 0), ("Walking", .working, 1),
-                                                       ("Waving", .asking, 0), ("Waving", .asking, 1), ("Done", .done, 0), ("Done", .done, 2)]
+    private let frames: [(String, SpiderMood, Int)] = [("Resting", .resting, 0), ("Resting", .resting, 1), ("Walking", .working, 0), ("Walking", .working, 1),
+                                                       ("Needs you", .asking, 0), ("Needs you", .asking, 1), ("Done", .done, 0), ("Done", .done, 1)]
     var body: some View {
         VStack(spacing: 0) {
             row(.black, Color(white: 0.93))
@@ -259,7 +258,7 @@ private struct SpiderSheet: View {
             ForEach(frames.indices, id: \.self) { i in
                 VStack(spacing: 10) {
                     Image(nsImage: SpiderArt.image(frames[i].1, step: frames[i].2)).resizable().interpolation(.none).renderingMode(.template)
-                        .frame(width: 76, height: 72)
+                        .frame(width: 92, height: 72)
                     Image(nsImage: SpiderArt.image(frames[i].1, step: frames[i].2)).renderingMode(.template)
                     Text(frames[i].0).font(.caption)
                 }

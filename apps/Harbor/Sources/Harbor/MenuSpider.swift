@@ -2,7 +2,8 @@ import AppKit
 import Combine
 
 // v1.18 The menu bar spider: a diving bell spider, drawn by us one pixel at a time.
-// It hangs on its thread at rest, walks while an agent works and waves when one needs an answer.
+// It sleeps in its air bubble, walks while an agent works, jumps when one needs an answer
+// and shows a tick when a task is done.
 
 enum MenuBarIcon: String, Codable, CaseIterable, Identifiable {
     case spider, stillSpider, dock
@@ -16,7 +17,7 @@ enum MenuBarIcon: String, Codable, CaseIterable, Identifiable {
     }
     var blurb: String {
         switch self {
-        case .spider: return "Hangs on its thread. Walks while an agent works, waves when one needs you and bounces when a task is done."
+        case .spider: return "Sleeps in its air bubble. Walks while an agent works, jumps when one needs you and shows a tick when a task is done."
         case .stillSpider: return "Changes its pose with your agents, but never moves by itself."
         case .dock: return "A plain picture of a dock."
         }
@@ -25,118 +26,188 @@ enum MenuBarIcon: String, Codable, CaseIterable, Identifiable {
 
 enum SpiderMood: Equatable { case resting, working, asking, done }
 
-/// The drawings. Each is the left half plus the middle column; the right half mirrors it.
+/// The drawings, two for each mood.
 /// "#" is ink, "o" is an eye (a hole), "." is nothing.
 enum SpiderArt {
-    static let width = 19
+    static let width = 23
     static let height = 18
 
-    static let hanging: [String] = [
-        ".........#",
-        ".........#",
-        ".........#",
-        ".#.......#",
-        ".#.......#",
-        "..#....###",
-        "...#..####",
-        "....######",
-        ".#...#oo##",
-        "..#..#oo##",
-        "...#######",
-        ".....#####",
-        "...#######",
-        "..#...####",
-        "..#..#.###",
-        "....#.....",
-        "....#.....",
-        "..........",
+    static let asleep: [String] = [
+        ".......................",
+        "........#######........",
+        "......##.......##......",
+        ".....#...........#.....",
+        "....#..##.........#....",
+        "...#..#............#...",
+        "...#.....#####.....#...",
+        "..#....#########....#..",
+        "..#..#.#########.#..#..",
+        "..#.#.###########.#.#..",
+        "..#.#.#oo#####oo#.#.#..",
+        "..#.#.###########.#.#..",
+        "...#.#.#########.#.#...",
+        "...#..#.#######.#..#...",
+        "....#..#.#...#.#..#....",
+        ".....#...........#.....",
+        "......##.......##......",
+        "........#######........",
     ]
 
-    static let standing: [String] = [
-        "..........",
-        "..........",
-        "..........",
-        "..........",
-        "...##.....",
-        "..#..#.###",
-        ".#....####",
-        ".#..######",
-        ".#.#.#oo##",
-        "..#..#oo##",
-        ".#..######",
-        ".#...#####",
-        ".#..######",
-        "...#..####",
-        "...#.#.###",
-        "..#.#.....",
-        "..#.#.....",
-        "..........",
+    static let asleepOut: [String] = [
+        ".......................",
+        "........#######........",
+        "......##.......##......",
+        ".....#...........#.....",
+        "....#..##.........#....",
+        "...#..#............#...",
+        "...#...............#...",
+        "..#......#####......#..",
+        "..#....#########....#..",
+        "..#..#.#########.#..#..",
+        "..#.#.###########.#.#..",
+        "..#.#.#oo#####oo#.#.#..",
+        "...##.###########.##...",
+        "...#.#.#########.#.#...",
+        "....#..#.#...#.#..#....",
+        ".....#...........#.....",
+        "......##.......##......",
+        "........#######........",
     ]
 
-    static let stepping: [String] = [
-        "..........",
-        "..........",
-        "..........",
-        "....#.....",
-        "...#.#....",
-        "..#...####",
-        "..#...####",
-        ".#..######",
-        ".#.#.#oo##",
-        ".##..#oo##",
-        ".#..######",
-        "#....#####",
-        "#...######",
-        "..##..####",
-        "..#..#.###",
-        ".#...#....",
-        ".#...#....",
-        "..........",
+    static let walking: [String] = [
+        ".......................",
+        ".......................",
+        ".......................",
+        "...#..............#....",
+        "...##............##....",
+        "..#.#..###.......#.#...",
+        "..#..#######....#..#...",
+        "..#.#############..#...",
+        ".#..#############...#..",
+        ".#..##########..#...#..",
+        ".#..##########..#...#..",
+        ".#...############....#.",
+        ".#...#.####.#######..#.",
+        "#...#.....#..###..#..#.",
+        "#...#.....#..#....#..#.",
+        "#..#......#.#.....#...#",
+        "#..#......#.#.....#...#",
+        "#..#......#.#.....#...#",
     ]
 
-    static let waving: [String] = [
-        "..........",
-        ".#........",
-        ".#........",
-        ".#........",
-        "..#.......",
-        "..#....###",
-        "...#..####",
-        "....######",
-        ".....#oo##",
-        "..##.#oo##",
-        ".#..######",
-        ".#...#####",
-        ".#..######",
-        "...#..####",
-        "...#.#.###",
-        "..#.#.....",
-        "..#.#.....",
-        "..........",
+    static let walkingOn: [String] = [
+        ".......................",
+        ".......................",
+        ".......................",
+        ".......................",
+        "...#..............#....",
+        "...##..###.......##....",
+        "..#.########.....#.#...",
+        "..#.#############..#...",
+        ".#..#############...#..",
+        ".#..##########..#...#..",
+        ".#..##########..#...#..",
+        ".#...############...#..",
+        ".#...#.####.#######.#..",
+        ".#..#.....#..###..#..#.",
+        ".#..#....#...#....#..#.",
+        ".#...#...#....#..#...#.",
+        ".#...#..#.....#..#...#.",
+        ".#...#..#.....#..#...#.",
     ]
 
-    static func mirror(_ left: [String], _ right: [String]? = nil) -> [String] {
-        zip(left, right ?? left).map { a, b in a + String(b.dropLast().reversed()) }
-    }
+    static let alarmed: [String] = [
+        ".......................",
+        ".......................",
+        "#...............#...##.",
+        "#...............#...##.",
+        ".#.............#....##.",
+        ".#....#####....#....##.",
+        "..#.#########.#.....##.",
+        "...###########......##.",
+        "....#ooo#ooo#..........",
+        "..###ooo#ooo###.....##.",
+        ".#..#ooo#ooo#..#....##.",
+        ".#..#########..#.......",
+        "..#############........",
+        ".#..####o####..#.......",
+        ".#.#.#######.#.#.......",
+        "..#...#####...#........",
+        "..#..#.....#..#........",
+        ".....#.....#...........",
+    ]
 
-    /// Moves the drawing up, so a hanging spider climbs its thread.
-    private static func raised(_ rows: [String], by count: Int) -> [String] {
-        Array(rows.dropFirst(count)) + Array(repeating: String(repeating: ".", count: width), count: count)
-    }
+    static let alarmedJump: [String] = [
+        ".......................",
+        ".......................",
+        "..#...........#.....##.",
+        ".#.............#....##.",
+        ".#....#####....#....##.",
+        "..#.#########.#.....##.",
+        "...###########......##.",
+        "....#ooo#ooo#.......##.",
+        "..###ooo#ooo###........",
+        ".#..#ooo#ooo#..#....##.",
+        ".#..#########..#....##.",
+        "..#############........",
+        ".#..####o####..#.......",
+        ".#.#.#######.#.#.......",
+        "..#...#####...#........",
+        "..#..#.....#..#........",
+        ".....#.....#...........",
+        ".......................",
+    ]
 
-    private static var blinking: [String] {
-        var rows = hanging
-        // Only the lower half of each eye stays open.
-        rows[8] = rows[8].replacingOccurrences(of: "o", with: "#")
-        return rows
-    }
+    static let pleased: [String] = [
+        ".......................",
+        ".......................",
+        ".......................",
+        "....................##.",
+        "...................##..",
+        "..................##...",
+        "............##...##....",
+        ".............##.##.....",
+        "......#####...###......",
+        "....#########..#.......",
+        "...###########.........",
+        ".#.##o#####o##.#.......",
+        "#.##o#o###o#o##.#......",
+        "#.#############.#......",
+        "#..###########..#......",
+        "..#.#########.#........",
+        ".#.#..#####..#.#.......",
+        ".#.#.........#.#.......",
+    ]
 
+    static let pleasedLow: [String] = [
+        ".......................",
+        ".......................",
+        ".......................",
+        "....................##.",
+        "...................##..",
+        "..................##...",
+        "............##...##....",
+        ".............##.##.....",
+        "..............###......",
+        "...............#.......",
+        ".....#######...........",
+        "...###########.........",
+        ".####o#####o####.......",
+        "#.##o#o###o#o##.#......",
+        "#.#############.#......",
+        "#..###########..#......",
+        ".##..#######..##.......",
+        ".#.#.........#.#.......",
+    ]
+
+    /// Each mood has an outline of its own, so they can be told apart at menu bar size.
     static func rows(_ mood: SpiderMood, step: Int) -> [String] {
+        let second = step % 2 == 1
         switch mood {
-        case .resting: return mirror(step % 2 == 0 ? hanging : blinking)
-        case .working: return step % 2 == 0 ? mirror(standing, stepping) : mirror(stepping, standing)
-        case .asking: return raised(mirror(waving), by: step % 2)
-        case .done: return raised(mirror(hanging), by: [0, 1, 2, 1][step % 4])
+        case .resting: return second ? asleepOut : asleep
+        case .working: return second ? walkingOn : walking
+        case .asking: return second ? alarmedJump : alarmed
+        case .done: return second ? pleasedLow : pleased
         }
     }
 
@@ -160,15 +231,15 @@ enum SpiderArt {
     /// How long a drawing stays up.
     static func pause(_ mood: SpiderMood, step: Int) -> TimeInterval {
         switch mood {
-        case .resting: return step % 2 == 0 ? 7 : 0.16
+        case .resting: return step % 2 == 0 ? 5 : 1.4
         case .working: return 0.24
         case .asking: return 0.4
-        case .done: return 0.12
+        case .done: return 0.22
         }
     }
 }
 
-/// Follows the agents and says which drawing to show. Between blinks at rest it does nothing at all.
+/// Follows the agents and says which drawing to show. At rest it only breathes, a few times a minute.
 @MainActor
 final class MenuSpider {
     private(set) var mood = SpiderMood.resting
@@ -180,7 +251,8 @@ final class MenuSpider {
     private var icon = MenuBarIcon.spider
     private var workingIDs: Set<UUID> = []
     private var isWorking = false
-    private var bouncesLeft = 0
+    /// Drawings of the tick still to come.
+    private var ticksLeft = 0
     private var timer: Timer?
     private var cancellables: Set<AnyCancellable> = []
 
@@ -220,6 +292,9 @@ final class MenuSpider {
         return isWorking ? "LagoonDock: an agent is working" : "LagoonDock"
     }
 
+    /// The spider's "!" already says one; the number is for more.
+    var number: String { waiting > (icon == .dock ? 0 : 1) ? "\(waiting)" : "" }
+
     private var moves: Bool { icon == .spider && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     private func follow(_ tasks: [AgentTask], _ questions: Int) {
@@ -227,7 +302,7 @@ final class MenuSpider {
         let finished = tasks.contains { $0.state == .done && workingIDs.contains($0.id) }
         workingIDs = now
         isWorking = !now.isEmpty
-        if questions > 0 { bouncesLeft = 0 } else if finished && moves { bouncesLeft = 16 }
+        if questions > 0 { ticksLeft = 0 } else if finished { ticksLeft = moves ? 18 : 1 }
         // Tasks change with every step an agent takes. Only a new mood starts the drawings again.
         if questions != waiting || nextMood(questions) != mood {
             waiting = questions
@@ -237,7 +312,7 @@ final class MenuSpider {
 
     private func nextMood(_ questions: Int) -> SpiderMood {
         if questions > 0 { return .asking }
-        if bouncesLeft > 0 { return .done }
+        if ticksLeft > 0 { return .done }
         return isWorking ? .working : .resting
     }
 
@@ -251,8 +326,9 @@ final class MenuSpider {
     private func wait() {
         timer?.invalidate()
         timer = nil
-        guard moves else { return }
-        let pause = SpiderArt.pause(mood, step: step)
+        // Holding still, it only has the tick to take away again.
+        guard moves || mood == .done else { return }
+        let pause = moves ? SpiderArt.pause(mood, step: step) : 4
         let next = Timer(timeInterval: pause, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.advance() }
         }
@@ -263,8 +339,8 @@ final class MenuSpider {
 
     private func advance() {
         if mood == .done {
-            bouncesLeft -= 1
-            if bouncesLeft <= 0 {
+            ticksLeft -= 1
+            if ticksLeft <= 0 {
                 show()
                 return
             }

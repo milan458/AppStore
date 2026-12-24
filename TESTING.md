@@ -37,9 +37,9 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
 ## LagoonDock 1.18
-1. A small pixel spider hangs in the menu bar and blinks now and then. Check it on a light and a dark wallpaper.
-2. Run a task in Agents: it walks. When the agent asks something it waves, with a number beside it. When the task is done it bounces on its thread.
-3. Click it while it waves: the question is at the top of the menu and opens the Agents panel. **Give an Agent a Task…** opens the panel too.
+1. A small pixel spider sleeps in its air bubble in the menu bar and breathes. Check it on a light and a dark wallpaper.
+2. Run a task in Agents: it walks. When the agent asks something it jumps beside a "!" (and a number when there is more than one question). When the task is done it shows a tick for a few seconds.
+3. Click it while it jumps: the question is at the top of the menu and opens the Agents panel. **Give an Agent a Task…** opens the panel too.
 4. Settings › General › Menu bar: choose Spider, Spider Holding Still or Dock Symbol.
 
 ## LagoonDock 1.17
