@@ -52,11 +52,6 @@ enum SnapshotRenderer {
                 }
                 await shoot("gallery-\(theme.rawValue)-\(mode)", WidgetGalleryView(gallery: WidgetGallery.shared), look: nil)
             }
-            for section in [SettingsSection.widgets, SettingsSection.docks] {
-                let model = SettingsModel()
-                model.section = section
-                await shoot("settings-\(section.rawValue)-\(mode)", SettingsView(model: model).frame(width: 920, height: 640), look: nil)
-            }
             await shoot("menu-icons-\(mode)", MenuIconSheet(), look: nil)
             // The system appearance opposes the theme here, which is where a mismatch would show.
             let kinds = WidgetKind.allCases.filter { !skippedDetails.contains($0) }

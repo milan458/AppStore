@@ -57,10 +57,10 @@ enum GitHubActions {
         NSWorkspace.shared.open(url)
     }
 
-    /// Settings › Widgets with the GitHub section first.
+    /// Settings › Widgets on the GitHub page.
     static func showAccount() {
         PopoverController.shared.close()
-        AppDelegate.shared?.settingsModel.widgetsFocus = "github"
+        AppDelegate.shared?.settingsModel.widget = .github
         AppDelegate.shared?.showSettings(section: .widgets, dockID: nil)
     }
 }

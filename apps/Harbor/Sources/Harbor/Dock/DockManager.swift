@@ -125,6 +125,7 @@ final class DockManager {
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 self?.trial = config
+                SettingsTrial.shared.config = config
                 self?.screensChanged(clearIcons: false)
             }
         }

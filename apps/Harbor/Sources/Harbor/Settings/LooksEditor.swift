@@ -1,10 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// v1.8, Settings › Docks › Looks: looks (v1.10), palettes, palettes from a picture, and ready-made docks.
+/// Settings › Looks: glass, looks (v1.10), palettes, palettes from a picture, and ready-made docks.
 struct DockLooksEditor: View {
     @Binding var dock: DockConfig
-    @State private var before: DockConfig?
+    /// Changes go to every dock, not only this one.
+    var every = false
+    @ObservedObject private var store = HarborStore.shared
+    @State private var filter: LooksFilter = .all
+    @State private var before: HarborThemeSwitch.Before?
     @State private var made: [Palette] = []
     @State private var source = ""
     @State private var problem = ""
@@ -16,18 +20,23 @@ struct DockLooksEditor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                group("Glass", "Apple's glass for the dock, its widgets and its panels.") {
+                Picker("Show", selection: $filter) {
+                    ForEach(LooksFilter.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                if filter.shows(.glass) { group("Glass", "Apple's glass for the dock, its widgets and its panels.") {
                     LazyVGrid(columns: cards, spacing: 12) {
                         ForEach(GlassLook.all) { glassCard($0) }
                     }
-                }
-                if dock.hasLightAndDark {
+                } }
+                if dock.hasLightAndDark && filter == .all {
                     LightPicker(dock: Binding(get: { dock }, set: { next in change { $0 = next } }))
                         .frame(maxWidth: 420)
                 }
-                group("Looks", "Colours, type, surface and glow that belong together. Point at one to see it on your dock.") {
+                if filter.shows(.dark) || filter.shows(.light) { group("Looks", "Colours, type, surface and glow that belong together. Point at one to see it on your dock.") {
                     LazyVGrid(columns: cards, spacing: 12) {
-                        ForEach(Look.all) { card($0) }
+                        ForEach(Look.all.filter { filter.shows($0.isDark ? .dark : .light) }) { card($0) }
                     }
                 }
                 HStack(alignment: .top, spacing: 28) {
@@ -35,8 +44,9 @@ struct DockLooksEditor: View {
                         .disabled(dock.plate.mode != .color && dock.plate.mode != .glass)
                     choice("Shape", dock.shape.blurb, Binding(get: { dock.shape }, set: { shape in change { $0.shape = shape } }),
                            DockShape.allCases.map { ($0, $0.title) })
-                }
-                group("Palettes", "Colours for this dock and its widgets.") {
+                } }
+                if filter.shows(.themes) { themes }
+                if filter.shows(.palettes) { group("Palettes", "Colours for this dock and its widgets.") {
                     LazyVGrid(columns: swatches, spacing: 10) {
                         ForEach(Palette.all) { swatch($0) }
                     }
@@ -54,13 +64,14 @@ struct DockLooksEditor: View {
                         }
                     }
                 }
-                group("Ready-made docks", "Swaps this dock's widgets and colours. Your apps, folders and widget data stay.") {
+                }
+                if filter.shows(.ready) { group("Ready-made docks", "Swaps this dock's widgets and colours. Your apps, folders and widget data stay.") {
                     LazyVGrid(columns: cards, spacing: 12) {
                         ForEach(DockSetup.all) { setup in
-                            SetupCard(setup: setup, use: { change { setup.apply(to: &$0) } }, add: { addDock(setup) })
+                            SetupCard(setup: setup, use: { change(onlyThis: true) { setup.apply(to: &$0) } }, add: { addDock(setup) })
                         }
                     }
-                }
+                } }
             }
             .padding(20)
         }
@@ -75,12 +86,11 @@ struct DockLooksEditor: View {
                             config.tone = nil
                         }
                     }
-                    .disabled(dock.background == .theme && dock.plate.mode == .theme)
+                    .disabled(targets.allSatisfy { $0.background == .theme && $0.plate.mode == .theme })
                     Spacer()
                     if let old = before {
                         Button("Undo") {
-                            dock = old
-                            before = nil
+                            undo(old)
                         }
                     }
                 }
@@ -111,7 +121,7 @@ struct DockLooksEditor: View {
 
     private func swatch(_ palette: Palette) -> some View {
         Button { change { palette.apply(to: &$0) } } label: {
-            PaletteSwatch(palette: palette, selected: palette.isUsed(by: dock))
+            PaletteSwatch(palette: palette, selected: used { palette.isUsed(by: $0) })
         }
         .buttonStyle(.plain)
         .accessibilityLabel(palette.name)
@@ -120,7 +130,7 @@ struct DockLooksEditor: View {
 
     private func glassCard(_ look: GlassLook) -> some View {
         Button { change { look.apply(to: &$0) } } label: {
-            GlassLookCard(look: look, selected: look.isUsed(by: dock), trying: dock.enabled && hovered == "glass-" + look.name)
+            GlassLookCard(look: look, selected: used { look.isUsed(by: $0) }, trying: dock.enabled && hovered == "glass-" + look.name)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(look.name)
@@ -129,7 +139,7 @@ struct DockLooksEditor: View {
 
     private func card(_ look: Look) -> some View {
         Button { change { look.apply(to: &$0) } } label: {
-            LookCard(look: look, mode: mode, selected: look.isUsed(by: dock), trying: dock.enabled && hovered == "look-" + look.name)
+            LookCard(look: look, mode: mode, selected: used { look.isUsed(by: $0) }, trying: dock.enabled && hovered == "look-" + look.name)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(look.name)
@@ -172,13 +182,61 @@ struct DockLooksEditor: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func change(_ edit: (inout DockConfig) -> Void) {
-        var next = dock
-        edit(&next)
-        guard next != dock else { return }
-        before = dock
-        dock = next
+    /// The docks a click changes.
+    private var targets: [DockConfig] { every && !store.state.docks.isEmpty ? store.state.docks : [dock] }
+    private func used(_ test: (DockConfig) -> Bool) -> Bool { targets.allSatisfy(test) }
+
+    private func change(onlyThis: Bool = false, _ edit: (inout DockConfig) -> Void) {
+        let old = HarborThemeSwitch.Before(theme: store.state.widgets.theme, docks: every ? store.state.docks : [dock])
+        if every && !onlyThis {
+            var docks = store.state.docks
+            for i in docks.indices { edit(&docks[i]) }
+            guard docks != store.state.docks else { return }
+            store.state.docks = docks
+        } else {
+            var next = dock
+            edit(&next)
+            guard next != dock else { return }
+            dock = next
+        }
+        before = old
         DockManager.shared.tryOn(nil, now: true)
+    }
+
+    private func undo(_ old: HarborThemeSwitch.Before) {
+        for was in old.docks {
+            if was.id == dock.id { dock = was }
+            if let i = store.dockIndex(was.id) { store.state.docks[i] = was }
+        }
+        HarborThemeSwitch.restore(old)
+        before = nil
+    }
+
+    private var themes: some View {
+        group("Themes", "A theme also changes every dock that has no look of its own.") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                ForEach(HarborThemeID.current) { themeButton($0) }
+            }
+            DisclosureGroup("Older themes") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                    ForEach(HarborThemeID.legacy) { themeButton($0) }
+                }
+                .padding(.top, 8)
+            }
+        }
+    }
+
+    private func themeButton(_ theme: HarborThemeID) -> some View {
+        Button {
+            let old = HarborThemeSwitch.Before(theme: store.state.widgets.theme, docks: every ? store.state.docks : [dock])
+            if !every { dock.wearTheme() }
+            HarborThemeSwitch.select(theme, everyDock: every)
+            before = old
+        } label: {
+            ThemePreviewCard(theme: theme, selected: store.state.widgets.theme == theme && used { $0.background == .theme && $0.plate.mode == .theme })
+        }
+        .buttonStyle(.plain)
+        .help(theme.blurb)
     }
 
     private func addDock(_ setup: DockSetup) {
@@ -188,6 +246,7 @@ struct DockLooksEditor: View {
         setup.apply(to: &fresh)
         HarborStore.shared.state.docks.append(fresh)
         AppDelegate.shared?.settingsModel.selectedDockID = fresh.id
+        AppDelegate.shared?.settingsModel.section = .docks
     }
 
     private func fromPhoto() {
@@ -206,6 +265,13 @@ struct DockLooksEditor: View {
         source = found.isEmpty ? "" : name
         problem = found.isEmpty ? failure : ""
     }
+}
+
+enum LooksFilter: String, CaseIterable, Identifiable {
+    case all, glass, dark, light, themes, palettes, ready
+    var id: String { rawValue }
+    var title: String { self == .ready ? "Ready-made" : rawValue.capitalized }
+    func shows(_ part: LooksFilter) -> Bool { self == .all || self == part }
 }
 
 /// Automatic, Light or Dark, for docks whose look has both sides.

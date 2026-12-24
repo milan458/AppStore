@@ -191,29 +191,13 @@ struct DocksSettingsView: View {
     }
 }
 
-enum DockEditorTab: String, CaseIterable, Identifiable {
-    case items, looks, position, appearance, behavior
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-}
-
+/// One dock's name, size and behaviour. Its looks, items and place have pages of their own.
 struct DockEditorView: View {
     let dockID: UUID
     @ObservedObject private var store = HarborStore.shared
-    @State private var tab: DockEditorTab = .items
-
-    private var dock: Binding<DockConfig> {
-        Binding(
-            get: { HarborStore.shared.state.docks.first { $0.id == dockID } ?? DockConfig() },
-            set: { newValue in
-                if let i = HarborStore.shared.dockIndex(dockID) {
-                    HarborStore.shared.state.docks[i] = newValue
-                }
-            }
-        )
-    }
 
     var body: some View {
+        let dock = SettingsModel.binding(for: dockID)
         VStack(spacing: 0) {
             HStack {
                 TextField("Dock name", text: dock.name)
@@ -223,24 +207,14 @@ struct DockEditorView: View {
                 Toggle("Enabled", isOn: dock.enabled).toggleStyle(.switch)
             }
             .padding(.horizontal, 20)
-            .padding(.top, 14)
-            Picker("", selection: $tab) {
-                ForEach(DockEditorTab.allCases) { t in
-                    Text(t.title).tag(t)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
             Divider()
-            switch tab {
-            case .items: DockItemsEditor(dock: dock)
-            case .looks: DockLooksEditor(dock: dock)
-            case .position: DockPositionEditor(dock: dock)
-            case .appearance: DockAppearanceEditor(dock: dock)
-            case .behavior: DockBehaviorEditor(dock: dock)
+            Form {
+                DockSizeSection(dock: dock)
+                DockBehaviorSections(dock: dock)
+                DockLabelsSection(dock: dock)
             }
+            .formStyle(.grouped)
         }
     }
 }
@@ -521,7 +495,7 @@ struct DockPositionEditor: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if dock.edge == .bottom && dock.swapWithSystemDock {
-                        Text("Centred in the macOS Dock's place while “Swap with the macOS Dock” is on (Behavior).")
+                        Text("Centred in the macOS Dock's place while “Swap with the macOS Dock” is on (Settings › Docks).")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if dock.edge == .bottom && !dock.avoidSystemDock && !dock.swapWithSystemDock {
@@ -607,8 +581,63 @@ struct LabeledSlider: View {
 
 // MARK: - Appearance
 
+struct DockSizeSection: View {
+    @Binding var dock: DockConfig
+
+    var body: some View {
+        Group {
+            Section("Size") {
+                LabeledSlider(title: "Icon size", value: $dock.tileSize, range: 24...112, unit: "pt", step: 1)
+                LabeledSlider(title: "Spacing", value: $dock.spacing, range: 0...24, unit: "pt", step: 1)
+                LabeledSlider(title: "Padding", value: $dock.padding, range: 2...24, unit: "pt", step: 1)
+                Toggle("Magnify icons on hover", isOn: $dock.magnification)
+                if dock.magnification {
+                    LabeledSlider(title: "Magnification", value: $dock.magnificationScale, range: 1.1...2.2, unit: "×")
+                }
+                // v1.3: widgets magnify on their own, gentler scale
+                LabeledSlider(title: "Widget magnification", value: $dock.widgetMagnification, range: 1.0...1.3, unit: "×")
+                Text(dock.widgetMagnification < 1.005
+                     ? "Off. Widgets stay the same size under the pointer."
+                     : "The widget under the pointer grows and its neighbours make room. Off at 1.00×; not used with Reduce Motion.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct DockLabelsSection: View {
+    @Binding var dock: DockConfig
+
+    var body: some View {
+        Group {
+            Section("Labels & indicators") {
+                Toggle("Show name on hover", isOn: $dock.showLabels)
+                Picker("Running indicator", selection: $dock.indicator) {
+                    ForEach(IndicatorStyle.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("Show notification badges", isOn: $dock.showBadges)
+                if dock.showBadges && !AXIsProcessTrusted() {
+                    Text("Badges are read from the macOS Dock and need Accessibility permission.")
+                        .font(.caption).foregroundStyle(HarborTheme.accentWarn)
+                }
+            }
+        }
+    }
+}
+
 struct DockAppearanceEditor: View {
     @Binding var dock: DockConfig
+    @State private var before: HarborThemeSwitch.Before?
+
+    private func useEverywhere() {
+        let store = HarborStore.shared
+        let old = HarborThemeSwitch.Before(theme: store.state.widgets.theme, docks: store.state.docks)
+        var docks = store.state.docks
+        for i in docks.indices { docks[i].takeLook(from: dock) }
+        guard docks != store.state.docks else { return }
+        before = old
+        store.state.docks = docks
+    }
 
     private var tileHex: Binding<String> {
         Binding(get: { dock.plate.hex }, set: { value in
@@ -640,21 +669,6 @@ struct DockAppearanceEditor: View {
 
     var body: some View {
         Form {
-            Section("Size") {
-                LabeledSlider(title: "Icon size", value: $dock.tileSize, range: 24...112, unit: "pt", step: 1)
-                LabeledSlider(title: "Spacing", value: $dock.spacing, range: 0...24, unit: "pt", step: 1)
-                LabeledSlider(title: "Padding", value: $dock.padding, range: 2...24, unit: "pt", step: 1)
-                Toggle("Magnify icons on hover", isOn: $dock.magnification)
-                if dock.magnification {
-                    LabeledSlider(title: "Magnification", value: $dock.magnificationScale, range: 1.1...2.2, unit: "×")
-                }
-                // v1.3: widgets magnify on their own, gentler scale
-                LabeledSlider(title: "Widget magnification", value: $dock.widgetMagnification, range: 1.0...1.3, unit: "×")
-                Text(dock.widgetMagnification < 1.005
-                     ? "Off. Widgets stay the same size under the pointer."
-                     : "The widget under the pointer grows and its neighbours make room. Off at 1.00×; not used with Reduce Motion.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             Section("Background") {
                 Picker("Shape", selection: $dock.shape) {
                     ForEach(DockShape.allCases) { Text($0.title).tag($0) }
@@ -666,7 +680,7 @@ struct DockAppearanceEditor: View {
                 }
                 .pickerStyle(.segmented)
                 if dock.background == .theme {
-                    Text("Follows the theme in Settings › Widgets (Dark Glass by default): its colour, blur and corner radius.")
+                    Text("Follows the theme in Settings › Looks (Dark Glass by default): its colour, blur and corner radius.")
                         .font(.caption).foregroundStyle(.secondary)
                     Toggle("Border", isOn: $dock.showBorder)
                     Toggle("Shadow", isOn: $dock.showShadow)
@@ -709,7 +723,7 @@ struct DockAppearanceEditor: View {
                 .pickerStyle(.segmented)
                 switch dock.plate.mode {
                 case .theme:
-                    Text("Widgets look the way the theme draws them. The Looks tab has ready-made colours.")
+                    Text("Widgets look the way the theme draws them. The Looks page has ready-made colours.")
                         .font(.caption).foregroundStyle(.secondary)
                 case .glass:
                     Text("Light panes on the dock's glass, or pieces of glass when the dock has no bar.")
@@ -750,15 +764,18 @@ struct DockAppearanceEditor: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Section("Labels & indicators") {
-                Toggle("Show name on hover", isOn: $dock.showLabels)
-                Picker("Running indicator", selection: $dock.indicator) {
-                    ForEach(IndicatorStyle.allCases) { Text($0.title).tag($0) }
-                }
-                Toggle("Show notification badges", isOn: $dock.showBadges)
-                if dock.showBadges && !AXIsProcessTrusted() {
-                    Text("Badges are read from the macOS Dock and need Accessibility permission.")
-                        .font(.caption).foregroundStyle(HarborTheme.accentWarn)
+            Section {
+                HStack {
+                    Text("Put these colours, shape and glass on your other docks too.").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    if let old = before {
+                        Button("Undo") {
+                            HarborThemeSwitch.restore(old)
+                            before = nil
+                        }
+                    }
+                    Button("Use on Every Dock") { useEverywhere() }
+                        .disabled(HarborStore.shared.state.docks.count < 2)
                 }
             }
         }
@@ -807,11 +824,11 @@ struct PictureRow: View {
 
 // MARK: - Behavior
 
-struct DockBehaviorEditor: View {
+struct DockBehaviorSections: View {
     @Binding var dock: DockConfig
 
     var body: some View {
-        Form {
+        Group {
             Section("Visibility") {
                 if dock.placement == .edge && dock.edge == .bottom {
                     // v1.2 swap mode
@@ -882,6 +899,5 @@ struct DockBehaviorEditor: View {
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }

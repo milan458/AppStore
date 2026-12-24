@@ -36,6 +36,13 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.15
+
+1. Open Settings. The menu on the left has three groups; type in **Search settings** (try "goal", "corner" or "GitHub") and click a result.
+2. **Looks**: pick **All docks** or one dock at the top right. Point at a look: the dock at the top and your real dock both try it on. **Undo** is at the bottom.
+3. **Widgets**: choose a widget, then a style. It changes in every dock. Each place it is used has its own size and style further down.
+4. Everything from the old pages is still there: size and behaviour are under **Docks**, background and colours under **Material**, position under **Position and Displays**, window previews under **Panels and Previews**, profiles under **Automation**.
+
 ## LagoonDock 1.14
 
 1. Drag a widget straight away from the dock. The water stretches, breaks into drops, and each drop ripples the dock. The widget stays on the desktop; the dock keeps its own.

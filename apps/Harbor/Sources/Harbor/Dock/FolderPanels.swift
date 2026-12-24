@@ -199,7 +199,7 @@ struct AppGroupView: View {
             Text(files.isEmpty ? (item.title.isEmpty ? "App Group" : item.title) : AppCell.prompt(files))
                 .font(.headline).lineLimit(1).truncationMode(.middle)
             if item.children.isEmpty {
-                Text("Drop apps on this group, or add them in LagoonDock Settings › Docks.")
+                Text("Drop apps on this group, or add them in Settings › Apps and Folders.")
                     .foregroundStyle(.secondary)
                     .font(.callout)
             }

@@ -50,6 +50,7 @@ struct AutomationSettingsView: View {
                     Spacer()
                 }
             }
+            ProfileSettingsSections()
         }
         .formStyle(.grouped)
     }

@@ -42,94 +42,11 @@ struct GeneralSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section("Widget panels") {
-                Toggle("Open widgets when you point at them", isOn: $store.state.settings.widgetHoverPanels)
-                if store.state.settings.widgetHoverPanels {
-                    LabeledSlider(title: "Hover delay", value: $store.state.settings.widgetHoverDelay, range: 0.1...1.5, unit: "s")
-                }
-                Text(store.state.settings.widgetHoverPanels
-                     ? "The panel flows out of the dock and closes when you move away. Click the widget to keep it open."
-                     : "Click a widget to open it.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            Section("Widgets on the desktop") {
-                Toggle("Water effect when a widget is pulled out", isOn: $store.state.settings.waterEffect)
-                Text("Drag a widget away from the dock to keep a copy on the desktop. Drag it back to put it away. "
-                     + (store.state.settings.waterEffect ? "It comes out of the dock like out of water." : "It moves without the water."))
-                    .font(.caption).foregroundStyle(.secondary)
-                if !store.state.floating.isEmpty {
-                    Button("Put All Back (\(store.state.floating.count))") { store.state.floating = [] }
-                }
-            }
-
-            Section("Window previews") {
-                LabeledSlider(title: "Hover delay", value: $store.state.settings.previewHoverDelay, range: 0.1...1.5, unit: "s")
-                Picker("Layout", selection: $store.state.settings.previewLayout) {
-                    ForEach(PreviewLayout.allCases) { Text($0.title).tag($0) }
-                }
-                if store.state.settings.previewLayout == .auto {
-                    Stepper("Use the compact list above \(store.state.settings.previewCompactThreshold) windows",
-                            value: $store.state.settings.previewCompactThreshold, in: 1...20)
-                }
-                if store.state.settings.previewLayout != .list {
-                    LabeledSlider(title: "Thumbnail width", value: $store.state.settings.previewSize, range: 120...360, unit: "pt", step: 10)
-                }
-                Picker("Order", selection: $store.state.settings.previewSort) {
-                    ForEach(PreviewSort.allCases) { Text($0.title).tag($0) }
-                }
-                Toggle("Only windows on the current Space", isOn: $store.state.settings.previewCurrentSpaceOnly)
-                Toggle("Include minimized windows", isOn: $store.state.settings.previewShowMinimized)
-                Toggle("Show previews for hidden apps", isOn: $store.state.settings.previewShowHiddenApps)
-                PreviewExclusionsEditor()
-            }
-
-            Section("Dock profiles") {
-                Text("A profile remembers which docks are switched on, so you can flip between setups such as Work and Focus.")
-                    .font(.caption).foregroundStyle(.secondary)
-                ForEach(store.state.profiles) { profile in
-                    HStack {
-                        Image(systemName: profile.symbol).frame(width: 20)
-                        TextField("Name", text: profileName(profile.id)).textFieldStyle(.plain)
-                        Text("\(profile.enabledDockIDs.count) docks").foregroundStyle(.secondary).font(.caption)
-                        if store.state.activeProfileID == profile.id {
-                            Text("Active").font(.caption).foregroundStyle(HarborTheme.accentOK)
-                        }
-                        Button("Apply") { store.applyProfile(profile.id) }.controlSize(.small)
-                        Button("Update") { updateProfile(profile.id) }.controlSize(.small)
-                            .help("Store the docks that are on right now")
-                        Button {
-                            store.state.profiles.removeAll { $0.id == profile.id }
-                        } label: {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                }
-                Button("Save Current Docks as New Profile…") {
-                    if let name = Prompt.text(title: "New Dock Profile", message: "Remembers which docks are on.", placeholder: "Profile name") {
-                        store.saveCurrentAsProfile(named: name)
-                    }
-                }
-            }
-
             Section("Keyboard shortcuts") {
                 Toggle("Enable global shortcuts", isOn: $store.state.settings.hotkeysEnabled)
                 ForEach(0..<HotkeyCenter.descriptions.count, id: \.self) { i in
                     LabeledContent(HotkeyCenter.descriptions[i].1) {
                         Text(HotkeyCenter.descriptions[i].0).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            Section("Shortcuts app & Focus") {
-                Text("Use an “Open URL” action in the Shortcuts app (for example in a Focus automation) to drive LagoonDock:")
-                    .font(.caption).foregroundStyle(.secondary)
-                ForEach(["lagoondock://preset?name=Coding", "lagoondock://profile?name=Work", "lagoondock://toggle-docks", "lagoondock://show-docks", "lagoondock://hide-docks"], id: \.self) { url in
-                    HStack {
-                        Text(url).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                        Spacer()
-                        Button("Copy") { Clipboard.copy(url) }.controlSize(.small)
                     }
                 }
             }
@@ -200,6 +117,108 @@ struct GeneralSettingsView: View {
         }
         next.widgets = imported.widgets
         store.state = next
+    }
+}
+
+/// What opens when you point at something in a dock, and widgets left on the desktop.
+struct PanelsSettingsView: View {
+    @ObservedObject private var store = HarborStore.shared
+
+    var body: some View {
+        Form {
+            Section("Widget panels") {
+                Toggle("Open widgets when you point at them", isOn: $store.state.settings.widgetHoverPanels)
+                if store.state.settings.widgetHoverPanels {
+                    LabeledSlider(title: "Hover delay", value: $store.state.settings.widgetHoverDelay, range: 0.1...1.5, unit: "s")
+                }
+                Text(store.state.settings.widgetHoverPanels
+                     ? "The panel flows out of the dock and closes when you move away. Click the widget to keep it open."
+                     : "Click a widget to open it.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Widgets on the desktop") {
+                Toggle("Water effect when a widget is pulled out", isOn: $store.state.settings.waterEffect)
+                Text("Drag a widget away from the dock to keep a copy on the desktop. Drag it back to put it away. "
+                     + (store.state.settings.waterEffect ? "It comes out of the dock like out of water." : "It moves without the water."))
+                    .font(.caption).foregroundStyle(.secondary)
+                if !store.state.floating.isEmpty {
+                    Button("Put All Back (\(store.state.floating.count))") { store.state.floating = [] }
+                }
+            }
+
+            Section("Window previews") {
+                LabeledSlider(title: "Hover delay", value: $store.state.settings.previewHoverDelay, range: 0.1...1.5, unit: "s")
+                Picker("Layout", selection: $store.state.settings.previewLayout) {
+                    ForEach(PreviewLayout.allCases) { Text($0.title).tag($0) }
+                }
+                if store.state.settings.previewLayout == .auto {
+                    Stepper("Use the compact list above \(store.state.settings.previewCompactThreshold) windows",
+                            value: $store.state.settings.previewCompactThreshold, in: 1...20)
+                }
+                if store.state.settings.previewLayout != .list {
+                    LabeledSlider(title: "Thumbnail width", value: $store.state.settings.previewSize, range: 120...360, unit: "pt", step: 10)
+                }
+                Picker("Order", selection: $store.state.settings.previewSort) {
+                    ForEach(PreviewSort.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("Only windows on the current Space", isOn: $store.state.settings.previewCurrentSpaceOnly)
+                Toggle("Include minimized windows", isOn: $store.state.settings.previewShowMinimized)
+                Toggle("Show previews for hidden apps", isOn: $store.state.settings.previewShowHiddenApps)
+                PreviewExclusionsEditor()
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Dock profiles, and the links the Shortcuts app can open. Shown under Automation.
+struct ProfileSettingsSections: View {
+    @ObservedObject private var store = HarborStore.shared
+
+    var body: some View {
+        Group {
+            Section("Dock profiles") {
+                Text("A profile remembers which docks are switched on, so you can flip between setups such as Work and Focus.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(store.state.profiles) { profile in
+                    HStack {
+                        Image(systemName: profile.symbol).frame(width: 20)
+                        TextField("Name", text: profileName(profile.id)).textFieldStyle(.plain)
+                        Text("\(profile.enabledDockIDs.count) docks").foregroundStyle(.secondary).font(.caption)
+                        if store.state.activeProfileID == profile.id {
+                            Text("Active").font(.caption).foregroundStyle(HarborTheme.accentOK)
+                        }
+                        Button("Apply") { store.applyProfile(profile.id) }.controlSize(.small)
+                        Button("Update") { updateProfile(profile.id) }.controlSize(.small)
+                            .help("Store the docks that are on right now")
+                        Button {
+                            store.state.profiles.removeAll { $0.id == profile.id }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Button("Save Current Docks as New Profile…") {
+                    if let name = Prompt.text(title: "New Dock Profile", message: "Remembers which docks are on.", placeholder: "Profile name") {
+                        store.saveCurrentAsProfile(named: name)
+                    }
+                }
+            }
+
+            Section("Shortcuts app & Focus") {
+                Text("Use an “Open URL” action in the Shortcuts app (for example in a Focus automation) to drive LagoonDock:")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(["lagoondock://preset?name=Coding", "lagoondock://profile?name=Work", "lagoondock://toggle-docks", "lagoondock://show-docks", "lagoondock://hide-docks"], id: \.self) { url in
+                    HStack {
+                        Text(url).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        Spacer()
+                        Button("Copy") { Clipboard.copy(url) }.controlSize(.small)
+                    }
+                }
+            }
+        }
     }
 
     private func profileName(_ id: UUID) -> Binding<String> {

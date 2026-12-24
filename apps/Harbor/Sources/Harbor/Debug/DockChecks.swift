@@ -26,6 +26,7 @@ extension SnapshotRenderer {
             return
         }
         await liveChecks(check)
+        await settingsChecks(check)
         await sheets()
         print("dock-check failures: \(failures)")
     }
@@ -1066,12 +1067,62 @@ extension SnapshotRenderer {
 
     // MARK: Sheets
 
+    /// The settings window: every page, the search, and that a page changes the docks it says it does.
+    private static func settingsChecks(_ report: (String, Bool) -> Void) async {
+        func check(_ name: String, _ ok: Bool) { report("settings: " + name, ok) }
+        let store = HarborStore.shared
+        let old = store.state
+        check("every page is in the menu once", SettingsSection.groups.flatMap { $0.1 }.map { $0.rawValue }.sorted() == SettingsSection.allCases.map { $0.rawValue }.sorted())
+        check("every page can be found", SettingsSection.allCases.allSatisfy { page in SettingsHit.find(page.title).contains { $0.section == page } })
+        check("every widget can be found", WidgetKind.allCases.allSatisfy { kind in SettingsHit.find(kind.title).contains { $0.kind == kind } })
+        for (words, page) in [("corner radius", SettingsSection.material), ("daily goal", .widgets), ("login", .general), ("thumbnail", .panels),
+                              ("notch", .displays), ("magnif", .docks), ("Lagoon", .looks), ("profile", .automation), ("water effect", .panels)] {
+            check("“\(words)” leads to \(page.title)", SettingsHit.find(words).contains { $0.section == page })
+        }
+        check("nonsense finds nothing", SettingsHit.find("zzqx").isEmpty)
+
+        var first = DockConfig(), second = DockConfig()
+        first.name = "Main Dock"
+        first.enabled = false
+        first.items = [.widget(.clock), .widget(.weather), .widget(.calendar), .widget(.pomodoro), .widget(.battery), .widget(.water)]
+        for i in 0..<2 { first.items[i].widgetSize = .medium }
+        first.items.insert(DockItem(kind: .separator), at: 3)
+        first.items.insert(contentsOf: ["/System/Applications/Notes.app", "/System/Applications/Music.app"].map { .app(url: URL(fileURLWithPath: $0)) }, at: 0)
+        second.name = "Side Dock"
+        second.enabled = false
+        second.items = [.widget(.clock), .widget(.github)]
+        Look.named("Lagoon").apply(to: &first)
+        Look.named("Coral").apply(to: &second)
+        store.state.docks = [first, second]
+        WidgetActions.setStyleEverywhere("flip", kind: .clock)
+        check("a style reaches every dock", store.state.docks.allSatisfy { $0.items.filter { $0.kind == .widget && $0.widget == .clock }.allSatisfy { $0.widgetStyle == "flip" } })
+
+        for dark in [false, true] {
+            NSApp.appearance = NSAppearance(named: dark ? NSAppearance.Name.darkAqua : NSAppearance.Name.aqua)
+            for page in SettingsSection.allCases {
+                let model = SettingsModel()
+                model.section = page
+                model.selectedDockID = first.id
+                await shoot("settings-\(page.rawValue)-\(dark ? "dark" : "light")", SettingsView(model: model).frame(width: 1000, height: 720), look: nil)
+            }
+        }
+        let model = SettingsModel()
+        model.section = .widgets
+        model.selectedDockID = first.id
+        model.widget = .github
+        await shoot("settings-widget-github", SettingsView(model: model).frame(width: 1000, height: 720), look: nil)
+        model.widget = .moonPhase
+        model.search = "size"
+        await shoot("settings-search", SettingsView(model: model).frame(width: 1000, height: 720), look: nil)
+        store.state = old
+    }
+
     private static func sheets() async {
         for dark in [false, true] {
             NSApp.appearance = NSAppearance(named: dark ? NSAppearance.Name.darkAqua : NSAppearance.Name.aqua)
             let mode = dark ? "sysdark" : "syslight"
             HarborStore.shared.state.widgets.theme = .darkGlass
-            await shoot("looks-\(mode)", LookSheet().frame(width: 700, height: 2500), look: nil)
+            await shoot("looks-\(mode)", LookSheet().frame(width: 700, height: 3100), look: nil)
             await shoot("editor-\(mode)", EditorSheet(), look: nil)
             let locked = LicenseCenter(server: FakeLicenses(), store: MemoryLicense(), testBuild: false)
             await shoot("licence-locked-\(mode)", LicenseSettingsView(license: locked).frame(width: 700, height: 560), look: nil)
@@ -1119,7 +1170,13 @@ private struct EditorSheet: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             DockAppearanceEditor(dock: $dock).frame(width: 640, height: 1200)
-            DockBehaviorEditor(dock: $dock).frame(width: 640, height: 1200)
+            Form {
+                DockSizeSection(dock: $dock)
+                DockBehaviorSections(dock: $dock)
+                DockLabelsSection(dock: $dock)
+            }
+            .formStyle(.grouped)
+            .frame(width: 640, height: 1500)
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
