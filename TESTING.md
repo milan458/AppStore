@@ -40,7 +40,8 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 1. A small pixel spider sleeps in its air bubble in the menu bar and breathes. Check it on a light and a dark wallpaper.
 2. Run a task in Agents: it walks. When the agent asks something it jumps beside a "!" (and a number when there is more than one question). When the task is done it shows a tick for a few seconds.
 3. Click it while it jumps: the question is at the top of the menu and opens the Agents panel. **Give an Agent a Task…** opens the panel too.
-4. Settings › General › Menu bar: choose Spider, Spider Holding Still or Dock Symbol.
+4. Settings › General › Menu bar: choose Spider, Spider, Holding Still or Dock Symbol.
+5. In the same place, choose a **Colour**: black or white, changes with its mood, a ready-made colour or your own. Switch between a light and a dark wallpaper: it stays easy to see.
 
 ## LagoonDock 1.17
 Agents runs tasks with the Claude Code or Codex already on your Mac. Try it in a folder you can afford to change.

@@ -151,7 +151,7 @@ struct SettingsHit: Identifiable {
                      ("Notification badges", "count red"), ("Window previews on hover", "")])
         add(.items, [("Add apps, folders and links", "file web group"), ("Separator and spacer", "divider gap"), ("Trash", "bin"), ("Toolbar", "volume brightness"),
                      ("Change an icon", "custom"), ("Copy apps from the macOS Dock", "import")])
-        add(.general, [("Open at login", "startup launch"), ("Updates", "check version"), ("Hide all docks", ""), ("Menu bar icon", "spider pixel symbol"), ("Screenshots and screen sharing", "privacy capture hidden zoom"),
+        add(.general, [("Open at login", "startup launch"), ("Updates", "check version"), ("Hide all docks", ""), ("Menu bar icon", "spider pixel symbol colour color"), ("Screenshots and screen sharing", "privacy capture hidden zoom"),
                        ("Auto-hide the macOS Dock", ""), ("Keyboard shortcuts", "hotkey global"), ("Export and import", "backup data folder"), ("Reset docks", "defaults")])
         add(.displays, [("Screen edge", "bottom top left right floating"), ("Alignment", "centre offset distance"), ("Around the notch", "camera menu bar"),
                         ("When the macOS Dock is visible", "beside above"), ("Show on displays", "monitor screen"), ("Spaces", "")])

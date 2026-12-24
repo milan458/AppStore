@@ -181,8 +181,16 @@ extension SnapshotRenderer {
         for task in center.tasks { center.remove(task.id) }
         check("spider: rests at the end", await until { spider.mood == .resting })
         await agentPictures()
+        let hexes = SpiderLook.colors.map { $0.1 } + ["#000000", "#FFFFFF", "#0000FF", "#FFFF00"]
+        check("spider: every colour shows on light and dark menu bars", hexes.allSatisfy {
+            RGB.contrast(SpiderLook.shown($0, dark: false), .white) >= 3 && RGB.contrast(SpiderLook.shown($0, dark: true), .ink) >= 5
+        })
         await shoot("spider", SpiderSheet(), look: nil)
-        await shoot("spider-settings", GeneralSettingsView().frame(width: 620, height: 560), look: nil)
+        for (name, ink, dark) in [("mood", SpiderInk.mood, false), ("mood-dark", .mood, true), ("lagoon", .picked, false)] {
+            HarborStore.shared.state.settings.menuBarInk = ink
+            await shoot("spider-settings-\(name)", GeneralSettingsView().frame(width: 620, height: 420), look: NSAppearance(named: dark ? .darkAqua : .aqua))
+        }
+        HarborStore.shared.state.settings.menuBarInk = .automatic
         try? files.removeItem(at: base)
         print("agent-check failures: \(failures)")
     }
@@ -250,7 +258,26 @@ private struct SpiderSheet: View {
         VStack(spacing: 0) {
             row(.black, Color(white: 0.93))
             row(.white, Color(white: 0.14))
+            ForEach(SpiderLook.colors, id: \.1) { name, hex in
+                HStack(spacing: 0) {
+                    colored(name, hex, dark: false)
+                    colored(name, hex, dark: true)
+                }
+            }
         }
+    }
+
+    private func colored(_ name: String, _ hex: String, dark: Bool) -> some View {
+        HStack(spacing: 14) {
+            Text(name).font(.caption).foregroundStyle(dark ? .white : .black).frame(width: 50, alignment: .leading)
+            ForEach([0, 2, 4, 6], id: \.self) { i in
+                Image(nsImage: SpiderArt.image(frames[i].1, color: hex, dark: dark)).resizable().interpolation(.none).frame(width: 46, height: 36)
+                Image(nsImage: SpiderArt.image(frames[i].1, color: hex, dark: dark))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .background(Color(white: dark ? 0.14 : 0.93))
     }
 
     private func row(_ ink: Color, _ back: Color) -> some View {

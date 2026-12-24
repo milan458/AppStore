@@ -457,6 +457,8 @@ struct AppSettings: Codable, Equatable {
     var waterEffect = true
     /// v1.18: what LagoonDock looks like in the menu bar.
     var menuBarIcon: MenuBarIcon = .spider
+    var menuBarInk: SpiderInk = .automatic
+    var menuBarHex = "#19B8B0"
 
     init() {}
 
@@ -464,7 +466,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarIcon
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarIcon, menuBarInk, menuBarHex
     }
 
     init(from decoder: Decoder) throws {
@@ -492,6 +494,8 @@ struct AppSettings: Codable, Equatable {
         hiddenFromCapture = c.value(.hiddenFromCapture, d.hiddenFromCapture)
         waterEffect = c.value(.waterEffect, d.waterEffect)
         menuBarIcon = c.value(.menuBarIcon, d.menuBarIcon)
+        menuBarInk = c.value(.menuBarInk, d.menuBarInk)
+        menuBarHex = c.value(.menuBarHex, d.menuBarHex)
     }
 }
 

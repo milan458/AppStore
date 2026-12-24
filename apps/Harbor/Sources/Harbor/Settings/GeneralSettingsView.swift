@@ -35,6 +35,10 @@ struct GeneralSettingsView: View {
                     ForEach(MenuBarIcon.allCases) { Text($0.title).tag($0) }
                 }
                 Text(store.state.settings.menuBarIcon.blurb).font(.caption).foregroundStyle(.secondary)
+                if store.state.settings.menuBarIcon != .dock {
+                    LabeledContent("Colour") { SpiderColors(ink: $store.state.settings.menuBarInk, hex: $store.state.settings.menuBarHex) }
+                    SpiderPreview(look: SpiderLook(store.state.settings))
+                }
             }
             Section("Docks") {
                 Toggle("Hide all docks", isOn: $store.state.settings.docksHidden)
@@ -123,6 +127,73 @@ struct GeneralSettingsView: View {
         }
         next.widgets = imported.widgets
         store.state = next
+    }
+}
+
+/// The spider's colours: black or white, one for each mood, or one you pick.
+struct SpiderColors: View {
+    @Binding var ink: SpiderInk
+    @Binding var hex: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            dot("Black or white", on: ink == .automatic, colors: [.black, .white]) { ink = .automatic }
+            dot("Changes with its mood", on: ink == .mood, colors: [Color(hex: "#19B8B0"), Color(hex: "#FFA51F"), Color(hex: "#4DBB52")]) { ink = .mood }
+            Divider().frame(height: 18)
+            ForEach(SpiderLook.colors, id: \.1) { name, value in
+                dot(name, on: ink == .picked && hex.caseInsensitiveCompare(value) == .orderedSame, colors: [Color(hex: value)]) {
+                    hex = value
+                    ink = .picked
+                }
+            }
+            ColorPicker("Your own colour", selection: Binding(get: { Color(hex: hex) }, set: { hex = NSColor($0).hexString; ink = .picked }), supportsOpacity: false)
+                .labelsHidden()
+                .help("Your own colour")
+        }
+    }
+
+    /// Several colours share the circle as equal stripes.
+    private func dot(_ name: String, on: Bool, colors: [Color], action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }
+                .frame(width: 18, height: 18)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1))
+                .padding(3)
+                .overlay(Circle().strokeBorder(on ? Color.accentColor : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// The four moods in the chosen colour, on a light and a dark menu bar.
+struct SpiderPreview: View {
+    let look: SpiderLook
+    private let moods: [(String, SpiderMood)] = [("Resting", .resting), ("Working", .working), ("Needs you", .asking), ("Done", .done)]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            strip(dark: false)
+            strip(dark: true)
+        }
+    }
+
+    private func strip(dark: Bool) -> some View {
+        HStack(spacing: 0) {
+            ForEach(moods, id: \.0) { name, mood in
+                Image(nsImage: SpiderArt.image(mood, color: look.color(mood), dark: dark))
+                    .foregroundStyle(dark ? Color.white : Color.black)
+                    .accessibilityLabel(name)
+                    .help(name)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(white: dark ? 0.13 : 0.95)))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
     }
 }
 

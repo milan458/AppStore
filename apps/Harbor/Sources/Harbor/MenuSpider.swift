@@ -24,6 +24,52 @@ enum MenuBarIcon: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum SpiderInk: String, Codable, CaseIterable {
+    /// Black or white, like the other menu bar icons.
+    case automatic
+    /// Plain at rest, then a colour for each thing an agent does.
+    case mood
+    /// The colour in `menuBarHex`.
+    case picked
+}
+
+/// What Settings says about the menu bar icon.
+struct SpiderLook: Equatable {
+    var icon = MenuBarIcon.spider
+    var ink = SpiderInk.automatic
+    var hex = SpiderLook.colors[0].1
+
+    init() {}
+    init(_ settings: AppSettings) {
+        icon = settings.menuBarIcon
+        ink = settings.menuBarInk
+        hex = settings.menuBarHex
+    }
+
+    static let colors: [(String, String)] = [("Lagoon", "#19B8B0"), ("Sky", "#2E9BFF"), ("Violet", "#9B6BFF"), ("Coral", "#FF6B5E"),
+                                             ("Amber", "#FFA51F"), ("Kelp", "#4DBB52"), ("Pink", "#FF5FA8")]
+
+    /// Nil means macOS picks black or white.
+    func color(_ mood: SpiderMood) -> String? {
+        switch ink {
+        case .automatic: return nil
+        case .picked: return hex
+        case .mood:
+            switch mood {
+            case .resting: return nil
+            case .working: return "#19B8B0"
+            case .asking: return "#FFA51F"
+            case .done: return "#4DBB52"
+            }
+        }
+    }
+
+    /// The colour made a little darker for a light menu bar, or lighter for a dark one, so it always shows.
+    static func shown(_ hex: String, dark: Bool) -> RGB {
+        PaletteMaker.readable(RGB(hex: hex), dark: !dark, ratio: dark ? 6 : 3.4)
+    }
+}
+
 enum SpiderMood: Equatable { case resting, working, asking, done }
 
 /// The drawings, two for each mood.
@@ -211,12 +257,19 @@ enum SpiderArt {
         }
     }
 
-    /// One point per pixel, so it stays sharp. A template: macOS colours it for the menu bar.
-    static func image(_ mood: SpiderMood, step: Int = 0) -> NSImage {
+    /// One point per pixel, so it stays sharp. Without a colour it is a template, which macOS
+    /// draws black or white. `dark` is the bar behind it; nil asks macOS each time it is drawn.
+    static func image(_ mood: SpiderMood, step: Int = 0, color: String? = nil, dark: Bool? = nil) -> NSImage {
         let drawing = SpiderArt.rows(mood, step: step)
         let image = NSImage(size: NSSize(width: width, height: height), flipped: true) { _ in
             NSGraphicsContext.current?.shouldAntialias = false
-            NSColor.black.setFill()
+            if let color = color {
+                let onDark = dark ?? (NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+                let ink = SpiderLook.shown(color, dark: onDark)
+                NSColor(srgbRed: CGFloat(ink.r), green: CGFloat(ink.g), blue: CGFloat(ink.b), alpha: 1).setFill()
+            } else {
+                NSColor.black.setFill()
+            }
             for (y, row) in drawing.enumerated() {
                 for (x, mark) in row.enumerated() where mark == "#" {
                     NSRect(x: x, y: y, width: 1, height: 1).fill()
@@ -224,7 +277,9 @@ enum SpiderArt {
             }
             return true
         }
-        image.isTemplate = true
+        // Drawn afresh each time, as the menu bar turns light or dark with the wallpaper.
+        image.cacheMode = .never
+        image.isTemplate = color == nil
         return image
     }
 
@@ -248,7 +303,8 @@ final class MenuSpider {
     private(set) var step = 0
     var onChange: (() -> Void)?
 
-    private var icon = MenuBarIcon.spider
+    private var look = SpiderLook()
+    private var icon: MenuBarIcon { look.icon }
     private var workingIDs: Set<UUID> = []
     private var isWorking = false
     /// Drawings of the tick still to come.
@@ -260,9 +316,9 @@ final class MenuSpider {
         AgentCenter.shared.$tasks.combineLatest(AgentCenter.shared.$questions)
             .sink { [weak self] tasks, questions in self?.follow(tasks, questions.count) }
             .store(in: &cancellables)
-        HarborStore.shared.$state.map(\.settings.menuBarIcon).removeDuplicates()
-            .sink { [weak self] icon in
-                self?.icon = icon
+        HarborStore.shared.$state.map { SpiderLook($0.settings) }.removeDuplicates()
+            .sink { [weak self] look in
+                self?.look = look
                 self?.show()
             }
             .store(in: &cancellables)
@@ -284,7 +340,7 @@ final class MenuSpider {
             image?.isTemplate = true
             return image
         }
-        return SpiderArt.image(mood, step: step)
+        return SpiderArt.image(mood, step: step, color: look.color(mood))
     }
 
     var words: String {
