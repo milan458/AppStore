@@ -36,6 +36,15 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.17
+Agents runs tasks with the Claude Code or Codex already on your Mac. Try it in a folder you can afford to change.
+1. Add the Agents widget (Developer), then click it or press ⌃⌥⌘T. Settings › Widgets › Agents shows what it found.
+2. Choose a folder, type a small task ("Make hello.txt with a poem in it") and press Return.
+3. It asks before it writes the file. Try Don't Allow once, then again with Allow.
+4. Reply to a finished task, stop one half way, and use Open in Terminal: the conversation carries on there.
+5. Start `claude` in Terminal yourself: it shows under "Also open on this Mac", and says when it needs you.
+6. Quit LagoonDock during a task: it warns you first.
+
 ## LagoonDock 1.16
 
 1. Settings › **Looks**: the six new ones are Sea Chart, Boat Deck, Record Sleeve, Reef, Weatherglass and Pixel Pier.
@@ -78,7 +87,7 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. Settings › General › Docks › **Keep docks out of screenshots and screen sharing**: turn it on, take a screenshot and share your screen in a call. The dock stays visible to you and is missing for everyone else.
 
 ## Detailed checklists
-- [LagoonDock](apps/Harbor/README.md): docks, presets, previews, 91 widgets
+- [LagoonDock](apps/Harbor/README.md): docks, presets, previews, 92 widgets
 - [Switchboard](apps/Switchboard/README.md): 24 steps
 - [Dogear](apps/Dogear/README.md): ~30 areas
 - [Vanish](apps/Vanish/README.md): 17 steps

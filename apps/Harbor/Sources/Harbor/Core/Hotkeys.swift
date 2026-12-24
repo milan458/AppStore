@@ -18,7 +18,8 @@ final class HotkeyCenter {
         ("⌃⌥⌘0", "Restore the Original Dock backup"),
         ("⌃⌥⌘P", "Switch to the next dock profile"),
         ("⌃⌥⌘,", "Open LagoonDock Settings"),
-        ("⌃⌥⌘A", "Open Quick Add (when it's on a dock)")
+        ("⌃⌥⌘A", "Open Quick Add (when it's on a dock)"),
+        ("⌃⌥⌘T", "Give an agent a task (when Agents is on a dock)")
     ]
 
     func installHandler() {
@@ -79,6 +80,9 @@ final class HotkeyCenter {
         }
         register(keyCode: kVK_ANSI_A, modifiers: HotkeyCenter.hyper, id: 4) {
             if !DockManager.shared.openWidget(.quickAdd) { NSSound.beep() }
+        }
+        register(keyCode: kVK_ANSI_T, modifiers: HotkeyCenter.hyper, id: 5) {
+            if !DockManager.shared.openWidget(.agents) { NSSound.beep() }
         }
         register(keyCode: kVK_ANSI_0, modifiers: HotkeyCenter.hyper, id: 10) {
             if let backup = HarborStore.shared.state.presets.first {

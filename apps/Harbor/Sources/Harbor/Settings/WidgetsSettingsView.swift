@@ -340,6 +340,8 @@ struct WidgetKindSettings: View {
                 Text("Off: the grid uses the theme's accent, in four steps. The widget refreshes every 5 minutes while it is in a dock that is showing, and when you open its panel.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        case .agents:
+            AgentsSettings()
         default:
             EmptyView()
         }

@@ -586,7 +586,7 @@ struct DockSetup: Identifiable {
     static let all: [DockSetup] = [
         DockSetup("Morning", "What today looks like", "Peach", [(.clock, .medium), (.weather, .medium), (.calendar, .medium), (.todo, .small), (.quote, .medium)]),
         DockSetup("Deep Work", "One task, one timer", "Graphite", [(.pomodoro, .medium), (.todo, .medium), (.ambient, .small), (.timeTracker, .medium), (.notes, .small)]),
-        DockSetup("Developer", "Code, tools and the machine", "Indigo Night", [(.github, .medium), (.cpu, .small), (.memory, .small), (.jsonFormat, .small), (.regex, .small), (.timestamp, .small), (.snippets, .small)]),
+        DockSetup("Developer", "Code, tools and the machine", "Indigo Night", [(.github, .medium), (.cpu, .small), (.memory, .small), (.jsonFormat, .small), (.regex, .small), (.agents, .medium), (.snippets, .small)]),
         DockSetup("Designer", "Colours, ratios and screenshots", "Neon Dusk", [(.colorPicker, .medium), (.contrast, .small), (.gradient, .small), (.aspectRatio, .small), (.screenshots, .medium), (.converter, .small)]),
         DockSetup("Writer", "Notes, text tools and quiet", "Sand", [(.notes, .medium), (.textTools, .small), (.quote, .medium), (.ambient, .small), (.journal, .small), (.progress, .small)]),
         DockSetup("Student", "Timetable, cards and breaks", "Sky", [(.calendar, .medium), (.flashcards, .small), (.pomodoro, .medium), (.countdown, .medium), (.calculator, .small)]),

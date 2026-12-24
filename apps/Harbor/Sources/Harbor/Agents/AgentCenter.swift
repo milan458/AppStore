@@ -1,0 +1,420 @@
+import AppKit
+import Combine
+import SwiftUI
+
+// v1.17 Agents: the tasks, the questions waiting for an answer, and the other sessions on this Mac.
+
+@MainActor
+final class AgentCenter: ObservableObject {
+    static let shared = AgentCenter()
+
+    @Published private(set) var tasks: [AgentTask] = []
+    @Published private(set) var questions: [AgentQuestion] = []
+    @Published private(set) var others: [OtherSession] = []
+    @Published private(set) var found: AgentFinder.Found?
+    /// Why the last start didn't happen.
+    @Published var problem: String?
+
+    // The compose box. Kept here so choosing a folder (which closes the panel) loses nothing.
+    @Published var draft = ""
+    @Published var agent = AgentKind.claude { didSet { save() } }
+    @Published var mode = AgentMode.ask { didSet { save() } }
+    @Published var folder = "" { didSet { save() } }
+    @Published var notify = true { didSet { save() } }
+    @Published private(set) var folders: [String] = []
+    @Published var open: UUID?
+
+    private var runs: [UUID: AgentRun] = [:]
+    private var watchers = 0
+    private var poll: Timer?
+    private var polling = false
+    private var listable = true
+    private var finding = false
+    private var loaded = false
+    private let saver = Debouncer(delay: 0.6)
+
+    private struct Saved: Codable {
+        var tasks: [AgentTask] = []
+        var folders: [String] = []
+        var agent = AgentKind.claude
+        var mode = AgentMode.ask
+        var folder = ""
+        var notify = true
+    }
+
+    private init() {
+        // Left behind only if LagoonDock crashed. Removing it also lets any waiting question go.
+        try? FileManager.default.removeItem(at: ClaudeRun.runsFolder)
+        if let saved = Persistence.load(Saved.self, from: "agents.json") {
+            tasks = saved.tasks.map { task in
+                guard task.state == .working else { return task }
+                var task = task
+                task.state = .stopped
+                task.ended = task.ended ?? Date()
+                task.add(.note, "Stopped when LagoonDock closed")
+                return task
+            }
+            folders = saved.folders
+            agent = saved.agent
+            mode = saved.mode
+            folder = saved.folder
+            notify = saved.notify
+        }
+        loaded = true
+    }
+
+    private func save() {
+        guard loaded else { return }
+        saver.schedule { [weak self] in self?.write() }
+    }
+
+    private func write() {
+        Persistence.save(Saved(tasks: tasks, folders: folders, agent: agent, mode: mode, folder: folder, notify: notify), to: "agents.json")
+        // Tasks can hold code and file names, so only this account may read them.
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Persistence.url("agents.json").path)
+    }
+
+    // MARK: Counts
+
+    var working: [AgentTask] { tasks.filter { $0.state == .working } }
+    var workingCount: Int { working.count + others.filter { $0.state == .working }.count }
+    var waitingCount: Int { questions.count + others.filter { $0.state == .waiting }.count }
+    func isWaiting(_ task: AgentTask) -> Bool { questions.contains { $0.task == task.id } }
+    func path(_ agent: AgentKind) -> String? { found?.paths[agent] }
+
+    // MARK: Finding the programs
+
+    func find(again: Bool = false) {
+        guard !finding, again || found == nil else { return }
+        finding = true
+        listable = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = AgentFinder.find()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let center = AgentCenter.shared
+                    center.finding = false
+                    center.found = result
+                    if result.paths[center.agent] == nil, let other = AgentKind.allCases.first(where: { result.paths[$0] != nil }) {
+                        center.agent = other
+                    }
+                    center.refreshOthers()
+                }
+            }
+        }
+    }
+
+    // MARK: Tasks
+
+    @discardableResult
+    func start() -> UUID? {
+        let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty else { return nil }
+        guard !folder.isEmpty, FileManager.default.fileExists(atPath: folder) else {
+            problem = "Choose the folder to work in first."
+            return nil
+        }
+        let task = AgentTask(agent: agent, mode: mode, prompt: prompt, folder: folder)
+        guard run(task, prompt: prompt) else { return nil }
+        tasks.insert(task, at: 0)
+        trim()
+        draft = ""
+        remember(folder)
+        save()
+        return task.id
+    }
+
+    /// Carries on a finished task in the same conversation.
+    @discardableResult
+    func reply(_ id: UUID, _ text: String, mode: AgentMode? = nil) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, var task = tasks.first(where: { $0.id == id }), task.state != .working else { return false }
+        if let mode = mode { task.mode = mode }
+        if !task.result.isEmpty, task.steps.last?.text != task.result { task.add(.text, task.result) }
+        task.add(.you, text)
+        task.result = ""
+        task.needsSignIn = false
+        task.state = .working
+        task.started = Date()
+        task.ended = nil
+        guard run(task, prompt: text) else { return false }
+        change(id) { $0 = task }
+        return true
+    }
+
+    private func run(_ task: AgentTask, prompt: String) -> Bool {
+        problem = nil
+        guard let found = found, let path = found.paths[task.agent] else {
+            problem = "\(task.agent.needs) isn't on this Mac yet."
+            find()
+            return false
+        }
+        guard FileManager.default.fileExists(atPath: task.folder) else {
+            problem = "The folder “\(task.folderName)” isn't there any more."
+            return false
+        }
+        let launch = AgentLaunch(task: task.id, agent: task.agent, mode: task.mode, prompt: prompt, folder: task.folder,
+                                 session: task.session, path: path, searchPath: found.searchPath)
+        let run: AgentRun = task.agent == .claude ? ClaudeRun(launch) : CodexRun(launch)
+        run.onEvent = { [weak self] event in self?.heard(event, task.id) }
+        run.onQuestion = { [weak self] question in self?.asked(question) }
+        do {
+            try run.start()
+        } catch {
+            problem = "Couldn't start \(task.agent.title): \(error.localizedDescription)"
+            run.kill()
+            return false
+        }
+        runs[task.id] = run
+        return true
+    }
+
+    private func heard(_ event: AgentEvent, _ id: UUID) {
+        change(id) { task in
+            switch event {
+            case .session(let session): task.session = session
+            case .step(let text): task.add(.tool, text)
+            case .say(let text): task.add(.text, text)
+            case .finished(let ok, let text):
+                task.state = ok ? .done : .failed
+                task.ended = Date()
+                task.needsSignIn = !ok && AgentText.needsSignIn(text)
+                if text.isEmpty {
+                    task.result = task.steps.last(where: { $0.kind == .text })?.text ?? (ok ? "Finished." : "It stopped before it finished.")
+                } else {
+                    task.result = text
+                }
+                // The last thing said is the result: it is shown once, not twice.
+                if let last = task.steps.last, last.kind == .text, last.text == task.result.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    task.steps.removeLast()
+                }
+            }
+        }
+        if case .finished(let ok, _) = event {
+            questions.removeAll { $0.task == id }
+            runs[id] = nil
+            if let task = tasks.first(where: { $0.id == id }) {
+                tell(ok ? "\(task.agent.title) finished" : "\(task.agent.title) stopped early", "\(task.title)\n\(task.result)")
+            }
+        }
+    }
+
+    private func asked(_ question: AgentQuestion) {
+        questions.append(question)
+        open = question.task
+        tell("\(question.agent.title) wants to \(question.wants)", question.detail)
+    }
+
+    func answer(_ question: AgentQuestion, _ answer: AgentAnswer) {
+        questions.removeAll { $0.id == question.id && $0.task == question.task }
+        runs[question.task]?.answer(question.id, answer)
+        if answer == .deny {
+            change(question.task) { $0.add(.note, "You said no: \(question.wants)") }
+        }
+    }
+
+    func stop(_ id: UUID) {
+        runs[id]?.stop()
+        runs[id] = nil
+        questions.removeAll { $0.task == id }
+        change(id) { task in
+            guard task.state == .working else { return }
+            task.state = .stopped
+            task.ended = Date()
+            task.add(.note, "You stopped it")
+        }
+    }
+
+    func remove(_ id: UUID) {
+        stop(id)
+        tasks.removeAll { $0.id == id }
+        save()
+    }
+
+    func clearFinished() {
+        tasks.removeAll { $0.state != .working }
+        save()
+    }
+
+    /// LagoonDock is quitting: nothing may keep running with nobody to answer it.
+    func quit() {
+        for run in runs.values { run.kill() }
+        for id in runs.keys {
+            change(id) { task in
+                task.state = .stopped
+                task.ended = Date()
+                task.add(.note, "Stopped when LagoonDock closed")
+            }
+        }
+        runs.removeAll()
+        if !tasks.isEmpty { write() }
+    }
+
+    private func change(_ id: UUID, _ edit: (inout AgentTask) -> Void) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        var task = tasks[index]
+        edit(&task)
+        tasks[index] = task
+        save()
+    }
+
+    private func trim() {
+        while tasks.count > 30, let index = tasks.lastIndex(where: { $0.state != .working }) { tasks.remove(at: index) }
+    }
+
+    private func tell(_ title: String, _ body: String) {
+        guard notify, Bundle.main.bundleURL.pathExtension == "app", !PopoverController.shared.isPopoverShown else { return }
+        Notifier.requestAuthorization()
+        Notifier.post(title: title, body: String(body.prefix(240)))
+    }
+
+    // MARK: Folders
+
+    private func remember(_ path: String) {
+        folders.removeAll { $0 == path }
+        folders.insert(path, at: 0)
+        if folders.count > 8 { folders.removeLast(folders.count - 8) }
+    }
+
+    func chooseFolder() {
+        PopoverController.shared.close()
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Work Here"
+        panel.message = "Choose a folder you trust. The agent can read everything in it, and the project's own agent settings apply."
+        if !folder.isEmpty { panel.directoryURL = URL(fileURLWithPath: folder) }
+        NSApp.activate()
+        if panel.runModal() == .OK, let url = panel.url {
+            folder = url.path
+            remember(url.path)
+            problem = nil
+            save()
+        }
+        _ = DockManager.shared.openWidget(.agents)
+    }
+
+    // MARK: Terminal
+
+    func openInTerminal(_ task: AgentTask) {
+        guard let path = path(task.agent), let session = task.session else { return }
+        let resume = task.agent == .claude ? "--resume" : "resume"
+        terminal(folder: task.folder, "\(ClaudeRun.quoted(path)) \(resume) \(ClaudeRun.quoted(session))")
+    }
+
+    func signIn(_ agent: AgentKind) {
+        guard let path = path(agent) else { return }
+        terminal(folder: NSHomeDirectory(), ClaudeRun.quoted(path) + (agent == .claude ? " auth login" : " login"))
+    }
+
+    /// Opens the person's terminal app through a small script, which needs no Automation permission.
+    private func terminal(folder: String, _ command: String) {
+        PopoverController.shared.close()
+        let file = Persistence.url("agent-open.command")
+        let text = "#!/bin/zsh -l\ncd \(ClaudeRun.quoted(folder)) || exit 1\nexec \(command)\n"
+        do {
+            try text.write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+            NSWorkspace.shared.open(file)
+        } catch {
+            problem = "Couldn't open Terminal: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Other sessions
+
+    /// Tiles and panels call this while they are on screen, so nothing runs for a widget nobody has.
+    func watch(_ on: Bool) {
+        watchers = max(0, watchers + (on ? 1 : -1))
+        if watchers > 0 {
+            find()
+            refreshOthers()
+            if poll == nil {
+                let timer = Timer(timeInterval: 12, repeats: true) { _ in
+                    MainActor.assumeIsolated { AgentCenter.shared.refreshOthers() }
+                }
+                timer.tolerance = 3
+                RunLoop.main.add(timer, forMode: .common)
+                poll = timer
+            }
+        } else {
+            poll?.invalidate()
+            poll = nil
+        }
+    }
+
+    func refreshOthers() {
+        guard !polling, listable, let found = found, let path = found.paths[.claude] else { return }
+        polling = true
+        let searchPath = found.searchPath
+        DispatchQueue.global(qos: .utility).async {
+            let list = AgentCenter.list(path, searchPath)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let center = AgentCenter.shared
+                    center.polling = false
+                    guard let list = list else {
+                        center.listable = false // An older Claude Code without the list.
+                        return
+                    }
+                    let mine = Set(center.tasks.compactMap { $0.state == .working ? $0.session : nil })
+                    let next = list.filter { !mine.contains($0.id) }
+                    if next != center.others { center.others = next }
+                }
+            }
+        }
+    }
+
+    nonisolated private static func list(_ path: String, _ searchPath: String) -> [OtherSession]? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = ["agents", "--json"]
+        process.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = searchPath
+        process.environment = environment
+        process.standardInput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        guard (try? process.run()) != nil else { return nil }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10) { if process.isRunning { process.terminate() } }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return OtherSession.parse(data)
+    }
+
+    /// Brings the window a session runs in to the front, or opens a background one in Terminal.
+    func show(_ session: OtherSession) {
+        if let attach = session.attach, let path = path(.claude) {
+            terminal(folder: session.folder, "\(ClaudeRun.quoted(path)) attach \(ClaudeRun.quoted(attach))")
+            return
+        }
+        guard var pid = session.pid else { return }
+        for _ in 0..<12 {
+            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular {
+                PopoverController.shared.close()
+                app.activate()
+                return
+            }
+            let parent = Shell.run("/bin/ps", ["-o", "ppid=", "-p", "\(pid)"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let next = Int32(parent), next > 1 else { break }
+            pid = next
+        }
+        NSSound.beep()
+    }
+
+    #if DEBUG
+    /// Sample content for pictures. Nothing runs.
+    func showSample(tasks: [AgentTask], questions: [AgentQuestion], others: [OtherSession], open: UUID?) {
+        self.tasks = tasks
+        self.questions = questions
+        self.others = others
+        self.open = open
+        listable = false
+    }
+
+    func useFound(_ found: AgentFinder.Found) { self.found = found }
+    #endif
+}

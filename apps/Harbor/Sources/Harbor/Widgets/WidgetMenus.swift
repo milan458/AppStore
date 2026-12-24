@@ -324,6 +324,9 @@ struct WidgetKindMenuItems: View {
             Button("Open Notifications") { GitHubActions.open(GitHubService.shared.notificationsURL) }
             Button("Refresh") { GitHubService.shared.refresh() }
                 .disabled(!GitHubService.shared.isConfigured)
+        case .agents:
+            Button("Stop Every Task") { for task in AgentCenter.shared.working { AgentCenter.shared.stop(task.id) } }
+                .disabled(AgentCenter.shared.working.isEmpty)
         default:
             EmptyView()
         }

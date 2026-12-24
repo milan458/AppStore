@@ -19,6 +19,7 @@ enum SnapshotRenderer {
         Task { @MainActor in
             seed()
             await wait(3)
+            await agentChecks()
             if ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_LOOKS"] == "1" {
                 DockManager.shared.start()
                 await dockChecks()

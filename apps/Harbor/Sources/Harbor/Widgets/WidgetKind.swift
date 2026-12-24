@@ -44,6 +44,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case tipSplit, loan, decider, aspectRatio, contrast, gradient, regex, jwt, httpStatus, unicode
     // v1.6
     case quickAdd
+    // v1.17
+    case agents
 
     var id: String { rawValue }
 

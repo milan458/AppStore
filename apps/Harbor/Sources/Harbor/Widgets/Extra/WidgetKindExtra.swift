@@ -115,6 +115,7 @@ extension WidgetKind {
         case .httpStatus: return WidgetMeta.make("HTTP Status", "server.rack", .developer, "What each status code means", w: 360, h: 460, keyboard: true)
         case .unicode: return WidgetMeta.make("Unicode Inspector", "character", .developer, "Code points and names of any text", w: 360, h: 440, keyboard: true)
         case .quickAdd: return WidgetMeta.make("Quick Add", "text.badge.plus", .time, "Type an event or reminder in plain words", w: 380, h: 250, keyboard: true)
+        case .agents: return WidgetMeta.make("Agents", "person.wave.2", .developer, "Give Claude or Codex a task, watch it and answer it", w: 420, h: 560, keyboard: true)
         default: return nil
         }
     }
@@ -322,6 +323,7 @@ struct ExtraWidgetTile: View {
 
     var body: some View {
         switch ctx.kind {
+        case .agents: AgentsTile(ctx: ctx)
         case .timer: CountdownTimerTile(ctx: ctx)
         case .countdown: CountdownTile(ctx: ctx)
         case .monthCalendar: MonthCalendarTile(ctx: ctx)
@@ -395,6 +397,7 @@ struct ExtraWidgetTile: View {
         case .httpStatus: return "HTTP"
         case .unicode: return "Unicode"
         case .quickAdd: return "Add"
+        case .agents: return "Agents"
         default: return kind.title
         }
     }
@@ -465,6 +468,7 @@ struct ExtraWidgetDetail: View {
         case .httpStatus: HTTPStatusDetail()
         case .unicode: UnicodeDetail()
         case .quickAdd: QuickAddDetail()
+        case .agents: AgentsDetail()
         default: GenericDetail(kind: kind)
         }
     }

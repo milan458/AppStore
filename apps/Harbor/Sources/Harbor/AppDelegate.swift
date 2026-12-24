@@ -67,7 +67,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WidgetServices.startAll()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let count = AgentCenter.shared.working.count
+        guard count > 0 else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = count == 1 ? "An agent is still working" : "\(count) agents are still working"
+        alert.informativeText = "Quitting LagoonDock stops \(count == 1 ? "it" : "them"). What was already changed stays changed."
+        alert.addButton(withTitle: "Quit")
+        alert.addButton(withTitle: "Cancel")
+        sender.activate()
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        AgentCenter.shared.quit()
         SystemDockSwap.shared.restoreForQuit()
         HarborStore.shared.saveNow()
     }

@@ -1,0 +1,246 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+
+/// Debug builds only: runs real tasks through stand-ins for `claude` and `codex` that print what the
+/// real programs print (recorded from Claude Code 2.1.358 and Codex 0.180), then draws the panel.
+extension SnapshotRenderer {
+    private static let claudeStandIn = #"""
+    #!/usr/bin/env python3
+    import json, subprocess, sys, time
+    def out(o): print(json.dumps(o), flush=True)
+    a = sys.argv
+    if a[1:2] == ["agents"]:
+        out([{"pid": 1, "cwd": "/tmp/site", "kind": "interactive", "startedAt": 1, "sessionId": "other-1", "name": "site-b3", "status": "waiting", "waitingFor": "permission prompt"}])
+        sys.exit(0)
+    prompt = sys.stdin.read()
+    sid = a[a.index("--resume") + 1] if "--resume" in a else "11111111-2222-3333-4444-555555555555"
+    if prompt == "signed out":
+        out({"type": "result", "subtype": "success", "is_error": True, "result": "Not logged in · Please run /login", "session_id": sid})
+        sys.exit(1)
+    if prompt == "crash":
+        print("it broke", file=sys.stderr); sys.exit(3)
+    out({"type": "active_goal", "value": None})
+    out({"type": "system", "subtype": "init", "session_id": sid, "cwd": "/tmp"})
+    if prompt == "hang":
+        time.sleep(60)
+    if "--resume" in a:
+        out({"type": "assistant", "parent_tool_use_id": None, "message": {"content": [{"type": "text", "text": "You said: " + prompt}]}})
+        out({"type": "result", "subtype": "success", "is_error": False, "result": "You said: " + prompt, "session_id": sid})
+        sys.exit(0)
+    command = {"command": "touch made.txt", "description": "Create made.txt"}
+    out({"type": "assistant", "parent_tool_use_id": None, "message": {"content": [{"type": "tool_use", "name": "Bash", "input": command}]}})
+    hook = json.load(open(a[a.index("--settings") + 1]))["hooks"]["PermissionRequest"][0]["hooks"][0]["command"]
+    r = subprocess.run(hook, shell=True, capture_output=True, text=True, input=json.dumps({"hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": command}))
+    d = json.loads(r.stdout)["hookSpecificOutput"]["decision"]
+    if d["behavior"] == "allow":
+        subprocess.run(command["command"], shell=True); text = "Made the file."
+    else:
+        text = "You said no, so I left it."
+    out({"type": "assistant", "parent_tool_use_id": None, "message": {"content": [{"type": "text", "text": text}]}})
+    out({"type": "result", "subtype": "success", "is_error": False, "result": text, "session_id": sid})
+    """#
+
+    private static let codexStandIn = #"""
+    #!/usr/bin/env python3
+    import json, sys
+    def out(o): print(json.dumps(o), flush=True)
+    def item(kind, i): out({"method": kind, "params": {"threadId": "t1", "turnId": "u1", "item": i}})
+    change = {"type": "fileChange", "id": "c1", "status": "inProgress", "changes": [{"path": "/tmp/p/a.txt", "kind": {"type": "update"}, "diff": "@@ -1 +1 @@\n-hi\n+hello\n"}]}
+    for line in sys.stdin:
+        m = json.loads(line)
+        method = m.get("method")
+        if method == "initialize": out({"id": m["id"], "result": {"userAgent": "x"}})
+        elif method == "account/read": out({"id": m["id"], "result": {"account": {"type": "chatgpt"}, "requiresOpenaiAuth": True}})
+        elif method == "thread/start":
+            ok = m["params"]["approvalPolicy"] == "untrusted" and m["params"]["sandbox"] == "workspace-write"
+            out({"id": m["id"], "result": {"thread": {"id": "t1"}}} if ok else {"id": m["id"], "error": {"code": 1, "message": "wrong policy"}})
+        elif method == "turn/start":
+            out({"id": m["id"], "result": {"turn": {"id": "u1"}}})
+            item("item/started", change)
+            out({"method": "item/fileChange/requestApproval", "id": 0, "params": {"threadId": "t1", "turnId": "u1", "itemId": "c1", "reason": None}})
+        elif m.get("id") == 0 and "result" in m:
+            yes = m["result"]["decision"] == "accept"
+            item("item/completed", dict(change, status="completed" if yes else "declined"))
+            item("item/completed", {"type": "agentMessage", "id": "m1", "text": "Changed it." if yes else "Left it."})
+            out({"method": "turn/completed", "params": {"threadId": "t1", "turn": {"id": "u1", "status": "completed", "error": None}}})
+    """#
+
+    private static func until(_ seconds: Double = 12, _ done: () -> Bool) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            if done() { return true }
+            await wait(0.1)
+        }
+        return done()
+    }
+
+    static func agentChecks() async {
+        var failures = 0
+        func check(_ name: String, _ ok: Bool) {
+            print("agent-check \(ok ? "ok  " : "FAIL") \(name)")
+            if !ok { failures += 1 }
+        }
+        let files = FileManager.default
+        let base = files.temporaryDirectory.appendingPathComponent("agents it's \(ProcessInfo.processInfo.processIdentifier)")
+        let bin = base.appendingPathComponent("bin"), work = base.appendingPathComponent("My Project")
+        try? files.createDirectory(at: bin, withIntermediateDirectories: true)
+        try? files.createDirectory(at: work, withIntermediateDirectories: true)
+        for (name, text) in [("claude", claudeStandIn), ("codex", codexStandIn)] {
+            let file = bin.appendingPathComponent(name)
+            try? text.write(to: file, atomically: true, encoding: .utf8)
+            try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
+        let center = AgentCenter.shared
+        center.notify = false
+        center.useFound(AgentFinder.look(in: [bin.path, "/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin"]))
+        check("finds both programs", center.path(.claude) != nil && center.path(.codex) != nil)
+        check("ignores folders without a full path", AgentFinder.look(in: ["bin", "."]).paths.isEmpty)
+        print("agent-check info this Mac: \(await Task.detached { AgentFinder.find().searchPath.split(separator: ":").count }.value) folders searched")
+
+        func state(_ id: UUID?) -> AgentTask? { center.tasks.first { $0.id == id } }
+        func start(_ prompt: String, _ agent: AgentKind = .claude) -> UUID? {
+            center.agent = agent
+            center.mode = .ask
+            center.draft = prompt
+            return center.start()
+        }
+
+        center.folder = ""
+        check("needs a folder", start("make a file") == nil && center.problem != nil && center.draft == "make a file")
+        center.folder = work.path
+
+        // Yes
+        let first = start("make a file")
+        check("a task starts and the box clears", state(first)?.state == .working && center.draft.isEmpty)
+        check("the question arrives", await until { center.questions.contains { $0.task == first } })
+        check("it shows the whole command", center.questions.first?.wants == "run a command" && center.questions.first?.detail == "touch made.txt")
+        check("nothing has happened yet", !files.fileExists(atPath: work.appendingPathComponent("made.txt").path))
+        if let question = center.questions.first { center.answer(question, .allow) }
+        check("yes: it finishes", await until { state(first)?.state == .done })
+        check("yes: the file is there", files.fileExists(atPath: work.appendingPathComponent("made.txt").path))
+        check("the result shows once", state(first)?.result == "Made the file." && state(first)?.steps.map(\.text) == ["Create made.txt"])
+        try? files.removeItem(at: work.appendingPathComponent("made.txt"))
+
+        // Reply in the same conversation; the text starts like an option.
+        let reply = "--help 'me'"
+        check("a reply is sent", first.map { center.reply($0, reply) } ?? false)
+        check("the reply is answered", await until { state(first)?.state == .done })
+        check("the reply arrives as written", state(first)?.result == "You said: \(reply)" && state(first)?.steps.contains { $0.kind == .you } == true)
+
+        // No
+        let second = start("make a file")
+        _ = await until { !center.questions.isEmpty }
+        if let question = center.questions.first { center.answer(question, .deny) }
+        check("no: it finishes", await until { state(second)?.state == .done })
+        check("no: nothing was made", !files.fileExists(atPath: work.appendingPathComponent("made.txt").path) && state(second)?.result == "You said no, so I left it.")
+
+        // Stopping, also while it waits for an answer
+        let third = start("make a file")
+        _ = await until { !center.questions.isEmpty }
+        if let third = third { center.stop(third) }
+        check("stopping takes its question away", state(third)?.state == .stopped && center.questions.isEmpty)
+        let fourth = start("hang")
+        _ = await until { state(fourth)?.session != nil }
+        if let fourth = fourth { center.stop(fourth) }
+        await wait(4)
+        let left = Shell.run("/usr/bin/pgrep", ["-f", bin.appendingPathComponent("claude").path]).output
+        check("stopped tasks leave nothing running", state(fourth)?.state == .stopped && left.isEmpty)
+        check("nor any question files", ((try? files.contentsOfDirectory(atPath: ClaudeRun.runsFolder.path)) ?? []).isEmpty)
+
+        // Things going wrong
+        let fifth = start("signed out")
+        check("signed out: says so and offers to sign in", await until { state(fifth)?.state == .failed } && state(fifth)?.needsSignIn == true)
+        let sixth = start("crash")
+        check("a crash shows its message", await until { state(sixth)?.state == .failed } && state(sixth)?.result.contains("it broke") == true)
+
+        // Codex
+        let seventh = start("change a", .codex)
+        check("Codex: asks before a change", await until { center.questions.first?.wants == "change a.txt" })
+        check("Codex: shows the change", center.questions.first?.detail.contains("+hello") == true)
+        if let question = center.questions.first { center.answer(question, .allow) }
+        check("Codex: finishes", await until { state(seventh)?.state == .done })
+        check("Codex: result and step", state(seventh)?.result == "Changed it." && state(seventh)?.steps.map(\.text) == ["Changed a.txt"])
+
+        // Sessions started elsewhere
+        center.refreshOthers()
+        check("lists other sessions that need you", await until { center.others.first?.state == .waiting && center.others.first?.folderName == "site" })
+
+        for task in center.tasks { center.remove(task.id) }
+        await agentPictures()
+        try? files.removeItem(at: base)
+        print("agent-check failures: \(failures)")
+    }
+
+    private static func agentPictures() async {
+        let center = AgentCenter.shared
+        func ago(_ minutes: Double) -> Date { Date().addingTimeInterval(-minutes * 60) }
+        var one = AgentTask(agent: .claude, mode: .ask, prompt: "Fix the failing login test and tell me what was wrong", folder: "/Users/you/Projects/storefront", session: "a")
+        one.started = ago(3)
+        for text in ["Run the login tests", "Read LoginTests.swift", "Read SessionStore.swift", "Changed SessionStore.swift"] { one.add(.tool, text) }
+        var two = AgentTask(agent: .codex, mode: .edit, prompt: "Add a dark mode to the settings page", folder: "/Users/you/Projects/website", session: "b")
+        two.started = ago(6)
+        for text in ["npm run lint", "Changed settings.css"] { two.add(.tool, text) }
+        var three = AgentTask(agent: .claude, mode: .plan, prompt: "How would you split up the checkout page?", folder: "/Users/you/Projects/storefront", session: "c")
+        three.state = .done
+        three.started = ago(30)
+        three.ended = ago(27)
+        three.add(.tool, "Read Checkout.tsx")
+        three.add(.tool, "Searched for useCart")
+        three.result = "I'd make **three parts**: the basket, the address form and the payment step. `useCart` moves up one level so all three share it.\n\nThe tests keep working without changes."
+        let ask = AgentQuestion(id: "q", task: one.id, agent: .claude, wants: "run a command", detail: "swift test --filter LoginTests", reason: "Run the login tests again", isEdit: false)
+        let edit = AgentQuestion(id: "r", task: two.id, agent: .codex, wants: "change settings.css",
+                                 detail: "/Users/you/Projects/website/settings.css\n\n@@ -1,2 +1,5 @@\n :root { --page: #fff; }\n+@media (prefers-color-scheme: dark) {\n+  :root { --page: #14171c; }\n+}", reason: "", isEdit: true)
+        let elsewhere = [OtherSession(id: "x", name: "docs-site", folder: "/Users/you/Projects/docs", state: .waiting, waitingFor: "permission prompt", pid: nil, attach: nil),
+                         OtherSession(id: "y", name: "", folder: "/Users/you/Projects/api", state: .working, waitingFor: "", pid: nil, attach: nil)]
+        center.folder = "/Users/you/Projects/storefront"
+        center.agent = .claude
+        center.mode = .ask
+
+        center.showSample(tasks: [], questions: [], others: [], open: nil)
+        await agentShot("empty", .darkGlass)
+        center.showSample(tasks: [one, two, three], questions: [], others: elsewhere, open: one.id)
+        await agentShot("working", .darkGlass)
+        await agentTiles("working")
+        center.showSample(tasks: [one, two, three], questions: [ask, edit], others: [], open: one.id)
+        await agentShot("asking", .darkGlass)
+        await agentShot("asking", .clearGlass)
+        await agentTiles("asking")
+        center.showSample(tasks: [three, two], questions: [], others: elsewhere, open: three.id)
+        await agentShot("done", .darkGlass)
+        await agentShot("done", .clearGlass)
+        await agentTiles("done")
+        center.useFound(AgentFinder.Found())
+        center.showSample(tasks: [], questions: [], others: [], open: nil)
+        await agentShot("missing", .darkGlass)
+        await agentTiles("idle")
+        center.folder = ""
+    }
+
+    private static func agentShot(_ name: String, _ theme: HarborThemeID) async {
+        let size = WidgetKind.agents.popoverSize
+        await shoot("agents-\(name)-\(theme.isLight ? "light" : "dark")", PopoverController.themed(AgentsDetail(), size: size, theme: theme), look: HarborTheme.appearance(theme))
+    }
+
+    private static func agentTiles(_ name: String) async {
+        await shoot("agents-tiles-\(name)", AgentTileSheet(), look: nil)
+    }
+}
+
+private struct AgentTileSheet: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach([HarborThemeID.darkGlass, .contrast, .frostedBlue, .clearGlass], id: \.self) { theme in
+                HStack(spacing: 10) {
+                    WidgetTile(kind: .agents, size: .small, tile: 64, slot: 0, themeOverride: theme).frame(width: 64, height: 64)
+                    WidgetTile(kind: .agents, size: .medium, tile: 64, slot: 0, themeOverride: theme).frame(width: 134, height: 64)
+                    WidgetTile(kind: .agents, size: .wide, tile: 64, slot: 0, themeOverride: theme).frame(width: 204, height: 64)
+                }
+            }
+            WidgetArt(kind: .agents, side: 160)
+        }
+        .padding(16)
+        .background(Color(white: 0.45))
+    }
+}
+#endif
