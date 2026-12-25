@@ -24,8 +24,12 @@ final class MadeStyles: ObservableObject {
     }
 
     nonisolated static func options(_ kind: WidgetKind, _ size: WidgetSize?) -> [WidgetStyleOption] {
-        MadeOptions.styles.filter { $0.widget == kind.rawValue && (size.map { s in $0.drawings[s.rawValue] != nil } ?? true) }
-            .map { WidgetStyleOption(id: $0.id, title: $0.name) }
+        let fitting = MadeOptions.styles.filter { style in
+            guard style.widget == kind.rawValue else { return false }
+            guard let size = size else { return true }
+            return style.drawings[size.rawValue] != nil
+        }
+        return fitting.map { WidgetStyleOption(id: $0.id, title: $0.name) }
     }
 
     func style(_ id: String) -> MadeStyle? { all.first { $0.id == id } }
