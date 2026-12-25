@@ -36,6 +36,10 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.22
+1. The Agents panel is only as tall as its content. Open and close a task, or start one: the panel grows and shrinks with it, up to its old full height, and then the list scrolls.
+2. Pulled out onto the desktop, its top edge stays where it is while it changes.
+
 ## LagoonDock 1.21
 1. If Claude Code's sign-in has run out, a task in Agents says so: **Sign In…** opens Terminal and your browser, **Try Again** asks the same thing again. This sign-in is separate from the Claude app's.
 2. In the Agents panel, click the folder: under **In Claude's Cloud** choose a GitHub repository (your own are listed when the GitHub widget is connected; **Other Repository…** takes any). Type a task and press **Open in Claude**. claude.ai/code opens with both filled in: choose the environment and send it.

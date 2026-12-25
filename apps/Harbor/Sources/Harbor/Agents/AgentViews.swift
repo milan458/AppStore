@@ -136,32 +136,47 @@ struct AgentsTile: View {
 struct AgentsDetail: View {
     @ObservedObject private var center = AgentCenter.shared
     @FocusState private var typing: Bool
+    /// How tall the two parts would like to be.
+    @State private var top: CGFloat = 0
+    @State private var list: CGFloat = 0
+
+    private func fit() {
+        guard top > 0, list > 0 else { return }
+        PanelFit.shared.ask(top + list + 10 + 14 * 2)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            WidgetHeader(kind: .agents) {
-                Menu {
-                    Toggle("Notify Me", isOn: $center.notify)
-                    Button("Clear Finished Tasks") { center.clearFinished() }
-                    Button("Look for Claude and Codex Again") { center.find(again: true) }
-                    Divider()
-                    Button("Agent Settings…") {
-                        PopoverController.shared.close()
-                        AppDelegate.shared?.settingsModel.widget = .agents
-                        AppDelegate.shared?.showSettings(section: .widgets, dockID: nil)
+            VStack(alignment: .leading, spacing: 10) {
+                WidgetHeader(kind: .agents) {
+                    Menu {
+                        Toggle("Notify Me", isOn: $center.notify)
+                        Button("Clear Finished Tasks") { center.clearFinished() }
+                        Button("Look for Claude and Codex Again") { center.find(again: true) }
+                        Divider()
+                        Button("Agent Settings…") {
+                            PopoverController.shared.close()
+                            AppDelegate.shared?.settingsModel.widget = .agents
+                            AppDelegate.shared?.showSettings(section: .widgets, dockID: nil)
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
                     }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("More")
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("More")
+                if let found = center.found, found.paths.isEmpty {
+                    AgentsMissing()
+                } else {
+                    compose
+                }
             }
-            if let found = center.found, found.paths.isEmpty {
-                AgentsMissing()
-            } else {
-                compose
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+                top = height
+                fit()
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -178,6 +193,10 @@ struct AgentsDetail: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 4)
                     }
+                }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+                    list = height
+                    fit()
                 }
             }
         }

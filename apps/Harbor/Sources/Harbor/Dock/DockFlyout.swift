@@ -106,13 +106,15 @@ struct DockFlyoutView: View {
 private struct FlyoutPageView: View, Equatable {
     let page: DockFlyoutModel.Page
     nonisolated let id: Int
+    nonisolated let size: CGSize
 
     init(page: DockFlyoutModel.Page) {
         self.page = page
         self.id = page.id
+        self.size = page.size
     }
 
-    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.id == b.id }
+    nonisolated static func == (a: FlyoutPageView, b: FlyoutPageView) -> Bool { a.id == b.id && a.size == b.size }
 
     var body: some View {
         page.view.frame(width: page.size.width, height: page.size.height, alignment: .top)
@@ -174,6 +176,10 @@ final class DockFlyout {
     private var tileRect = NSRect.zero
     private var targetRect = NSRect.zero
     private var gap: CGFloat = 8
+    /// Where a panel of another size would go; set while the Agents panel is open, which changes size.
+    private var place: ((CGFloat) -> NSRect)?
+    /// Where the panel was before it shrank away from under the pointer.
+    private var held: NSRect?
     /// The dock whose surface the panel is part of; nil while it floats.
     private weak var joinedDock: DockViewModel?
     private var minX = LiquidSpring(), maxX = LiquidSpring(), minY = LiquidSpring(), maxY = LiquidSpring()
@@ -256,6 +262,16 @@ final class DockFlyout {
             gap = 8 + overflow
             target = DockFlyout.place(size: size, tile: tile, side: side, gap: gap, screen: screen, visible: visible)
         }
+        let settledGap = gap, inset = pull + bandRadius * 0.6
+        place = nil
+        held = nil
+        if key == "detail", (view as? WidgetDetailView)?.kind == .agents {
+            place = { height in
+                let r = DockFlyout.place(size: CGSize(width: size.width, height: height), tile: tile, side: side, gap: settledGap, screen: screen, visible: visible)
+                guard joins, let band = band else { return r }
+                return DockFlyout.along(band, r, side: side, inset: inset)
+            }
+        }
         // Carry on from wherever the liquid is now, even if it was on its way back in.
         let morph = model.page != nil && screenFrame == screen && owner === controller
             && (joinedDock != nil) == joins && (isOpen || joins)
@@ -308,13 +324,39 @@ final class DockFlyout {
                 MainActor.assumeIsolated {
                     guard let self = self, self.generation == current, self.isOpen else { return }
                     withAnimation(HarborMotion.ease(joins && !calm ? 0.2 : 0.12)) { self.model.visible = true }
-                    self.flow(to: target, opening: true, calm: calm)
+                    // Not `target`: the content may have asked for another height since.
+                    self.flow(to: self.targetRect, opening: true, calm: calm)
                 }
             }
         }
         installMonitors()
         PopoverController.shared.installEscapeMonitors()
         if pin { takeKeyboard(activate: activate) }
+    }
+
+    /// The Agents panel has more or less in it than before.
+    func fitAgents() {
+        guard isOpen, let place = place, let page = model.page else { return }
+        let new = place(PanelFit.shared.height)
+        guard new != targetRect else { return }
+        if targetRect.contains(NSEvent.mouseLocation), !new.contains(NSEvent.mouseLocation) { held = targetRect }
+        targetRect = new
+        model.page = DockFlyoutModel.Page(id: page.id, size: new.size, view: page.view)
+        // Still waiting to open: it opens at the new size.
+        guard model.visible else {
+            if HarborMotion.reduced { jump(to: new) }
+            return
+        }
+        if HarborMotion.reduced {
+            jump(to: new)
+            return
+        }
+        let r = local(new)
+        minX.aim(at: r.minX, response: 0.3, damping: 1)
+        maxX.aim(at: r.maxX, response: 0.3, damping: 1)
+        minY.aim(at: r.minY, response: 0.3, damping: 1)
+        maxY.aim(at: r.maxY, response: 0.3, damping: 1)
+        if let view = panel?.contentView { ticker.start(in: view) }
     }
 
     // MARK: Liquid
@@ -577,7 +619,8 @@ final class DockFlyout {
 
         // The margin bridges the gap between the tile and the panel.
         let reach = targetRect.insetBy(dx: -(gap + 8), dy: -(gap + 8)).contains(mouse)
-        if reach || owner.model.hoveredID == itemID || isBusy {
+        if let old = held, over || !old.contains(mouse) { held = nil }
+        if reach || held != nil || owner.model.hoveredID == itemID || isBusy {
             lastInside = now
         } else if now.timeIntervalSince(lastInside) > DockFlyout.closeDelay {
             PopoverController.shared.close()

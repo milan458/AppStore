@@ -8,6 +8,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
 
     private var popover: NSPopover?
     private var popoverOwnerID: UUID?
+    private var showsAgents = false
     /// The dock whose popover or hover panel is open.
     var ownerDockID: UUID? { DockFlyout.shared.ownerDockID ?? popoverOwnerID }
     private var monitor: Any?
@@ -26,7 +27,9 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         // v1.3: popovers use the theme's panel colour (#16171B on Dark Glass) with a 1 px
         // hairline, tabular digits throughout, and the theme's light or dark appearance.
         let theme = HarborStore.shared.state.widgets.theme
-        let host = NSHostingController(rootView: PopoverController.themed(view, size: size, theme: theme))
+        let agents = (view as? WidgetDetailView)?.kind == .agents
+        showsAgents = agents
+        let host = NSHostingController(rootView: PopoverController.themed(view, size: size, theme: theme, fits: agents))
         p.appearance = HarborTheme.appearance(theme)
         p.contentViewController = host
         p.contentSize = NSSize(width: size.width, height: size.height)
@@ -55,11 +58,17 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// The Agents panel has more or less in it than before.
+    func fitAgents() {
+        guard showsAgents, let p = popover, p.isShown else { return }
+        p.contentSize = NSSize(width: PanelFit.width, height: PanelFit.shared.height)
+    }
+
     /// The panel every popover's content sits on.
-    static func themed<V: View>(_ view: V, size: CGSize, theme: HarborThemeID) -> some View {
+    static func themed<V: View>(_ view: V, size: CGSize, theme: HarborThemeID, fits: Bool = false) -> some View {
         view
             .monospacedDigit()
-            .frame(width: size.width, height: size.height, alignment: .top)
+            .modifier(PanelFrame(size: size, fits: fits))
             .background(HarborTheme.panelBackground(theme))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(HarborTheme.panelBorder(theme), lineWidth: 1)
@@ -132,5 +141,21 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
         popover = nil
         popoverOwnerID = nil
+    }
+}
+
+/// A panel's size: fixed, or that of the Agents panel's content.
+private struct PanelFrame: ViewModifier {
+    @ObservedObject private var fit = PanelFit.shared
+    let size: CGSize
+    let fits: Bool
+
+    init(size: CGSize, fits: Bool) {
+        self.size = size
+        self.fits = fits
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(width: size.width, height: fits ? fit.height : size.height, alignment: .top)
     }
 }

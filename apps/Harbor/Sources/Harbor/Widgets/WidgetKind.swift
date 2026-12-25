@@ -186,6 +186,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .stopwatch: return CGSize(width: 280, height: 360)
         case .stocks: return CGSize(width: 340, height: 420)
         case .github: return CGSize(width: 380, height: 540)
+        case .agents: return CGSize(width: PanelFit.width, height: PanelFit.shared.height)
         default: return extraMeta?.size ?? CGSize(width: 320, height: 360)
         }
     }

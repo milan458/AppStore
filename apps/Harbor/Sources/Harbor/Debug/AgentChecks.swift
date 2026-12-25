@@ -303,6 +303,14 @@ extension SnapshotRenderer {
     }
 
     private static func agentShot(_ name: String, _ theme: HarborThemeID) async {
+        // Shown once first, so that it can say how tall it is.
+        let probe = NSWindow(contentRect: NSRect(x: 0, y: 0, width: PanelFit.width, height: PanelFit.tallest), styleMask: [.borderless], backing: .buffered, defer: false)
+        probe.isReleasedWhenClosed = false
+        probe.contentView = NSHostingView(rootView: AgentsDetail().frame(width: PanelFit.width, height: PanelFit.tallest))
+        probe.orderFrontRegardless()
+        await wait(0.4)
+        probe.orderOut(nil)
+        print("agent-check info \(name): the panel is \(Int(PanelFit.shared.height)) points tall")
         let size = WidgetKind.agents.popoverSize
         await shoot("agents-\(name)-\(theme.isLight ? "light" : "dark")", PopoverController.themed(AgentsDetail(), size: size, theme: theme), look: HarborTheme.appearance(theme))
     }

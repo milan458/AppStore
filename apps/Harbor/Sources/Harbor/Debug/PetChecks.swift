@@ -121,6 +121,60 @@ extension SnapshotRenderer {
         await shootScreen("pet-6-home")
         _ = await finish(film, within: 30)
 
+        // The Agents panel is as tall as what is in it, and stays on the dock while that changes.
+        let agentsTile = dock.items[3].id.uuidString
+        let flyout = DockFlyout.shared
+        func fits() -> Bool { flyout.debugTarget.height == PanelFit.shared.height && abs(flyout.debugTarget.minY - controller.bandOnScreen.maxY) < 1.5 }
+        center.showSample(tasks: [finished], questions: [], others: [], open: nil)
+        _ = controller.openWidget(.agents)
+        await wait(1.6)
+        let short = flyout.debugTarget
+        check("fit: a short list makes a short panel (\(Int(short.height)))", flyout.isShowing(agentsTile, for: controller) && fits() && short.height < 340)
+        await shootScreen("fit-1-short")
+        center.open = finished.id
+        await wait(1.2)
+        check("fit: it grows for an open task (\(Int(flyout.debugTarget.height)))", fits() && flyout.debugTarget.height > short.height + 20)
+        await shootScreen("fit-2-open")
+        center.showSample(tasks: (0..<14).map { i in
+            var t = finished
+            t.id = UUID()
+            t.prompt = "Task number \(i + 1)"
+            return t
+        }, questions: [], others: [], open: nil)
+        await wait(1.2)
+        check("fit: a long list stops at the full height", fits() && flyout.debugTarget.height == PanelFit.tallest)
+        await shootScreen("fit-3-long")
+        center.showSample(tasks: [finished], questions: [], others: [], open: nil)
+        await wait(1.2)
+        check("fit: and shrinks again", flyout.debugTarget == short && flyout.debugJoined)
+        await shootScreen("fit-4-short-again")
+        PopoverController.shared.close()
+        await wait(1.2)
+        store.state.settings.widgetHoverPanels = false
+        _ = controller.openWidget(.agents)
+        await wait(1)
+        center.open = finished.id
+        await wait(1)
+        check("fit: also with panels that open on a click", PopoverController.shared.isPopoverShown && PanelFit.shared.height > short.height + 20)
+        await shootScreen("fit-5-popover")
+        PopoverController.shared.close()
+        store.state.settings.widgetHoverPanels = true
+        // Pulled out: the top edge stays.
+        center.open = nil
+        var loose = FloatingWidget(item: dock.items[3], dockID: dock.id, displayID: screen.harborID, x: Double(screen.frame.width / 2), y: Double(screen.frame.height / 2))
+        loose.expanded = true
+        store.state.floating = [loose]
+        await wait(1.2)
+        let up = PulledWidgets.shared.debugFrame(loose.id)
+        center.open = finished.id
+        await wait(1.2)
+        let down = PulledWidgets.shared.debugFrame(loose.id)
+        check("fit: on the desktop the top edge stays", up != nil && abs((up?.maxY ?? 0) - (down?.maxY ?? 9)) < 1.5 && (down?.height ?? 0) > (up?.height ?? 0) + 20)
+        await shootScreen("fit-6-desktop")
+        store.state.floating = []
+        center.showSample(tasks: [], questions: [], others: [], open: nil)
+        await wait(0.8)
+
         // The jump, slowly.
         HarborMotion.speed = 0.12
         show([task])

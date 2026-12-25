@@ -88,6 +88,7 @@ enum PulledSize {
 
 struct PulledCardView: View {
     @ObservedObject var model: PulledCardModel
+    @ObservedObject var fit = PanelFit.shared
 
     var body: some View {
         let card = model.card
@@ -403,6 +404,12 @@ final class PulledWidgets {
             card.expanded.toggle()
             card.y += Double((PulledSize.size(card).height - before) / 2)
         }
+    }
+
+    /// An open Agents panel keeps its top edge where it is.
+    func agentsGrew(by amount: CGFloat) {
+        let open = HarborStore.shared.state.floating.filter { $0.expanded && $0.item.widget == .agents }
+        for saved in open { change(saved.id) { $0.y += Double(amount / 2) } }
     }
 
     func putBack(_ id: UUID) {
