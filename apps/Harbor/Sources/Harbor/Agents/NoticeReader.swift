@@ -18,6 +18,12 @@ final class NoticeReader {
 
     #if DEBUG
     var debugAnyApp = false
+    var debugEvents = 0
+    var debugState: String {
+        let list = NoticeReader.children(AXUIElementCreateApplication(pid))
+        return "listening \(observer != nil), \(debugEvents) events, \(told.count) told, \(WindowAX.windows(pid: pid).count) windows, \(list.count) children, up now: "
+            + banners().map { WindowAX.string($0.element, kAXDescriptionAttribute) }.joined(separator: " | ")
+    }
     #endif
 
     /// Called again and again: Notification Center can start late or start over.
@@ -54,6 +60,9 @@ final class NoticeReader {
 
     /// One banner sets off many of these, and its words come a moment after its window.
     private func changed() {
+        #if DEBUG
+        debugEvents += 1
+        #endif
         guard !due else { return }
         due = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.look() }
@@ -99,7 +108,10 @@ final class NoticeReader {
             }
             for child in NoticeReader.children(element) { walk(child, depth + 1) }
         }
-        for window in WindowAX.windows(pid: pid) { walk(window, 0) }
+        // Its list of windows can leave out the one with the banners; its children don't.
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        for window in NoticeReader.children(app) where WindowAX.string(window, kAXRoleAttribute) != kAXMenuBarRole { walk(window, 0) }
         return found
     }
 

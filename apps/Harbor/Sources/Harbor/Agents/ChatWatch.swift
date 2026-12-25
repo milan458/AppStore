@@ -145,6 +145,8 @@ final class ChatWatch: ObservableObject {
         set { reader.debugAnyApp = newValue }
     }
 
+    var debugState: String { reader.debugState }
+
     func showSample(_ list: [ChatNews]) {
         news = list
         cheers = nil

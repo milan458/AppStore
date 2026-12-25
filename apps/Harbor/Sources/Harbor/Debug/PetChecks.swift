@@ -12,17 +12,26 @@ extension SnapshotRenderer {
             return
         }
         HarborStore.shared.state.settings.readsClaudeNotices = true
-        chats.debugAnyApp = true
+        func post(_ title: String, _ body: String) {
+            let post = Process()
+            post.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            post.arguments = ["-e", "display notification \"\(body)\" with title \"\(title)\""]
+            try? post.run()
+        }
+        // An app's first one ever can get lost while macOS sets the app up.
         chats.listen()
-        await wait(0.5)
-        let post = Process()
-        post.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        post.arguments = ["-e", "display notification \"The pull request is ready\" with title \"Tidy the checkout page\""]
-        try? post.run()
+        post("Warm up", "First")
+        await wait(8)
+        print("dock-check info notices: \(chats.debugState)")
+        chats.debugAnyApp = true
+        post("Tidy the checkout page", "The pull request is ready")
+        await wait(1.8)
+        print("dock-check info notices: \(chats.debugState)")
+        await shootScreen("chat-3-banner")
         check("notices: a notification on screen is heard", await until(8) { chats.news.first?.title == "Tidy the checkout page" && chats.news.first?.text == "The pull request is ready" })
         check("notices: and brings out the spider", await until(6) { pet.isOut })
         await wait(1)
-        await shootScreen("chat-3-notice")
+        await shootScreen("chat-4-notice")
         check("notices: heard once", chats.news.count == 1)
         chats.debugAnyApp = false
         HarborStore.shared.state.settings.readsClaudeNotices = false

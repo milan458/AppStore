@@ -317,6 +317,7 @@ extension SnapshotRenderer {
         await agentShot("chats", .darkGlass)
         await agentShot("chats", .clearGlass)
         center.showSample(tasks: [], questions: [], others: [], open: nil)
+        chats.showSample(cloud) // The panel above counted as seeing it.
         await agentTiles("chats-ask")
         chats.showSample([cloud[1]])
         await agentTiles("chats-done")
