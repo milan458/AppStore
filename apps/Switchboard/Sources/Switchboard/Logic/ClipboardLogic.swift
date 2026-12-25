@@ -25,11 +25,14 @@ enum ClipboardRules {
     static let sourceType = "org.nspasteboard.source"
 
     /// Password managers excluded by default, in case one of them doesn't mark its copies.
-    static let defaultExcludedApps: [String] = [
-        "com.apple.Passwords", "com.apple.keychainaccess", "com.1password.1password", "com.agilebits.onepassword7",
-        "com.bitwarden.desktop", "org.keepassxc.keepassxc", "com.dashlane.dashlanephonefinal", "com.lastpass.LastPass",
-        "in.sinew.Enpass-Desktop", "me.proton.pass.electron"
+    static let passwordManagers: [(id: String, name: String)] = [
+        ("com.apple.Passwords", "Passwords"), ("com.apple.keychainaccess", "Keychain Access"),
+        ("com.1password.1password", "1Password"), ("com.agilebits.onepassword7", "1Password 7"),
+        ("com.bitwarden.desktop", "Bitwarden"), ("org.keepassxc.keepassxc", "KeePassXC"),
+        ("com.dashlane.dashlanephonefinal", "Dashlane"), ("com.lastpass.LastPass", "LastPass"),
+        ("in.sinew.Enpass-Desktop", "Enpass"), ("me.proton.pass.electron", "Proton Pass")
     ]
+    static let defaultExcludedApps: [String] = passwordManagers.map { $0.id }
 
     static let maxTextLength = 200_000
 

@@ -95,8 +95,9 @@ struct ClipboardPage: View {
                 Section("Never remember copies from") {
                     ForEach(s.wrappedValue.excludedApps, id: \.self) { id in
                         HStack {
-                            Text(ProfileEditor.appName(for: id))
-                            if ProfileEditor.appName(for: id) == id { Text("not installed").font(.caption).foregroundStyle(.tertiary) }
+                            let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil
+                            Text(found ? ProfileEditor.appName(for: id) : (ClipboardRules.passwordManagers.first(where: { $0.id == id })?.name ?? id))
+                            if !found { Text("not installed").font(.caption).foregroundStyle(.tertiary) }
                             Spacer()
                             Button { s.wrappedValue.excludedApps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
                                 .buttonStyle(.borderless)
