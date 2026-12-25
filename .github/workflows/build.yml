@@ -70,6 +70,16 @@ jobs:
           swift build -c release --arch arm64 --arch x86_64 2>&1 | tee ../../build.log
         continue-on-error: true
 
+      # Only for apps that have an apps/<App>/Tests folder.
+      - name: Test
+        id: test
+        if: steps.build.outcome == 'success' && hashFiles(format('apps/{0}/Tests/**', matrix.app)) != ''
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee -a ../../build.log
+        continue-on-error: true
+
       - name: Bundle .app
         id: bundle
         if: steps.build.outcome == 'success'
@@ -79,7 +89,7 @@ jobs:
         continue-on-error: true
 
       - name: Publish prerelease
-        if: steps.bundle.outcome == 'success'
+        if: steps.bundle.outcome == 'success' && steps.test.outcome != 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -95,6 +105,7 @@ jobs:
         run: |
           status="FAILED"
           [ "${{ steps.build.outcome }}" == "success" ] && [ "${{ steps.bundle.outcome }}" == "success" ] && status="PASSED"
+          [ "${{ steps.test.outcome }}" == "failure" ] && status="FAILED"
           {
             echo "# ${{ matrix.app }}${{ needs.plan.outputs.suffix }}: $status"
             echo "branch: ${GITHUB_REF#refs/heads/}"
