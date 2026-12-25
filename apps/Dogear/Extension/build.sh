@@ -17,6 +17,15 @@ m = json.load(open(p))
 del m["key"]
 if kind == "safari":
     del m["minimum_chrome_version"]
+    # Safari doesn't support modules in background scripts: join the three files into a plain one.
+    import os, re
+    d = os.path.dirname(p)
+    code = "".join(open(os.path.join(d, f)).read() for f in ("bridge.js", "selection.js", "background.js"))
+    code = re.sub(r"^import .*?;\n", "", code, flags=re.M)
+    code = re.sub(r"^export ", "", code, flags=re.M)
+    assert "import " not in code and "\nexport" not in code
+    open(os.path.join(d, "background.js"), "w").write("(() => {\n" + code + "})();\n")
+    m["background"] = {"scripts": ["background.js"], "persistent": False}
 json.dump(m, open(p, "w"), indent=2)
 P
     if [ "$KIND" = store ]; then

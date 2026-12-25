@@ -21,6 +21,9 @@ one = {"v": 1, "action": "save", "url": "https://helper.example/one", "title": "
 r, took = call(one)
 assert r["ok"] and r["isNew"] and r["bookmark"]["tags"] == ["ci"], r
 print(f"helper: saved through the running app in {took * 1000:.0f} ms")
+times = [call({"v": 1, "action": "status"})[1] for _ in range(5)]
+print("helper: later answers in ms:", [round(t * 1000) for t in times])
+assert max(times) < 0.55, "Dogear doesn't notice messages by itself"
 r, _ = call({"v": 1, "action": "status", "url": "http://www.helper.example/one/?utm_source=x"})
 assert r["bookmark"]["title"] == "One", r
 r, _ = call({"v": 1, "action": "highlight", "url": one["url"], "text": "some words", "prefix": "a ", "suffix": " b"})
