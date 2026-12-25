@@ -163,13 +163,15 @@ extension SnapshotRenderer {
         center.open = nil
         var loose = FloatingWidget(item: dock.items[3], dockID: dock.id, displayID: screen.harborID, x: Double(screen.frame.width / 2), y: Double(screen.frame.height / 2))
         loose.expanded = true
+        // The test's wallpaper is an ordinary window, so it would hide what rests on the desktop.
+        loose.above = true
         store.state.floating = [loose]
         await wait(1.2)
         let up = PulledWidgets.shared.debugFrame(loose.id)
         center.open = finished.id
         await wait(1.2)
         let down = PulledWidgets.shared.debugFrame(loose.id)
-        check("fit: on the desktop the top edge stays", up != nil && abs((up?.maxY ?? 0) - (down?.maxY ?? 9)) < 1.5 && (down?.height ?? 0) > (up?.height ?? 0) + 20)
+        check("fit: on the desktop the top edge stays", PulledWidgets.shared.debugSeen(loose.id) && up != nil && abs((up?.maxY ?? 0) - (down?.maxY ?? 9)) < 1.5 && (down?.height ?? 0) > (up?.height ?? 0) + 20)
         await shootScreen("fit-6-desktop")
         store.state.floating = []
         center.showSample(tasks: [], questions: [], others: [], open: nil)
