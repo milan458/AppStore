@@ -155,7 +155,7 @@ Everything new is off until you turn it on. After the first launch of 1.2, `conf
 
 **Dogear**
 83. With Dogear installed, type part of a bookmark title in the search panel → listed; Return opens it. Trashed bookmarks don't appear. *Dogear Bookmarks* lists only bookmarks.
-84. Menu → *Add → Work Mode…* → a collection and a profile → running it switches the profile and opens the bookmarks. **Needs a Dogear newer than 1.1.**
+84. Menu → *Add → Work Mode…* → a collection and a profile → running it switches the profile and opens the bookmarks. **Needs Dogear 1.2 or later (test build `nightly-Dogear--features`).**
 
 ## Known gaps / risks
 

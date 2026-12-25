@@ -10,6 +10,8 @@ binary = app / "Contents/MacOS/Switchboard"
 support = pathlib.Path.home() / "Library/Application Support/com.inertiaprojects.switchboard"
 work = pathlib.Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "switchboard-smoke"
 watched, shared, marks = work / "watched", work / "shared", work / "marks"
+if support.exists():   # left by the unit tests
+    support.rename(support.with_name(f"switchboard-before-smoke-{int(time.time())}"))
 for d in (support, watched, shared, marks):
     d.mkdir(parents=True, exist_ok=True)
 

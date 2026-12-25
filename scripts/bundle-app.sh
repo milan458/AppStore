@@ -3,6 +3,8 @@
 # Usage: scripts/bundle-app.sh <AppDir>   (run from repo root, after swift build -c release)
 # Expects apps/<AppDir>/Support/Info.plist; optional Support/AppIcon.icns,
 # Support/<AppDir>.entitlements, and SwiftPM resource bundles.
+# Optional hooks, called with the .app path: Support/bundle-extras.sh (before signing; may add and sign
+# app extensions in Contents/PlugIns) and Support/verify-bundle.sh (after signing, only when CI is set).
 set -euo pipefail
 
 APP="$1"
@@ -21,10 +23,16 @@ cp Support/Info.plist "$OUT/Contents/Info.plist"
 [ -f Support/AppIcon.icns ] && cp Support/AppIcon.icns "$OUT/Contents/Resources/"
 for b in "$BIN_DIR"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$OUT/Contents/Resources/"; done
 
+[ -f Support/bundle-extras.sh ] && BIN_DIR="$BIN_DIR" bash Support/bundle-extras.sh "$OUT"
+
 ENT=()
 [ -f "Support/$APP.entitlements" ] && ENT=(--entitlements "Support/$APP.entitlements")
-codesign --force --deep --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
+# --deep would re-sign extensions with the app's entitlements, so bundles that contain any are signed without it.
+DEEP=(--deep)
+[ -d "$OUT/Contents/PlugIns" ] && DEEP=()
+codesign --force ${DEEP[@]+"${DEEP[@]}"} --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
 codesign --verify --verbose "$OUT"
+[ -n "${CI:-}" ] && [ -f Support/verify-bundle.sh ] && bash Support/verify-bundle.sh "$OUT"
 
 cd "$ROOT/dist"
 rm -f "$APP.zip"

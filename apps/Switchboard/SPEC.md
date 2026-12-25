@@ -143,7 +143,7 @@ Everything that reads personal data or lets something in is off until the user t
 | **Assistant server (MCP)** | `127.0.0.1` only, bearer key (`assistant-key`, 0600), plus `Switchboard --mcp-stdio` for assistants that start servers themselves | See 6.1. |
 | **Folder sync** | One file per Mac, record-level merge | See 6.2. |
 | **Dogear bookmarks** in the search panel | Reads `library.json` by Dogear SPEC 7.3, never writes | Live http(s) bookmarks only; nothing if Dogear isn't installed. |
-| **Work mode** | Steps *Switch Profile* and *Open Dogear Collection* (`dogear://collection/<UUID>[/open]`), with a one-sheet builder | Needs a Dogear newer than 1.1. |
+| **Work mode** | Steps *Switch Profile* and *Open Dogear Collection* (`dogear://collection/<UUID>[/open]`), with a one-sheet builder | Needs Dogear 1.2 or later (test build `nightly-Dogear--features`). |
 
 ### 6.1 Assistant server
 - Speaks MCP 2026-07-28 (stateless) and the older handshake revisions; tools only, plain JSON. Requests with an `Origin` header (web pages) or a foreign `Host` are refused before anything else is read.
