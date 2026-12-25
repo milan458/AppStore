@@ -21,7 +21,8 @@ struct CloudChat: Equatable {
 enum CloudList {
     /// Rows look like "[running]  ·  Fix the login test  ·  cloud". Chats on a computer have no "cloud".
     static func parse(_ text: String) -> [CloudChat] {
-        text.split(whereSeparator: \.isNewline).compactMap { line in
+        // The answer sits between two marks, on the first and the last line.
+        text.replacingOccurrences(of: "</?local-command-stdout>", with: "", options: .regularExpression).split(whereSeparator: \.isNewline).compactMap { line in
             let parts = line.components(separatedBy: "·").map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count >= 3, let first = parts.first, first.hasPrefix("["), first.hasSuffix("]"),
                   let mark = parts.lastIndex(of: "cloud"), mark >= 2 else { return nil }

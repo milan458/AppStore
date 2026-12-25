@@ -389,7 +389,7 @@ struct AgentsDetail: View {
                 Button("Open Terminal") { center.connectInTerminal() }
             }
         case .failed:
-            cloudRow("exclamationmark.triangle", "Couldn't list your cloud chats", "Claude Code may have a question for you in Terminal") {
+            cloudRow("exclamationmark.triangle", "Can't list cloud chats", "Claude Code may have a question for you in Terminal") {
                 Button("Open Terminal") { center.connectInTerminal() }
                 Button("Try Again") { cloud.retry() }
             }

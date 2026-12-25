@@ -291,7 +291,7 @@ extension SnapshotRenderer {
         let cloudBegan = Date()
         check("cloud list: names the ones at work", await cloudLooked(45) { cloudWatch.state == .on } && cloudWatch.working.map(\.name) == ["Fix the login test"]
               && cloudWatch.chats.count == 2 && chats.news.isEmpty)
-        print("agent-check info cloud list: \(cloudWatch.state), \(cloudWatch.chats.count) chats, \(chats.news.count) news after \(Int(-cloudBegan.timeIntervalSinceNow)) s")
+        print("agent-check info cloud list: \(cloudWatch.state), \(cloudWatch.chats.map(\.name)), \(chats.news.count) news after \(Int(-cloudBegan.timeIntervalSinceNow)) s")
         cloudList("needs input")
         check("cloud list: one that asks counts", await cloudLooked(30) { cloudWatch.waiting.count == 1 } && center.waitingCount == 1)
         cloudList("idle")
