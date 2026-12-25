@@ -162,7 +162,7 @@ struct StepEditor: View {
                 Text("Open all its bookmarks").tag(true)
                 Text("Show it in Dogear").tag(false)
             }
-            HelpText("Needs Dogear 1.2 or later.")
+            HelpText("Needs a Dogear version newer than 1.1.")
 
         case .switchProfile:
             Picker("Profile", selection: $step.target) {

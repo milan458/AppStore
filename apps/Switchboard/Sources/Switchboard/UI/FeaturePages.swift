@@ -425,7 +425,7 @@ struct WorkModeSheet: View {
                     ForEach(store.config.profiles) { p in Text(p.name).tag(p.id.uuidString) }
                 }
                 if store.config.profiles.isEmpty { HelpText("Make a profile first (Profiles in the sidebar) to switch menu bar items too.") }
-                HelpText("Opening collections needs Dogear 1.2 or later.")
+                HelpText("Opening collections needs a Dogear version newer than 1.1.")
             }
             HStack {
                 Spacer()

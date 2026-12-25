@@ -36,7 +36,8 @@ def shell(text, **k): return {"id": ident(), "type": "shellScript", "text": text
 def node(title, steps, **k): return {"id": ident(), "kind": "action", "title": title, "steps": steps, "children": [], **k}
 
 hello, onfile = ident(), ident()
-own = {"id": ident(), "name": "Mine", "symbol": "bolt", "nodes": [
+live = lambda mark: {"enabled": True, "script": f'touch "{marks}/{mark}"; echo hi', "interpreter": "zsh", "shellEnvironment": "minimal", "intervalSeconds": 1}
+own = {"id": ident(), "name": "Mine", "symbol": "bolt", "live": live("local-ran"), "nodes": [
     {**node("Hello", [shell("echo from-the-app")]), "id": hello},
     {**node("On file", [shell(f'echo "$SB_TRIGGER_VALUE" > "{marks}/file"')], triggers=[{"id": ident(), "kind": "fileChanged", "enabled": True, "value": str(watched)}]), "id": onfile},
 ]}
@@ -52,7 +53,7 @@ rbar = ident()
 (shared / "switchboard-OTHER.json").write_text(json.dumps({
     "format": "switchboard-sync", "version": 1, "deviceID": "OTHER", "deviceName": "Other Mac", "writtenAt": apple,
     "records": {"order:bars": record([rbar]), f"bar:{rbar}": record({"id": rbar, "name": "Remote", "symbol": "star",
-        "live": {"enabled": True, "script": f'touch "{marks}/remote-ran"; echo hi', "interpreter": "zsh", "shellEnvironment": "minimal", "intervalSeconds": 1}})}}))
+        "live": live("remote-ran")})}}))
 
 log = open(work / "app.log", "w")
 p = subprocess.Popen(["open", "-W", "--stdout", str(work / "out.log"), "--stderr", str(work / "err.log"), str(app)], stdout=log, stderr=log)
@@ -127,8 +128,25 @@ asyncio.run(main())
     text = mine[0].read_text() if mine else ""
     check("synced file holds the menus, no clipboard and no key", hello in text and "ordinary text" not in text and (key not in text))
     time.sleep(4)
-    check("its live script did not run by itself", not (marks / "remote-ran").exists())
+    check("this Mac's live script runs", (marks / "local-ran").exists())
+    check("the other Mac's live script did not run by itself", not (marks / "remote-ran").exists())
     check("app still running", running())
+
+    # The same app the way the signed build runs: hardened runtime plus entitlements.
+    subprocess.run(["pkill", "-x", "Switchboard"])
+    wait(lambda: not running())
+    ent = root / "apps/Switchboard/Support/Switchboard.entitlements"
+    hard = work / "hardened/Switchboard.app"
+    subprocess.run(["ditto", app, hard], check=True)
+    subprocess.run(["codesign", "--force", "--options", "runtime", "--sign", "-", "--entitlements", ent, hard], check=True, capture_output=True)
+    signed = subprocess.run(["codesign", "-d", "--entitlements", "-", "-v", hard], capture_output=True, text=True)
+    signed = signed.stdout + signed.stderr
+    check("hardened runtime with entitlements", "runtime" in signed and all(k in signed for k in ("apple-events", "calendars", "location")), signed)
+    subprocess.Popen(["open", str(hard)])
+    check("hardened app starts and answers", wait(lambda: post(ping, auth)[0] == 200, 30))
+    run = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "run_action", "arguments": {"id": hello}}}
+    check("hardened app runs scripts", "from-the-app" in json.dumps(post(run, auth)[1]))
+    check("held script still held after a restart", not (marks / "remote-ran").exists())
 except Exception as e:
     check("smoke test completed", False, repr(e))
 finally:

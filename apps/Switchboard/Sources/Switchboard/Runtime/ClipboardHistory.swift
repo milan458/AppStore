@@ -42,6 +42,9 @@ final class ClipboardHistory: ObservableObject {
             timer = nil
             entries = []
             loaded = false
+            // Entries kept while recording is off still expire.
+            let kept = (try? FileManager.default.attributesOfItem(atPath: ClipboardHistory.fileURL.path))?[.modificationDate] as? Date
+            if let k = kept, Date().timeIntervalSince(k) > s.maxAgeDays * 86_400 { clearAll() }
         }
     }
 
