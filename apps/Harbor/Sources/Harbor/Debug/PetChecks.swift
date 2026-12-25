@@ -171,6 +171,14 @@ extension SnapshotRenderer {
         check("chats: stays home when switched off", !pet.isOut)
         chats.clear()
         store.state.settings.spiderTellsChats = true
+        // A click on LagoonDock's own notification.
+        center.showSample(tasks: [finished], questions: [], others: [], open: nil)
+        check("notices: opening the app by hand still counts", !NoticeClicks.isRecent)
+        NoticeClicks.clicked(finished.id)
+        check("notices: a click opens the task, not the app", await until(3) { PopoverController.shared.isShown } && center.open == finished.id && NoticeClicks.isRecent)
+        PopoverController.shared.close()
+        center.showSample(tasks: [], questions: [], others: [], open: nil)
+        await wait(0.8)
         await noticeChecks(check)
 
         // The Agents panel is as tall as what is in it, and stays on the dock while that changes.

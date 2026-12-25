@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppDelegate.shared = self
         MainMenu.install()
+        NoticeClicks.shared.start()
         _ = HarborStore.shared
         PresetManager.shared.ensureBackup()
 
@@ -86,7 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showSettings(section: .general, dockID: nil)
+        // A click on a notification can come as this too, just before or after the click itself.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            if !NoticeClicks.isRecent { self?.showSettings(section: .general, dockID: nil) }
+        }
         return true
     }
 

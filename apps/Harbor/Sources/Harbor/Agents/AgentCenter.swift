@@ -244,7 +244,7 @@ final class AgentCenter: ObservableObject {
             runs[id] = nil
             if !isSeen { unread = true }
             if let task = tasks.first(where: { $0.id == id }) {
-                tell(ok ? "\(task.agent.title) finished" : "\(task.agent.title) stopped early", "\(task.title)\n\(task.result)")
+                tell(ok ? "\(task.agent.title) finished" : "\(task.agent.title) stopped early", "\(task.title)\n\(task.result)", id)
             }
         }
     }
@@ -252,7 +252,7 @@ final class AgentCenter: ObservableObject {
     private func asked(_ question: AgentQuestion) {
         questions.append(question)
         open = question.task
-        tell("\(question.agent.title) wants to \(question.wants)", question.detail)
+        tell("\(question.agent.title) wants to \(question.wants)", question.detail, question.task)
     }
 
     func answer(_ question: AgentQuestion, _ answer: AgentAnswer) {
@@ -312,10 +312,10 @@ final class AgentCenter: ObservableObject {
         while tasks.count > 30, let index = tasks.lastIndex(where: { $0.state != .working }) { tasks.remove(at: index) }
     }
 
-    private func tell(_ title: String, _ body: String) {
+    private func tell(_ title: String, _ body: String, _ task: UUID) {
         guard notify, Bundle.main.bundleURL.pathExtension == "app", !PopoverController.shared.isPopoverShown else { return }
         Notifier.requestAuthorization()
-        Notifier.post(title: title, body: String(body.prefix(240)))
+        Notifier.post(title: title, body: String(body.prefix(240)), task: task)
     }
 
     // MARK: Folders

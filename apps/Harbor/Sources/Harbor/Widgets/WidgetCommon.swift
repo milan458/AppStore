@@ -130,13 +130,49 @@ enum Notifier {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    static func post(title: String, body: String, sound: Bool = true) {
+    /// `task` is the agent task it is about: a click opens that one.
+    static func post(title: String, body: String, sound: Bool = true, task: UUID? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         if sound { content.sound = .default }
+        if let task = task { content.userInfo = ["task": task.uuidString] }
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { _ in }
+    }
+}
+
+/// Clicks on LagoonDock's own notifications. Without this macOS treats a click like opening the
+/// app again, which brings up Settings.
+final class NoticeClicks: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NoticeClicks()
+    @MainActor private static var last = Date.distantPast
+    /// The app is only being opened because a notification was clicked.
+    @MainActor static var isRecent: Bool { last.timeIntervalSinceNow > -2 }
+
+    func start() {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let task = (response.notification.request.content.userInfo["task"] as? String).flatMap { UUID(uuidString: $0) }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { NoticeClicks.clicked(task) }
+            completionHandler()
+        }
+    }
+
+    /// An agent's notification opens the Agents panel at its task. The others have said it all.
+    @MainActor static func clicked(_ task: UUID?) {
+        last = Date()
+        if let task = task {
+            AgentCenter.shared.open = task
+            _ = DockManager.shared.openWidget(.agents)
+        } else {
+            NSApp.deactivate()
+        }
     }
 }
 
