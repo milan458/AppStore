@@ -10,13 +10,19 @@
     <key>CFBundleName</key><string>Switchboard</string>
     <key>CFBundleDisplayName</key><string>Switchboard</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.1.0</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>1.2.0</string>
+    <key>CFBundleVersion</key><string>3</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Inertia Projects</string>
     <key>NSAppleEventsUsageDescription</key><string>Switchboard sends Apple Events when you run AppleScript actions or toggle system settings such as Dark Mode.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Switchboard shows your next meeting in the menu bar and opens its call link. Events stay on this Mac.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use your location. Switchboard uses the name to run your Wi-Fi triggers and never reads your location.</string>
+    <key>NSLocationUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use your location. Switchboard uses the name to run your Wi-Fi triggers and never reads your location.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Switchboard opens or watches files on your Desktop when one of your actions uses them.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Switchboard opens or watches files in your Documents folder when one of your actions uses them.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Switchboard opens or watches files in your Downloads folder when one of your actions uses them.</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

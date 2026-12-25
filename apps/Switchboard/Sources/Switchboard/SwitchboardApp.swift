@@ -3,6 +3,8 @@ import AppKit
 @main
 enum SwitchboardMain {
     static func main() {
+        // Started by an AI assistant as a stdio server: only passes messages to the running app.
+        if CommandLine.arguments.contains("--mcp-stdio") { AssistantBridge.run() }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -42,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         ConfigStore.shared.saveNow()
+        ClipboardHistory.shared.saveNow()
         KeepAwake.shared.set(false)
     }
 

@@ -101,7 +101,7 @@ final class LiveScriptManager {
 
     func sync(_ bars: [BarItem]) {
         var active: Set<UUID> = []
-        for bar in bars where bar.isVisible && bar.live.enabled {
+        for bar in bars where bar.isVisible && bar.live.enabled && !SyncEngine.shared.isHeld(bar.id) {
             active.insert(bar.id)
             if configs[bar.id] != bar.live || timers[bar.id] == nil {
                 configs[bar.id] = bar.live

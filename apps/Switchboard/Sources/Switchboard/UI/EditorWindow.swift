@@ -7,6 +7,7 @@ enum SidebarItem: Hashable {
     case profiles
     case settings
     case permissions
+    case meetings, clipboard, layouts, assistant, sync
 }
 
 enum BarTab: String, CaseIterable, Identifiable {
@@ -113,6 +114,16 @@ struct EditorRootView: View {
             SettingsView(store: store)
         case .permissions:
             PermissionsView()
+        case .meetings:
+            MeetingsPage(store: store)
+        case .clipboard:
+            ClipboardPage(store: store)
+        case .layouts:
+            LayoutsPage(store: store)
+        case .assistant:
+            AssistantPage(store: store)
+        case .sync:
+            SyncPage(store: store)
         case .none:
             EmptyDetail(text: "Select a menu bar item, or start from a template.")
         }
@@ -157,8 +168,13 @@ struct SidebarView: View {
                 }
             }
             Section("Switchboard") {
-                Label("Templates", systemImage: "square.grid.2x2").tag(SidebarItem.templates)
+                Label("Packs & Templates", systemImage: "square.grid.2x2").tag(SidebarItem.templates)
                 Label("Profiles", systemImage: "square.stack.3d.up").tag(SidebarItem.profiles)
+                Label("Next Meeting", systemImage: "video").tag(SidebarItem.meetings)
+                Label("Clipboard History", systemImage: "clock.arrow.circlepath").tag(SidebarItem.clipboard)
+                Label("Window Layouts", systemImage: "rectangle.3.group").tag(SidebarItem.layouts)
+                Label("AI Assistants", systemImage: "sparkles").tag(SidebarItem.assistant)
+                Label("Sync", systemImage: "arrow.triangle.2.circlepath").tag(SidebarItem.sync)
                 Label("Permissions", systemImage: "hand.raised").tag(SidebarItem.permissions)
                 Label("Settings", systemImage: "gearshape").tag(SidebarItem.settings)
             }

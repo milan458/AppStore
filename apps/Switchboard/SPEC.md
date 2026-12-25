@@ -1,4 +1,4 @@
-# Switchboard — Product Spec (v1, v1.1)
+# Switchboard — Product Spec (v1, v1.1, v1.2)
 
 Switchboard is a menu-bar action launcher for macOS: you build your own menu bar items, fill them with precise actions (apps, deep links, scripts, Shortcuts, keystrokes, snippets, system toggles, multi-step chains) and trigger them from the bar, a global hotkey, a search panel or a URL.
 
@@ -128,14 +128,57 @@ v1 had never run on a Mac, so the riskiest code was re-read and hardened. Behavi
 - The search panel keeps searching **all** profiles' actions (same as v1).
 - App commands never target Switchboard itself.
 
-## 6. Later (not in v1.1)
+## 6. v1.2 (implemented, version 1.2.0 build 3)
 
-- Notch mode (items arranged around the notch).
+Everything that reads personal data or lets something in is off until the user turns it on.
+
+| Feature | How it works | Decisions |
+|---|---|---|
+| **Action packs** (Developer, Designer, Meetings; Writing Help where AI runs) | `ActionPacks.swift`; onboarding page 3 and *Packs & Templates* | A pack adds the menus that aren't there yet (by name) and shows them in the active profile. Built on the existing templates. |
+| **Next meeting** | EventKit, own status item, refreshed on calendar changes and every minute | Hidden when nothing is coming up. Links are recognized by host *and* path (Zoom, Meet, Teams, Webex, GoTo, Whereby, Jitsi, FaceTime, Slack, Chime, RingCentral), unwrapping Outlook and Google redirect links. A running meeting gives way to the next one after 15 minutes, or 5 minutes before the next starts. Click joins from 10 minutes before. Declined, canceled and all-day events are skipped. |
+| **Clipboard history** | Polls `changeCount`; `clipboard-history.json` (0600) | Text only. The decision is made from type names, so private content is never read: concealed, transient and auto-generated markers, and excluded apps (common password managers by default). Never in config, export, sync or the assistant server. |
+| **Window layouts** | Accessibility; `layouts.json` | Layouts are addressed by **name**, so a synced action restores each Mac's own layout. Windows match by title, then order. Missing display → same proportions on the main display, always fully on screen. |
+| **Triggers**: Wi-Fi joined/left, file or folder changed, display connected/disconnected | `NWPathMonitor` + CoreWLAN (settled 3 s, checked every 20 s); FSEvents; screen-parameter notifications (settled 2 s) | macOS gives the Wi-Fi *name* only with Location permission, so “any network” works without it and named triggers explain why they ask. CoreWLAN's own events want an extra entitlement and aren't used. An action's own file changes don't restart it. Scripts get `$SB_TRIGGER` and `$SB_TRIGGER_VALUE`. |
+| **AI text** | FoundationModels (macOS 26, Apple Intelligence) | Reads the selection through Accessibility, else ⌘C with the clipboard put back. Not offered where the model can't run. Longer than 6 000 characters is refused, never cut. If the selection changed while the model worked, the result is copied instead of pasted. Password fields are refused. |
+| **Assistant server (MCP)** | `127.0.0.1` only, bearer key (`assistant-key`, 0600), plus `Switchboard --mcp-stdio` for assistants that start servers themselves | See 6.1. |
+| **Folder sync** | One file per Mac, record-level merge | See 6.2. |
+| **Dogear bookmarks** in the search panel | Reads `library.json` by Dogear SPEC 7.3, never writes | Live bookmarks only (web pages, and Dogear 1.2’s local PDFs and books); nothing if Dogear isn't installed. |
+| **Work mode** | Steps *Switch Profile* and *Open Dogear Collection* (`dogear://collection/<UUID>[/open]`), with a one-sheet builder | Needs Dogear 1.2 or later (test build `nightly-Dogear--features`). |
+| **Describe it** | On-device model with a fixed answer format (`DescribeLogic.swift`, `DescribeSheet.swift`) | See 6.5. |
+| **Around the notch** (display mode) | `safeAreaInsets` and the auxiliary top areas of `NSScreen`; own panel above the menu bar (`NotchLogic.swift`, `NotchBar.swift`) | At rest only a thin edge under the notch, so no menu or status item is covered. Pointing at it opens a tray: half the items left, half right, the rest in rows below. No notched display in use → floating bar, switching as displays change. |
+
+### 6.1 Assistant server
+- Speaks MCP 2026-07-28 (stateless) and the older handshake revisions; tools only, plain JSON. Requests with an `Origin` header (web pages) or a foreign `Host` are refused before anything else is read.
+- Tools: `list_actions`, `get_action`, `run_action`, `create_action`, `update_action`, `delete_action`.
+- Creating, changing and deleting always show a dialog with the complete content (built from the encoded data, so no field can be missing; invisible characters are made visible). Return and Esc decline. A change is applied only if the action is still the version that was shown.
+- Running an action marked *Ask before running* uses its normal confirmation, naming the assistant. Unmarked actions run without a question.
+- HTTP headers are never shown to the assistant, and a hidden header is dropped if the assistant points the step at another host.
+
+### 6.2 Sync
+- Folder: `iCloud Drive/Switchboard` or any folder. Each Mac writes only `switchboard-<deviceID>.json`: `{ format, version: 1, deviceID, deviceName, writtenAt, records }`.
+- Records: `bar:<id>`, `node:<id>`, `profile:<id>` and `order:<parent>`, each `{ payload (JSON text), parent?, bar?, deleted, modified, moved }`. The newer stamp wins, separately for content and position, so edits to different actions, or editing here and moving there, both survive. Tombstones last 180 days. Unknown keys from a newer version are kept.
+- Joining combines both sides, merges identical starter menus and keeps `config-before-sync-<time>.json`. Later merges keep a daily `config-last-sync-backup.json`.
+- **Automations from other Macs are held**: a live script, or an action with an automatic trigger, that is new or changed waits until allowed on this Mac, unless the user chose to trust their other Macs. The hold is saved before the content.
+- Not synced: settings, clipboard history, layouts, images, the assistant key, the active profile.
+
+### 6.3 Configuration
+`Config.currentVersion = 3`; only new fields, all with v1.1-compatible defaults. A v2 file is kept once as `config-v2-backup.json`. A trigger kind this version doesn't know is switched off instead of turning into a schedule.
+
+### 6.4 Signed builds
+`Support/Switchboard.entitlements` holds the hardened-runtime entitlements: Apple events, calendars and location. The file also exists on `app/Switchboard--signed` with only the first; when that branch is merged, keep this fuller version.
+
+### 6.5 Describe it
+- The model may only pick from 17 step kinds or `not_possible`, and has to quote the words of the request each step covers.
+- Everything it names is checked against this Mac: installed apps, Apple Shortcuts, layouts, profiles, settings, keys, link schemes. What doesn't match is listed under *Not included* instead of being guessed. Parts of the request that no step quotes are listed too, and a whole-Mac setting is refused for a wish about one app (“mute Slack”).
+- The result opens in the step editor as a draft. Nothing is saved or run before *Add to Menu*. Scripts are shown in full, need a tick that they were read, and ask before every run.
+
+## 7. Later (not in v1.2)
+
 - Launcher themes, ⌘K item actions in the launcher, web search fallback.
-- Triple-press / press-and-hold triggers; file-watch and Wi-Fi-network triggers; per-trigger "only while app X is frontmost".
+- Triple-press / press-and-hold triggers; per-trigger "only while app X is frontmost".
 - Streamable live scripts (`~~~`), webviews, the rest of SwiftBar `<swiftbar.*>` metadata (only the title is read), watching a plugin folder for new files.
-- iCloud sync (later), Sparkle auto-update, Developer ID signing + notarization (coordinator).
-- Local MCP server so an AI assistant can edit the configuration.
+- Sparkle auto-update; syncing custom images.
+- A public action gallery.
 - Multi-select in the editor, Sort A–Z, aliases (ExtraBar organizing extras).
 - Export with placeholders instead of real values; conflict handling on import (keep both / replace / skip).
 - Dimming an app item's icon when the app isn't running.

@@ -40,6 +40,7 @@ final class KeyNavController: NSObject, NSWindowDelegate {
             return
         }
         var t = FloatingBarController.shared.targets()
+        if t.isEmpty { t = NotchBarController.shared.openTargets() }
         if t.isEmpty { t = StatusBarController.shared.menuBarTargets() }
         t = Array(t.prefix(KeyNavController.badgeKeys.count))
         guard !t.isEmpty else {
@@ -64,6 +65,7 @@ final class KeyNavController: NSObject, NSWindowDelegate {
         badges = []
         badgeLabels = []
         catcher?.orderOut(nil)
+        NotchBarController.shared.setOpen(false)
     }
 
     private func showBadges() {

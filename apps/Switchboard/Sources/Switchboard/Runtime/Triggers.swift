@@ -32,6 +32,16 @@ final class TriggerCenter {
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             self?.fire(.appQuit, bundleID: app?.bundleIdentifier)
         })
+        WiFiWatcher.shared.onChange = { [weak self] change in
+            switch change {
+            case .joined(let name): self?.fire(.wifiJoined, named: name)
+            case .left(let name): self?.fire(.wifiLeft, named: name)
+            }
+        }
+        DisplayWatcher.shared.onChange = { [weak self] d, connected in
+            self?.fire(connected ? .displayConnected : .displayDisconnected, named: d.name)
+        }
+        FileWatcher.shared.onChange = { [weak self] paths in self?.filesChanged(paths) }
         let t = Timer(timeInterval: 10, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -46,6 +56,8 @@ final class TriggerCenter {
         for bar in config.bars {
             for node in bar.nodes.allNodes() where node.kind == .action && !node.steps.isEmpty {
                 for t in node.triggers where t.enabled {
+                    // v1.2: automations from another Mac wait until they are allowed here.
+                    if !t.kind.isKeyboard && SyncEngine.shared.isHeld(node.id) { continue }
                     if t.kind.isKeyboard && (!keyboardLive || !keyboardBars.contains(bar.id)) { continue }
                     list.append(Bound(trigger: t, nodeID: node.id, title: node.title))
                 }
@@ -65,6 +77,46 @@ final class TriggerCenter {
             taps[b.trigger.modifier, default: []].append(b.nodeID)
         }
         ModifierTapMonitor.shared.update(taps)
+
+        let kinds = Set(list.map { $0.trigger.kind })
+        WiFiWatcher.shared.setActive(kinds.contains(.wifiJoined) || kinds.contains(.wifiLeft))
+        DisplayWatcher.shared.setActive(kinds.contains(.displayConnected) || kinds.contains(.displayDisconnected))
+        watched = list.filter { $0.trigger.kind == .fileChanged && !$0.trigger.value.isEmpty }.map { b in
+            let path = FileWatcher.realPath(b.trigger.value)
+            return (b, path, FileWatcher.isDirectory(path))
+        }
+        FileWatcher.shared.watch(watched.map { $0.path })
+    }
+
+    // MARK: v1.2 triggers
+
+    private var watched: [(bound: Bound, path: String, isDirectory: Bool)] = []
+    private var fileWork: [UUID: DispatchWorkItem] = [:]
+    /// File triggers whose action is running or has just finished: its own writes must not start it again.
+    private var fileQuiet: Set<UUID> = []
+
+    private func fire(_ kind: TriggerKind, named name: String?) {
+        for b in bound where b.trigger.kind == kind && TriggerLogic.nameMatches(wanted: b.trigger.value, actual: name) {
+            run(b, value: name ?? "")
+        }
+    }
+
+    private func filesChanged(_ paths: [String]) {
+        for w in watched {
+            let id = w.bound.trigger.id
+            guard !fileQuiet.contains(id), let hit = paths.first(where: { TriggerLogic.pathMatches(watched: w.path, isDirectory: w.isDirectory, changed: $0) }) else { continue }
+            // One run for a burst of changes, once they have stopped for a second.
+            fileWork[id]?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self = self, self.bound.contains(where: { $0.trigger.id == id }) else { return }
+                self.fileQuiet.insert(id)
+                self.run(w.bound, value: hit) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.fileQuiet.remove(id) }
+                }
+            }
+            fileWork[id] = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+        }
     }
 
     /// Hotkey entry for the leader key (registered only when some action uses it).
@@ -109,9 +161,10 @@ final class TriggerCenter {
         }
     }
 
-    private func run(_ b: Bound) {
+    private func run(_ b: Bound, value: String = "", completion: (() -> Void)? = nil) {
         NSLog("Switchboard: trigger %@ runs “%@”", b.trigger.kind.rawValue, b.title)
-        ActionRunner.shared.run(nodeID: b.nodeID)
+        guard let node = ConfigStore.shared.node(b.nodeID) else { completion?(); return }
+        ActionRunner.shared.run(node: node, environment: ["SB_TRIGGER": b.trigger.kind.rawValue, "SB_TRIGGER_VALUE": value]) { _ in completion?() }
     }
 }
 

@@ -94,7 +94,7 @@ struct NodeInspectorContent: View {
                 Menu {
                     ForEach(StepCategory.allCases, id: \.self) { cat in
                         Section(cat.rawValue) {
-                            ForEach(StepType.allCases.filter { $0.category == cat }) { t in
+                            ForEach(StepType.offered.filter { $0.category == cat }) { t in
                                 Button {
                                     addStep(t)
                                 } label: {
@@ -199,7 +199,7 @@ struct StepHeader: View {
             Menu {
                 ForEach(StepCategory.allCases, id: \.self) { cat in
                     Section(cat.rawValue) {
-                        ForEach(StepType.allCases.filter { $0.category == cat }) { t in
+                        ForEach(StepType.offered.filter { $0.category == cat }) { t in
                             Button(t.label) { changeType(t) }
                         }
                     }

@@ -26,11 +26,32 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             guard let self = self, let bar = ConfigStore.shared.bar(id) else { return }
             if let item = self.items[id] { self.applyAppearance(bar, to: item) }
             FloatingBarController.shared.refreshAppearance(of: id)
+            NotchBarController.shared.refreshAppearance(of: id)
         }
         cancellable = ConfigStore.shared.$config
             .debounce(for: .milliseconds(150), scheduler: DispatchQueue.main)
             .sink { [weak self] cfg in self?.sync(cfg) }
         sync(ConfigStore.shared.config)
+        // Notch mode moves to the floating bar and back as displays come and go.
+        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            if ConfigStore.shared.config.settings.displayMode == .notch { self?.sync(ConfigStore.shared.config) }
+        }
+    }
+
+    private var screenObserver: NSObjectProtocol?
+
+    /// What a plain click does on an item set to "run the first action".
+    static func runClick(_ bar: BarItem) {
+        if bar.isAppItem {
+            var step = Step(type: .appAction)
+            step.appPath = bar.appPath
+            step.appAction = .open
+            ActionRunner.shared.run(steps: [step], title: bar.name)
+        } else if let first = bar.firstAction {
+            ActionRunner.shared.run(node: first)
+        } else {
+            EditorWindowController.shared.show(selecting: bar.id)
+        }
     }
 
     /// Bars currently on screen in some form (menu bar, floating bar or the collapsed menu).
@@ -80,11 +101,17 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             c.button?.toolTip = mode == .collapsed ? "Switchboard — all items" : "Switchboard"
         }
 
-        FloatingBarController.shared.update(bars: mode == .floating ? onScreen : nil, settings: config.settings)
+        let useNotch = mode == .notch && NotchBarController.notchedScreen != nil
+        NotchBarController.shared.update(bars: useNotch ? onScreen : nil)
+        FloatingBarController.shared.update(bars: mode == .floating || (mode == .notch && !useNotch) ? onScreen : nil, settings: config.settings)
         LiveScriptManager.shared.sync(onScreen)
         // Triggers first: the leader-key hotkey depends on which sequences exist.
         TriggerCenter.shared.sync(config)
         HotkeyCenter.shared.sync(config)
+        MeetingService.shared.sync(config)
+        ClipboardHistory.shared.sync(config)
+        AssistantServer.shared.sync(config)
+        SyncEngine.shared.sync(config)
     }
 
     private func configure(_ item: NSStatusItem, for bar: BarItem) {
@@ -188,7 +215,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             } else {
                 item.button?.performClick(nil)
             }
-        } else if FloatingBarController.shared.popUpMenu(for: id) {
+        } else if FloatingBarController.shared.popUpMenu(for: id) || NotchBarController.shared.popUpMenu(for: id) {
             return
         } else if let c = controlItem, shownBars.contains(id) {
             // Collapsed mode: open the combined menu.
@@ -276,6 +303,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             hasContent = true
             if !bar.nodes.filter({ !$0.isHidden }).isEmpty || bar.live.enabled { menu.addItem(.separator()) }
         }
+        if bar.live.enabled && SyncEngine.shared.isHeld(id) {
+            let wait = NSMenuItem(title: "From another Mac: allow its script in Settings…", action: #selector(openSyncSettings(_:)), keyEquivalent: "")
+            wait.target = self
+            menu.addItem(wait)
+            hasContent = true
+        }
         if bar.live.enabled {
             let liveHas = LiveScriptManager.shared.appendMenuItems(for: id, to: menu)
             if liveHas && !bar.nodes.isEmpty { menu.addItem(.separator()) }
@@ -318,7 +351,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func addNodes(_ nodes: [MenuNode], to menu: NSMenu) {
-        for n in nodes where !n.isHidden {
+        for n in nodes where !n.isHidden && n.isAvailableHere {
             switch n.kind {
             case .separator:
                 menu.addItem(.separator())
@@ -543,6 +576,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc func togglePause(_ sender: Any?) {
         HotkeyCenter.shared.isSuspended.toggle()
+    }
+
+    @objc func openSyncSettings(_ sender: Any?) {
+        EditorWindowController.shared.state.selection = .sync
+        EditorWindowController.shared.show(selecting: nil)
     }
 
     @objc func openLauncher(_ sender: Any?) {
