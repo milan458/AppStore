@@ -1,8 +1,8 @@
 # Dogear
 
-A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. v1.2 adds filing rules, a weekly pick of forgotten links, reading aloud, tab sessions, Kindle/Readwise highlights, page change alerts, PDFs, questions to your own library, a Share menu item and Shortcuts actions. Product decisions are in [SPEC.md](SPEC.md) (§8 for v1.2).
+A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. v1.2 adds filing rules, a weekly pick of forgotten links, reading aloud, tab sessions, Kindle/Readwise highlights, page change alerts, PDFs, questions to your own library, a Share menu item and Shortcuts actions. v1.3 adds extensions for Chrome (and Edge, Brave, Arc, Vivaldi) and Safari. Product decisions are in [SPEC.md](SPEC.md) (§8 for v1.2, §9 for v1.3).
 
-Version: **1.2.0 (build 3)**.
+Version: **1.3.0 (build 4)**.
 
 - Bundle ID: `com.inertiaprojects.dogear`. Requires macOS 14 or later. Distributed as a direct download, not sandboxed.
 - Build: GitHub Actions (`app/Dogear` branch). The zip is attached to the `nightly-Dogear` prerelease.
@@ -10,6 +10,7 @@ Version: **1.2.0 (build 3)**.
   - Library: `~/Library/Application Support/com.inertiaprojects.dogear/library.json`
   - Image cache: `~/Library/Caches/com.inertiaprojects.dogear/images/`
   - Saved pages (v1.1): `~/Library/Application Support/com.inertiaprojects.dogear/Archive/<bookmark id>/` (`page.webarchive` or `page.pdf`, `article.json`). Not synced.
+  - Messages from browser extensions (v1.3): `Bridge/` in the same folder, normally empty.
   - Watched pages (v1.2): `Watch/` in the same folder. Not synced.
   - First v1.1 launch keeps the v1 library as `library-v1-backup.json`; first v1.2 launch keeps `library-v1.1-backup.json`.
   - Sync files (when sync is on): `library-<device>.json` in the chosen folder. The default folder is `iCloud Drive/Dogear/`.
@@ -195,6 +196,31 @@ Version: **1.2.0 (build 3)**.
 - [ ] Add `/open` to the end: all its links open in the right browser. With more than 10 links, Dogear asks first.
 - [ ] Dragging a collection onto another one still nests it.
 
+## v1.3 test checklist: browser extensions
+
+**Install in Chrome** (Edge, Brave, Arc and Vivaldi work the same way)
+1. Move Dogear to the Applications folder and open it from there.
+2. Dogear › Settings › Capture › Browser extension › **Save Extension Folder…** Keep the folder; the browser uses it from there.
+3. In Chrome, open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked** and choose the folder.
+4. Back in Dogear, turn on **Connect Google Chrome**.
+5. Pin Dogear in Chrome's extensions menu (puzzle piece).
+
+**Turn on in Safari** (test builds are not signed by Apple, so this is needed once per Safari launch)
+1. Open Dogear once. In Safari › Settings › Advanced, turn on "Show features for web developers".
+2. Develop menu › **Developer Settings…** › **Allow unsigned extensions**.
+3. Safari › Settings › Extensions › turn on **Dogear for Safari**.
+
+**Try in Chrome and in Safari**
+- [ ] Before connecting Chrome: the popup says Dogear isn't connected; saving keeps the link. After connecting, opening the popup delivers it.
+- [ ] Click the button, or ⌥⇧D: title, collections and tags are there. Save with a collection, two tags and a note, and check it in Dogear.
+- [ ] Open the popup on the same page again: "Already saved in …". Change the note and Update. Show in Dogear brings the bookmark up.
+- [ ] Right-click a link › Save Link to Dogear: a green ✓ on the button, and the link is in Dogear.
+- [ ] Select a sentence, right-click › Save Selection as Dogear Highlight. In Dogear's reader (⇧⌘R) the sentence is highlighted in place.
+- [ ] Quit Dogear and save a page: Dogear starts in the background, without its window, and has the page.
+- [ ] On `chrome://settings` the popup says that only web pages can be saved.
+- [ ] Turn off Connect Google Chrome: the popup says it isn't connected again.
+- [ ] If you use Arc, please report whether connecting works: Arc doesn't document the folder.
+
 ## Known gaps and risks
 
 - **The browser permission prompt is required** for the save shortcut. If the user clicks "Don't Allow", re-enable it in System Settings › Privacy & Security › Automation. The panel links there.
@@ -226,6 +252,7 @@ Version: **1.2.0 (build 3)**.
   - Text comparison of watched pages is a heuristic; report pages that raise false alarms.
   - PDF text order comes from PDFKit; multi-column papers may read out of order.
   - Since v1.2, Dogear may load plain `http://` pages (App Transport Security is off), because bookmarks can point to them.
-- Not in v1.2: browser extensions, iPhone app, text recognition in scanned PDFs.
+- v1.3 risks: the Chrome extension was tested in Chromium on Linux, not yet in Chrome on a Mac; the Safari extension is packaged and registered by macOS, but has never been opened in Safari.
+- Not included: Firefox extension (use the bookmarklet), iPhone app, text recognition in scanned PDFs.
 
 See SPEC.md §8.7 for what comes later.

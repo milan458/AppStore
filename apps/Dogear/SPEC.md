@@ -118,7 +118,7 @@ state; no notes beyond the description field; no visual (card) view.
 
 ## 6. Later
 
-- Safari/Chrome extensions (needs a signed app + extension packaging).
+- ~~Safari/Chrome extensions~~: done in v1.3 (§9).
 - ~~Share extension, Shortcuts/App Intents, PDFs, Kindle/Readwise import, page change checks~~: done in v1.2 (§8).
 - ~~Page archive and reader view~~, ~~full-text search~~, ~~on-device AI~~, ~~highlights~~ and
   ~~browser routing~~: done in v1.1 (§7).
@@ -288,7 +288,62 @@ draws the new screens into `shots/Dogear/` on `ci-results`.
 
 ### 8.7 Still later
 
-- Safari/Chrome extensions, iPhone app, shared collections (left out of v1.2 on purpose).
+- iPhone app, shared collections (left out on purpose). Firefox: the extension code already runs on the `browser` API; it needs a manifest with `background.scripts` and an add-on ID, and the helper has to accept that ID (Firefox passes it as the second argument).
 - Highlights on the saved web page (only reader text and PDFs), text recognition for scanned PDFs, syncing archives and PDFs.
 - Archive storage limits / per-collection archive rules.
 - Undo for permanent deletes, highlight edits and imports.
+
+---
+
+## 9. v1.3 (version 1.3.0, build 4): browser extensions
+
+### 9.1 What they do
+
+One code base (`Extension/src`, Manifest V3, plain JavaScript, no libraries) for Chrome, Edge, Brave, Arc, Vivaldi and Safari.
+
+* **Popup** (button or ⌥⇧D): title, collection, tags with suggestions, note, Read Later. Says when the page is already saved, updates it, and shows
+  it in Dogear.
+* **Right-click**: "Save Link to Dogear" and "Save Selection as Dogear Highlight" (with 40 characters of context; makes the bookmark if needed).
+* Permissions: `activeTab`, `contextMenus`, `nativeMessaging`, `scripting`, `storage`. No access to websites, no network requests, no analytics. The
+  "already saved" check happens only when the popup opens.
+
+### 9.2 How they reach the app
+
+```
+Chromium:  extension → Contents/Helpers/DogearBridge (native messaging) ─┐
+Safari:    extension → DogearSafari.appex (sandboxed handler) ──────────┴→ Bridge/requests → Dogear → Bridge/replies
+```
+
+* The **mailbox** (`Bridge/` next to the library, readable only by the user) holds one small JSON file per message. Files rather than a socket or
+  port: a save survives when Dogear isn't running, and no web page can reach it. Dogear writes the library before it confirms a save.
+* When no answer comes within 0.6 s, the helper starts Dogear through `dogear://wake`, without opening its window. After 15 s a save is reported as
+  waiting; it stays in the mailbox. When there is no helper at all, the extension keeps the save in the browser (up to 200) and sends it later. Every
+  outcome is shown.
+* **Connecting** a browser (Settings › Capture › Browser extension) writes `NativeMessagingHosts/com.inertiaprojects.dogear.json` into that
+  browser's support folder; disconnecting deletes it. Only installed browsers are offered. Refused while the app runs from macOS's temporary
+  location (not yet moved to Applications). Arc's folder is not documented by its makers.
+* **Untrusted input**: only listed extension IDs; at most 256 KB per message; only http(s) addresses without passwords; unknown actions refused; control
+  characters removed, texts, tags and context cut to size. A save of a known page without "update" only adds, never replaces.
+
+### 9.3 Safari
+
+`DogearSafari.appex` is a Safari Web Extension built like the Share extension (§8.2). Its sandbox has one exception,
+`temporary-exception.files.home-relative-path.read-write` for the `Bridge` folder. It needs no provisioning profile or App Group, so it also works
+ad-hoc signed, but the Mac App Store normally doesn't accept it.
+
+* **Ad-hoc signed** (nightly builds): Safari shows it only after Develop › Allow Unsigned Extensions, which Safari resets when it quits.
+* **Developer ID and notarized**: works like any other extension, from Safari 18.4. The signed workflow has to use this branch's
+  `scripts/bundle-app.sh` hooks together with its own `SIGN_IDENTITY`; `Support/bundle-extras.sh` already signs the extensions and helper with it.
+
+### 9.4 Tests
+
+* `Extension/tests/run.cjs`: real Chromium with the unpacked extension, its shortcut, and the real helper; the Mac app is played by a small script. Run by hand on
+  Linux: `xvfb-run -a node Extension/tests/run.cjs <DogearBridge> [screenshot folder]` with a window manager running.
+* `Support/verify-bridge.py` (every CI build): the bundled helper against the real app, also when the app is closed.
+* `Support/probe.swift` (every CI build): a process with exactly the Safari extension's sandbox reaches the mailbox and can't read the library.
+* `BridgeTests`, `MacBridgeTests`: validation, mailbox, what the app does with each message, connecting and disconnecting.
+* Not testable in CI: the extension inside Safari itself.
+
+### 9.5 Publishing
+
+See `Extension/store/PUBLISHING.md` (ID handling, order of steps), `LISTING.md` and `PRIVACY.md`. Nothing has been submitted.
