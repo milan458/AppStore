@@ -1,70 +1,102 @@
 # Switchboard--features: PASSED
 branch: app/Switchboard--features
-commit: 4ad08effdc050e2a259149e98d52178ffdd67aa1
-date: 2026-12-25T07:37:03Z
+commit: 866aaf98c235113e106fa1f1f9ac41ef4884840c
+date: 2026-12-25T07:44:42Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
 
 ## Log tail
-0%: Compute target dependency graph
-Building targets in dependency order
-Target dependency graph (2 targets)
-0%: Gather provisioning inputs
-0%: Create build description
-Build description signature: bd0c09450d88a2dc9be7d4f24c84d4e5
-
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/bd0c09450d88a2dc9be7d4f24c84d4e5.xcbuilddata
-
-0%: Create build directory $(TARGET_BUILD_DIR)
-0%: Create build directory $(OBJROOT)
-0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
-0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release
-0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
-0%: Write Switchboard.DependencyStaticMetadataFileList
-0%: Write Switchboard.DependencyMetadataFileList
-0%: Write Switchboard_const_extract_protocols.json (x86_64)
-0%: Write Switchboard.SwiftFileList (x86_64)
-0%: Write Switchboard.LinkFileList (x86_64)
-0%: Write Switchboard-OutputFileMap.json (x86_64)
-0%: Write Switchboard_const_extract_protocols.json (arm64)
-0%: Write Switchboard.SwiftFileList (arm64)
-0%: Write Switchboard.LinkFileList (arm64)
-0%: Write Switchboard-OutputFileMap.json (arm64)
-51%: Planning Swift module Switchboard (arm64)
-51%: Planning Swift module Switchboard (x86_64)
-91%: Link Switchboard (arm64)
-95%: Link Switchboard (x86_64)
-98%: Create universal binary Switchboard
-98%: Generate Switchboard.dSYM for Switchboard
-99%: Register execution policy exception for Switchboard
-100%: Build succeeded
-Build complete!
-/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: replacing existing signature
-/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: valid on disk
-/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: satisfies its Designated Requirement
-Bundled /Users/runner/work/AppStore/AppStore/dist/Switchboard.app
-Building for debugging...
-Build complete! (74.28s)
-	 Executed 2 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
-	 Executed 9 tests, with 0 failures (0 unexpected) in 0.385 (0.387) seconds
-	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
-	 Executed 2 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
-	 Executed 6 tests, with 0 failures (0 unexpected) in 0.004 (0.006) seconds
-	 Executed 4 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
-	 Executed 6 tests, with 0 failures (0 unexpected) in 0.008 (0.010) seconds
-	 Executed 9 tests, with 0 failures (0 unexpected) in 0.008 (0.009) seconds
-	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
-	 Executed 45 tests, with 0 failures (0 unexpected) in 0.427 (0.437) seconds
-	 Executed 45 tests, with 0 failures (0 unexpected) in 0.427 (0.445) seconds
+Test Case '-[SwitchboardTests.DogearTests testLiveBookmarksOnlyAndUnknownKeysIgnored]' passed (0.001 seconds).
+Test Suite 'DogearTests' passed at 2026-12-25 07:43:51.083.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'LayoutTests' started at 2026-12-25 07:43:51.083.
+Test Case '-[SwitchboardTests.LayoutTests testDisplayWithMostOfTheWindow]' started.
+Test Case '-[SwitchboardTests.LayoutTests testDisplayWithMostOfTheWindow]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.LayoutTests testMissingDisplayScalesOntoMain]' started.
+Test Case '-[SwitchboardTests.LayoutTests testMissingDisplayScalesOntoMain]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.LayoutTests testNeverOffScreen]' started.
+Test Case '-[SwitchboardTests.LayoutTests testNeverOffScreen]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.LayoutTests testRearrangedDisplayKeepsOffset]' started.
+Test Case '-[SwitchboardTests.LayoutTests testRearrangedDisplayKeepsOffset]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.LayoutTests testSameDisplaysRestoreExactly]' started.
+Test Case '-[SwitchboardTests.LayoutTests testSameDisplaysRestoreExactly]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.LayoutTests testWindowMatching]' started.
+Test Case '-[SwitchboardTests.LayoutTests testWindowMatching]' passed (0.000 seconds).
+Test Suite 'LayoutTests' passed at 2026-12-25 07:43:51.085.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'MCPTests' started at 2026-12-25 07:43:51.085.
+Test Case '-[SwitchboardTests.MCPTests testAccess]' started.
+Test Case '-[SwitchboardTests.MCPTests testAccess]' passed (0.001 seconds).
+Test Case '-[SwitchboardTests.MCPTests testHandshakeClient]' started.
+Test Case '-[SwitchboardTests.MCPTests testHandshakeClient]' passed (0.001 seconds).
+Test Case '-[SwitchboardTests.MCPTests testHTTPParsing]' started.
+Test Case '-[SwitchboardTests.MCPTests testHTTPParsing]' passed (0.001 seconds).
+Test Case '-[SwitchboardTests.MCPTests testStatelessClient]' started.
+Test Case '-[SwitchboardTests.MCPTests testStatelessClient]' passed (0.000 seconds).
+Test Suite 'MCPTests' passed at 2026-12-25 07:43:51.088.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'MeetingTests' started at 2026-12-25 07:43:51.088.
+Test Case '-[SwitchboardTests.MeetingTests testCountdownWording]' started.
+Test Case '-[SwitchboardTests.MeetingTests testCountdownWording]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.MeetingTests testFeaturedMeeting]' started.
+Test Case '-[SwitchboardTests.MeetingTests testFeaturedMeeting]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.MeetingTests testRecognisesProviders]' started.
+Test Case '-[SwitchboardTests.MeetingTests testRecognisesProviders]' passed (0.002 seconds).
+Test Case '-[SwitchboardTests.MeetingTests testRejectsLookalikesAndOrdinaryPages]' started.
+Test Case '-[SwitchboardTests.MeetingTests testRejectsLookalikesAndOrdinaryPages]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.MeetingTests testUnwrapsMailLinks]' started.
+Test Case '-[SwitchboardTests.MeetingTests testUnwrapsMailLinks]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.MeetingTests testUsesFirstFieldWithALink]' started.
+Test Case '-[SwitchboardTests.MeetingTests testUsesFirstFieldWithALink]' passed (0.000 seconds).
+Test Suite 'MeetingTests' passed at 2026-12-25 07:43:51.092.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'ScreenTests' started at 2026-12-25 07:43:51.092.
+Test Case '-[SwitchboardTests.ScreenTests testDrawScreens]' started.
+Test Case '-[SwitchboardTests.ScreenTests testDrawScreens]' passed (15.132 seconds).
+Test Suite 'ScreenTests' passed at 2026-12-25 07:44:06.225.
+	 Executed 1 test, with 0 failures (0 unexpected) in 15.132 (15.132) seconds
+Test Suite 'SyncMergeTests' started at 2026-12-25 07:44:06.225.
+Test Case '-[SwitchboardTests.SyncMergeTests testEditsToDifferentActionsBothSurvive]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testEditsToDifferentActionsBothSurvive]' passed (0.003 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testFreshInstallsDontDuplicateStarterMenus]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testFreshInstallsDontDuplicateStarterMenus]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testLocalEditBeatsAClockThatRunsAhead]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testLocalEditBeatsAClockThatRunsAhead]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testMoveAndEditAtTheSameTimeKeepsBoth]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testMoveAndEditAtTheSameTimeKeepsBoth]' passed (0.001 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testNewestWinsAndDeletionSpreads]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testNewestWinsAndDeletionSpreads]' passed (0.001 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testRoundTrip]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testRoundTrip]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testSubmenusMovedIntoEachOtherAreNotLost]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testSubmenusMovedIntoEachOtherAreNotLost]' passed (0.001 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testTombstonesExpire]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testTombstonesExpire]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.SyncMergeTests testUnknownKeysFromANewerVersionAreNotStampedAsEdits]' started.
+Test Case '-[SwitchboardTests.SyncMergeTests testUnknownKeysFromANewerVersionAreNotStampedAsEdits]' passed (0.001 seconds).
+Test Suite 'SyncMergeTests' passed at 2026-12-25 07:44:06.233.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.007 (0.009) seconds
+Test Suite 'TriggerLogicTests' started at 2026-12-25 07:44:06.233.
+Test Case '-[SwitchboardTests.TriggerLogicTests testDisplays]' started.
+Test Case '-[SwitchboardTests.TriggerLogicTests testDisplays]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.TriggerLogicTests testPaths]' started.
+Test Case '-[SwitchboardTests.TriggerLogicTests testPaths]' passed (0.000 seconds).
+Test Case '-[SwitchboardTests.TriggerLogicTests testWiFi]' started.
+Test Case '-[SwitchboardTests.TriggerLogicTests testWiFi]' passed (0.001 seconds).
+Test Suite 'TriggerLogicTests' passed at 2026-12-25 07:44:06.235.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'SwitchboardPackageTests.xctest' passed at 2026-12-25 07:44:06.235.
+	 Executed 46 tests, with 0 failures (0 unexpected) in 15.490 (15.498) seconds
+Test Suite 'All tests' passed at 2026-12-25 07:44:06.236.
+	 Executed 46 tests, with 0 failures (0 unexpected) in 15.490 (15.506) seconds
 ◇ Test run started.
 ↳ Testing Library Version: 1902
 ↳ Target Platform: arm64e-apple-macos14.0
 ✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
---- smoke test
+/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: valid on disk
+/Users/runner/work/AppStore/AppStore/dist/Switchboard.app: satisfies its Designated Requirement
 ok  : app starts
 ok  : configuration upgraded
 ok  : v1.1 backup kept
@@ -86,6 +118,12 @@ ok  : history file is private
 ok  : menu from the other Mac arrives
 ok  : this Mac wrote its own file
 ok  : synced file holds the menus, no clipboard and no key
-ok  : its live script did not run by itself
+ok  : this Mac's live script runs
+ok  : the other Mac's live script did not run by itself
 ok  : app still running
+ok  : hardened runtime with entitlements
+ok  : hardened app starts and answers
+ok  : hardened app runs scripts
+ok  : held script still held after a restart
 0 failed
+Bundled /Users/runner/work/AppStore/AppStore/dist/Switchboard.app
