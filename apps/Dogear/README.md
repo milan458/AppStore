@@ -1,16 +1,18 @@
 # Dogear
 
-A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. Product decisions and sources are in [SPEC.md](SPEC.md) (§7 for v1.1).
+A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. v1.2 adds filing rules, a weekly pick of forgotten links, reading aloud, tab sessions, Kindle/Readwise highlights, page change alerts, PDFs, questions to your own library, a Share menu item and Shortcuts actions. v1.3 adds extensions for Chrome (and Edge, Brave, Arc, Vivaldi) and Safari. Product decisions are in [SPEC.md](SPEC.md) (§8 for v1.2, §9 for v1.3).
 
-Version: **1.1.0 (build 2)**.
+Version: **1.3.0 (build 4)**.
 
 - Bundle ID: `com.inertiaprojects.dogear`. Requires macOS 14 or later. Distributed as a direct download, not sandboxed.
 - Build: GitHub Actions (`app/Dogear` branch). The zip is attached to the `nightly-Dogear` prerelease.
 - Data:
   - Library: `~/Library/Application Support/com.inertiaprojects.dogear/library.json`
   - Image cache: `~/Library/Caches/com.inertiaprojects.dogear/images/`
-  - Saved pages (v1.1): `~/Library/Application Support/com.inertiaprojects.dogear/Archive/<bookmark id>/` (`page.webarchive`, `article.json`). Not synced.
-  - First v1.1 launch keeps the v1 library as `library-v1-backup.json`.
+  - Saved pages (v1.1): `~/Library/Application Support/com.inertiaprojects.dogear/Archive/<bookmark id>/` (`page.webarchive` or `page.pdf`, `article.json`). Not synced.
+  - Messages from browser extensions (v1.3): `Bridge/` in the same folder, normally empty.
+  - Watched pages (v1.2): `Watch/` in the same folder. Not synced.
+  - First v1.1 launch keeps the v1 library as `library-v1-backup.json`; first v1.2 launch keeps `library-v1.1-backup.json`.
   - Sync files (when sync is on): `library-<device>.json` in the chosen folder. The default folder is `iCloud Drive/Dogear/`.
 
 ## First run
@@ -137,6 +139,88 @@ Version: **1.1.0 (build 2)**.
 - [ ] Permanently delete a bookmark on Mac A while Mac B is offline, then edit it on B: it stays deleted on both after sync.
 - [ ] Settings › Sync lists other Macs; a Mac silent for 30+ days shows **Forget…**.
 
+## v1.2 test checklist
+
+**Upgrade** (do this first)
+- [ ] Launch v1.2 over a v1.1 library: everything is still there, and `library-v1.1-backup.json` appears next to `library.json`.
+- [ ] With sync on and one Mac still on v1.1: edits travel both ways, and rules and sessions stay on the v1.2 Mac.
+
+**Filing rules** (Settings › Automation)
+- [ ] Add a rule: website is `github.com` → a collection and a tag. Save a GitHub page with ⌃⌥D: it lands there, and the toast names the collection.
+- [ ] Save another GitHub page and choose a different collection in the panel: your choice wins, the tag is still added.
+- [ ] A rule on the **title** works for a link pasted with ⇧⌘V (it applies a moment later, when the title arrives).
+- [ ] Run on Existing Bookmarks…: the list shows what would change, unticked rows are left alone, and one ⌘Z in the main window undoes all of it.
+- [ ] Right-click a bookmark › New Rule for …: the editor opens filled in.
+
+**Rediscover**
+- [ ] The sidebar item lists up to 7 old, never-opened links. Open, Read, Not Now and Don't Suggest each remove one. Pick Others changes the list.
+- [ ] Turn on the weekly notification: macOS asks for permission. (The notification itself comes with the first launch in a new week.)
+
+**Listen**
+- [ ] Select an article, ⌥⌘L: it is read aloud. Pause, continue (same word), skip, drag the slider, change speed and voice while it plays.
+- [ ] Close the reader: it keeps reading, with controls at the bottom of the sidebar. An article in another language gets a matching voice.
+
+**Tab sessions**
+- [ ] ⇧⌘S with several tabs open in Safari, then in Chrome: tabs and windows are listed correctly. A Chrome incognito window is left out.
+- [ ] Save, then **Done**: all tabs are still open. Reopen the session from the sidebar.
+- [ ] Save again, then **Close These Tabs…** › Close Tabs: only the saved tabs close. A tab you moved to another page in between stays open.
+- [ ] Try Arc if you use it: its pinned and space tabs are included, so look at the list before closing anything.
+- [ ] Add as Bookmarks, Rename and Delete.
+
+**Highlights import** (Settings › Import & Export)
+- [ ] Kindle `My Clippings.txt`: books appear in the collection "Books", with notes and page numbers under Highlights. Import again: nothing is added.
+- [ ] Readwise CSV: same, and books with an Amazon ID link to Amazon.
+- [ ] Export JSON, delete a highlight, import the JSON: the highlight is back.
+
+**Page changes**
+- [ ] Right-click a news front page › Watch for Changes. Page Changes appears in the sidebar with "No changes so far" after the first check.
+- [ ] Next day (or Check Now after 5 minutes): a notification, a blue dot, and What Changed with green and red lines. Clicking the notification opens the list.
+- [ ] Watch a page that needs a login: it reports a problem instead of changes.
+
+**PDFs**
+- [ ] Drop a PDF from Finder onto the window and onto a collection; also save a PDF link with ⌃⌥D (try an address without ".pdf", such as an arXiv PDF).
+- [ ] The inspector shows "PDF · n pages". ⇧⌘R shows it. Select text, ⇧⌘H: highlighted; also across two pages. Reopen: still there. Click a highlight: its card is selected.
+- [ ] A word that appears only inside the PDF is found by search. ⌥⌘L reads it aloud.
+- [ ] Move the original file away and open the bookmark: Dogear's copy opens.
+
+**Share menu and Shortcuts** (move Dogear to Applications and open it once first)
+- [ ] Safari › Share: "Save to Dogear" is listed. If not, turn it on in System Settings › General › Login Items & Extensions › Sharing. Save with a tag, with Dogear running and with Dogear quit.
+- [ ] Shortcuts › new shortcut › search "Dogear": Save Link, Find Bookmarks, Get Next Read Later Link, Show Collection. Run each one.
+
+**Ask Your Library** (⇧⌘K)
+- [ ] Ask "what did I save about …?" for a topic you have saved: on macOS 26 with Apple Intelligence you get a short answer with numbered sources that open; on other Macs the matching bookmarks.
+- [ ] Ask about something you never saved: it says so.
+
+**Links for Switchboard**
+- [ ] Right-click a collection › Copy Link to Collection, and open it from Safari's address bar: the collection is shown, also when Dogear was quit.
+- [ ] Add `/open` to the end: all its links open in the right browser. With more than 10 links, Dogear asks first.
+- [ ] Dragging a collection onto another one still nests it.
+
+## v1.3 test checklist: browser extensions
+
+**Install in Chrome** (Edge, Brave, Arc and Vivaldi work the same way)
+1. Move Dogear to the Applications folder and open it from there.
+2. Dogear › Settings › Capture › Browser extension › **Save Extension Folder…** Keep the folder; the browser uses it from there.
+3. In Chrome, open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked** and choose the folder.
+4. Back in Dogear, turn on **Connect Google Chrome**.
+5. Pin Dogear in Chrome's extensions menu (puzzle piece).
+
+**Turn on in Safari** (test builds are not signed by Apple, so this is needed once per Safari launch)
+1. Open Dogear once. In Safari › Settings › Advanced, turn on "Show features for web developers".
+2. Develop menu › **Developer Settings…** › **Allow unsigned extensions**.
+3. Safari › Settings › Extensions › turn on **Dogear for Safari**.
+
+**Try in Chrome and in Safari**
+- [ ] Before connecting Chrome: the popup says Dogear isn't connected; saving keeps the link. After connecting, opening the popup delivers it.
+- [ ] Click the button, or ⌥⇧D: title, collections and tags are there. Save with a collection, two tags and a note, and check it in Dogear.
+- [ ] Open the popup on the same page again: "Already saved in …". Change the note and Update. Show in Dogear brings the bookmark up.
+- [ ] Right-click a link › Save Link to Dogear: a green ✓ on the button, and the link is in Dogear.
+- [ ] Select a sentence, right-click › Save Selection as Dogear Highlight. In Dogear's reader (⇧⌘R) the sentence is highlighted in place.
+- [ ] Quit Dogear and save a page: Dogear starts in the background, without its window, and has the page.
+- [ ] On `chrome://settings` the popup says that only web pages can be saved.
+- [ ] Turn off Connect Google Chrome: the popup says it isn't connected again.
+- [ ] If you use Arc, please report whether connecting works: Arc doesn't document the folder.
+
 ## Known gaps and risks
 
 - **The browser permission prompt is required** for the save shortcut. If the user clicks "Don't Allow", re-enable it in System Settings › Privacy & Security › Automation. The panel links there.
@@ -162,6 +246,13 @@ Version: **1.1.0 (build 2)**.
   - Chromium profile routing relies on `open -n -a … --args --profile-directory=…`.
   - Apple Intelligence output is parsed from plain text; odd answers are possible.
   - Spotlight indexing from an ad-hoc signed app has not been verified.
-- Not in v1.1: browser extensions, Share extension, iOS app, Shortcuts/App Intents.
+- v1.2 risks (checked by automated tests on a CI Mac, never used by hand yet):
+  - The Share menu item and Shortcuts actions are built and registered, but ad-hoc signed; macOS may treat them more strictly than in a signed release.
+  - Tab reading depends on each browser's AppleScript support. Safari can't say which windows are private.
+  - Text comparison of watched pages is a heuristic; report pages that raise false alarms.
+  - PDF text order comes from PDFKit; multi-column papers may read out of order.
+  - Since v1.2, Dogear may load plain `http://` pages (App Transport Security is off), because bookmarks can point to them.
+- v1.3 risks: the Chrome extension was tested in Chromium on Linux, not yet in Chrome on a Mac; the Safari extension is packaged and registered by macOS, but has never been opened in Safari.
+- Not included: Firefox extension (use the bookmarklet), iPhone app, text recognition in scanned PDFs.
 
-See SPEC.md §5 for the roadmap.
+See SPEC.md §8.7 for what comes later.

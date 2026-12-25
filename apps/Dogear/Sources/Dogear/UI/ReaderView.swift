@@ -79,6 +79,9 @@ final class ReaderModel: ObservableObject {
     @Published var failed = false
     @Published var mode: Mode = .reader
     @Published var selection: SelectionInfo?
+    /// v1.2: a PDF selection, one part per page (`selection` is the first).
+    @Published var pdfSelection: [SelectionInfo] = []
+    weak var pdf: PDFReaderController?
     @Published var showHighlights = true
     @Published var missingHighlights: Set<UUID> = []
     @Published var scrollTarget: UUID?
@@ -90,6 +93,7 @@ final class ReaderModel: ObservableObject {
         var text: String
         var prefix: String
         var suffix: String
+        var page: Int?
     }
 
     init(bookmarkID: UUID) {
@@ -165,6 +169,20 @@ final class ReaderModel: ObservableObject {
     }
 
     func highlightSelection(_ color: HighlightColor) {
+        if let pdf = pdf {
+            for part in pdfSelection {
+                var h = Highlight(bookmarkID: bookmarkID, text: part.text, prefix: part.prefix, suffix: part.suffix, color: color)
+                h.page = part.page
+                AppState.shared.store.addHighlight(h)
+                focusedHighlight = h.id
+            }
+            UserDefaults.standard.set(color.rawValue, forKey: "reader.lastHighlightColor")
+            pdf.clearSelection()
+            pdfSelection = []
+            selection = nil
+            pdf.redraw()
+            return
+        }
         guard let sel = selection, !sel.text.isEmpty else { return }
         let h = Highlight(bookmarkID: bookmarkID, text: sel.text, prefix: sel.prefix, suffix: sel.suffix, color: color)
         AppState.shared.store.addHighlight(h)
@@ -176,16 +194,19 @@ final class ReaderModel: ObservableObject {
 
     func remove(_ h: Highlight) {
         AppState.shared.store.deleteHighlight(h.id)
+        if let pdf = pdf { pdf.redraw(); return }
         run("window.dogear.remove(\(ReaderModel.jsString(h.id.uuidString)))")
     }
 
     func recolor(_ h: Highlight, _ c: HighlightColor) {
         AppState.shared.store.updateHighlight(h.id) { $0.color = c }
+        if let pdf = pdf { pdf.redraw(); return }
         run("window.dogear.recolor(\(ReaderModel.jsString(h.id.uuidString)), \(ReaderModel.jsString(c.css)))")
     }
 
     func scrollTo(_ id: UUID) {
         focusedHighlight = id
+        if let pdf = pdf { pdf.scrollTo(id); return }
         run("window.dogear.scrollTo(\(ReaderModel.jsString(id.uuidString)))")
     }
 
@@ -206,6 +227,10 @@ struct ReaderView: View {
     @AppStorage(Prefs.readerFont) private var font = "serif"
     @AppStorage(Prefs.readerTheme) private var theme = "auto"
     @State private var showStyle = false
+    @ObservedObject private var listener = Listener.shared
+
+    /// v1.2: PDFs are shown as they are; there is no separate reader text.
+    private var isPDF: Bool { archive.hasPDF(model.bookmarkID) }
 
     private var bookmark: Bookmark? { store.bookmark(model.bookmarkID) }
 
@@ -216,11 +241,15 @@ struct ReaderView: View {
             HStack(spacing: 0) {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if model.showHighlights && model.mode == .reader {
+                if model.showHighlights && (model.mode == .reader || isPDF) {
                     Divider()
                     HighlightsPane(model: model)
                         .frame(width: 280)
                 }
+            }
+            if listener.bookmarkID == model.bookmarkID {
+                Divider()
+                ListenBar()
             }
         }
         .frame(minWidth: 520, minHeight: 420)
@@ -240,7 +269,7 @@ struct ReaderView: View {
                 }
             }
             Spacer(minLength: 12)
-            if archive.hasWebArchive(model.bookmarkID) || model.mode == .archive {
+            if !isPDF && (archive.hasWebArchive(model.bookmarkID) || model.mode == .archive) {
                 Picker("", selection: $model.mode) {
                     Text("Reader").tag(ReaderModel.Mode.reader)
                     Text("Saved Page").tag(ReaderModel.Mode.archive)
@@ -250,7 +279,12 @@ struct ReaderView: View {
                 .frame(width: 180)
                 .help("Reader text, or the full page as it was saved (works offline and after the link breaks)")
             }
-            if model.mode == .reader {
+            if let b = bookmark, isPDF || model.article != nil {
+                Button { listener.listen(to: b) } label: { Image(systemName: "headphones") }
+                    .help("Read aloud")
+                    .disabled(listener.bookmarkID == model.bookmarkID)
+            }
+            if model.mode == .reader || isPDF {
                 Menu {
                     ForEach(HighlightColor.allCases) { c in
                         Button {
@@ -276,13 +310,15 @@ struct ReaderView: View {
                     .frame(width: 0, height: 0)
                     .accessibilityHidden(true)
 
-                Button {
-                    showStyle.toggle()
-                } label: {
-                    Image(systemName: "textformat.size")
+                if !isPDF {
+                    Button {
+                        showStyle.toggle()
+                    } label: {
+                        Image(systemName: "textformat.size")
+                    }
+                    .help("Text size, font and theme")
+                    .popover(isPresented: $showStyle, arrowEdge: .bottom) { stylePopover }
                 }
-                .help("Text size, font and theme")
-                .popover(isPresented: $showStyle, arrowEdge: .bottom) { stylePopover }
 
                 Button {
                     model.showHighlights.toggle()
@@ -334,7 +370,9 @@ struct ReaderView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.mode == .archive {
+        if isPDF {
+            PDFReaderView(model: model, url: archive.pdfURL(model.bookmarkID), revision: Int(model.article?.extractedAt.timeIntervalSince1970 ?? 0))
+        } else if model.mode == .archive {
             if archive.hasWebArchive(model.bookmarkID), let b = bookmark {
                 ArchiveWebView(fileURL: archive.webArchiveURL(model.bookmarkID), baseURL: b.urlValue)
             } else {
@@ -453,6 +491,9 @@ struct HighlightCard: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { model.scrollTo(highlight.id) }
+            if let place = highlight.placeDescription {
+                Text(place).font(.caption2).foregroundStyle(.secondary)
+            }
             if missing {
                 Label("Not found in the current page text", systemImage: "exclamationmark.triangle")
                     .font(.caption2).foregroundStyle(.orange)

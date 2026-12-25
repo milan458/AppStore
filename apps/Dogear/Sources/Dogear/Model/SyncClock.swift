@@ -25,6 +25,10 @@ struct Highlight: Codable, Identifiable, Hashable {
     var createdAt: Date
     var modifiedAt: Date
     var deleted: Bool
+    /// v1.2: zero-based page of a PDF highlight.
+    var page: Int?
+    /// v1.2: where an imported highlight was in its book ("Page 12 · Location 170").
+    var location: String?
 
     init(bookmarkID: UUID, text: String, prefix: String, suffix: String, color: HighlightColor, note: String = "") {
         self.id = UUID()
@@ -40,7 +44,7 @@ struct Highlight: Codable, Identifiable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, bookmarkID, text, prefix, suffix, color, note, createdAt, modifiedAt, deleted
+        case id, bookmarkID, text, prefix, suffix, color, note, createdAt, modifiedAt, deleted, page, location
     }
 
     init(from decoder: Decoder) throws {
@@ -55,6 +59,8 @@ struct Highlight: Codable, Identifiable, Hashable {
         createdAt = c.value(.createdAt, Date())
         modifiedAt = c.value(.modifiedAt, Date.distantPast)
         deleted = c.value(.deleted, false)
+        page = c.value(.page, Int?.none)
+        location = c.value(.location, String?.none)
     }
 }
 
@@ -169,6 +175,10 @@ extension Bookmark {
         }
         if let ro = remote.lastOpenedAt, ro > (m.lastOpenedAt ?? .distantPast) {
             m.lastOpenedAt = ro
+            changed = true
+        }
+        if let rs = remote.resurfaceAfter, rs > (m.resurfaceAfter ?? .distantPast) {
+            m.resurfaceAfter = rs
             changed = true
         }
         if !changed { return nil }
@@ -332,7 +342,11 @@ extension Library {
                 let local = highlights[i]
                 if local.deleted { continue } // sticky
                 if remote.deleted || remote.modifiedAt > local.modifiedAt {
-                    highlights[i] = remote
+                    var h = remote
+                    // A v1.1 Mac drops these two when it edits a highlight; they never change, so keep ours.
+                    if h.page == nil { h.page = local.page }
+                    if h.location == nil { h.location = local.location }
+                    highlights[i] = h
                     result.changed = true
                 }
             } else {
@@ -342,7 +356,26 @@ extension Library {
                 result.changed = true
             }
         }
+
+        // v1.2 records: newest edit of the whole record wins, like saved filters.
+        if Library.mergeRecords(&rules, other.rules, cutoff: cutoff, date: { $0.modifiedAt }, isDeleted: { $0.deleted }) { result.changed = true }
+        if Library.mergeRecords(&sessions, other.sessions, cutoff: cutoff, date: { $0.modifiedAt }, isDeleted: { $0.deleted }) { result.changed = true }
         return result
+    }
+
+    private static func mergeRecords<T: Identifiable>(_ mine: inout [T], _ theirs: [T], cutoff: Date?, date: (T) -> Date,
+                                                      isDeleted: (T) -> Bool) -> Bool where T.ID == UUID {
+        var changed = false
+        for remote in theirs {
+            if let i = mine.firstIndex(where: { $0.id == remote.id }) {
+                if date(remote) > date(mine[i]) { mine[i] = remote; changed = true }
+            } else {
+                if isDeleted(remote), let c = cutoff, date(remote) < c { continue }
+                mine.append(remote)
+                changed = true
+            }
+        }
+        return changed
     }
 
     /// IDs of everything this library has and has not deleted.
@@ -352,6 +385,8 @@ extension Library {
         for c in collections where !c.deleted { s.insert(c.id) }
         for f in filters where !f.deleted { s.insert(f.id) }
         for h in highlights where !h.deleted { s.insert(h.id) }
+        for r in rules where !r.deleted { s.insert(r.id) }
+        for t in sessions where !t.deleted { s.insert(t.id) }
         return s
     }
 
@@ -367,7 +402,8 @@ extension Library {
             }
             return true
         }
-        let before = bookmarks.count + collections.count + filters.count + highlights.count
+        func total() -> Int { bookmarks.count + collections.count + filters.count + highlights.count + rules.count + sessions.count }
+        let before = total()
         bookmarks.removeAll { $0.deleted && seenByAll($0.id, $0.deletedAt) }
         collections.removeAll { $0.deleted && seenByAll($0.id, $0.deletedAt) }
         filters.removeAll { $0.deleted && seenByAll($0.id, $0.modifiedAt) }
@@ -376,6 +412,8 @@ extension Library {
         highlights.removeAll { h in
             (h.deleted && seenByAll(h.id, h.modifiedAt)) || (!bookmarkIDs.contains(h.bookmarkID) && h.deleted)
         }
-        return before - (bookmarks.count + collections.count + filters.count + highlights.count)
+        rules.removeAll { $0.deleted && seenByAll($0.id, $0.modifiedAt) }
+        sessions.removeAll { $0.deleted && seenByAll($0.id, $0.modifiedAt) }
+        return before - total()
     }
 }

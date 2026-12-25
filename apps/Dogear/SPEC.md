@@ -118,12 +118,13 @@ state; no notes beyond the description field; no visual (card) view.
 
 ## 6. Later
 
-- Safari/Chrome extensions (needs a signed app + extension packaging).
+- ~~Safari/Chrome extensions~~: done in v1.3 (§9).
+- ~~Share extension, Shortcuts/App Intents, PDFs, Kindle/Readwise import, page change checks~~: done in v1.2 (§8).
 - ~~Page archive and reader view~~, ~~full-text search~~, ~~on-device AI~~, ~~highlights~~ and
   ~~browser routing~~: done in v1.1 (§7).
 - A floating bookmarks bar ("dock") like Anybox Anydock — consider integrating with Harbor instead.
 - iOS companion reading the same sync folder via iCloud Drive.
-- ~~Spotlight indexing~~ (v1.1), Shortcuts/AppIntents, Raycast/Alfred extensions.
+- ~~Spotlight indexing~~ (v1.1), ~~Shortcuts/AppIntents~~ (v1.2), Raycast/Alfred extensions.
 - ~~Undo, ⇧-arrow range selection, per-field sync merge, tombstone pruning~~ (v1.1).
 - Sharing/public collections (needs a server).
 
@@ -207,10 +208,142 @@ Highlight (v1.1) { id, bookmarkID: UUID, text, prefix, suffix, note: String, col
 
 ### 7.4 Still later
 
-- Code signing / notarisation / Sparkle / DMG (coordinator), Safari/Chrome extensions, Share extension, iOS app.
-- App Intents / Shortcuts (needs Xcode metadata processing).
-- Importing highlights from Dogear JSON backups (exported, but import only restores bookmarks), Readwise/Kindle import.
-- Highlights on the saved web archive (only the reader text can be highlighted), PDF text extraction.
-- Archive storage limits / per-collection archive rules; syncing archives.
-- Background re-checking of archived pages for changes (Pinboard-style versions).
-- Undo for permanent deletes and highlight edits.
+See §8.5.
+
+---
+
+## 8. v1.2 (version 1.2.0, build 3)
+
+### 8.1 What was added
+
+| Feature | How it works |
+|---|---|
+| **Filing rules** (Settings › Automation; right-click › New Rule for …) | Conditions on website, link or title (contains, doesn't contain, is, starts with, ends with; all or any) → collection, tags, Read Later. Run on every save (panel, menu bar, paste, drop, `dogear://add`, Share menu, Shortcuts), not on imports. Top to bottom: the first match with a collection decides the collection, tags add up, a collection the user chose always wins. Rules about the title wait until the title was fetched. "Run on Existing Bookmarks" lists every change with a checkbox and applies them as one undo step; links already opened are not marked Read Later again. |
+| **Rediscover** (sidebar) | Each ISO week, up to 7 links saved more than 7 days ago with `openCount == 0`. Fixed for the week; opening one, or reading it in the reader, removes it. "Not Now" hides it for 60 days, "Don't Suggest" for good. Leaves out broken links, books and anything with highlights. Weekly notification is off by default. |
+| **Listen** (⌥⌘L, reader, inspector) | `AVSpeechSynthesizer` with the installed voices; text is cut into pieces of at most 500 characters. Pause, paragraph skip, seek, 0.75–2×, voice per language. Changing speed or voice continues at the current word. |
+| **Tab sessions** (⇧⌘S, menu bar, sidebar) | AppleScript reads all windows of a Safari- or Chromium-type browser. Private Chromium windows are skipped; Safari doesn't expose which windows are private. Closing is a second step with its own confirmation, happens only after the session is on disk, and closes only tabs whose address is in the session. Reopens in the browser it came from. |
+| **Highlight import** (Settings › Import & Export) | Kindle `My Clippings.txt` (several menu languages; replaced highlights are merged; notes are attached by location) and Readwise CSV. Goes to the bookmark with the same link or title, otherwise to a new one in the collection "Books". IDs are derived from the text, so importing twice, or on two Macs, adds nothing twice. JSON backups now restore highlights, sessions and rules too. |
+| **Page change alerts** (right-click › Watch for Changes, inspector) | Opt-in per bookmark, on this Mac only. See 8.3. |
+| **PDFs** (drop, File › Add PDF…, any link that serves a PDF) | The file is kept in the archive, its text is searchable and can be read aloud, and it opens in the reader window with highlights. PDFKit. Highlights are stored like all others (page + text + context); the file is never changed. Scanned PDFs without a text layer show but can't be searched or highlighted. |
+| **Ask Your Library** (⇧⌘K, sidebar) | A question in plain words. Keywords are matched against titles, tags, notes, highlights and saved page text, weighted by rarity; up to 6 bookmarks are kept, or none when nothing is really about it. On macOS 26 with Apple Intelligence the on-device model writes an answer from their excerpts. Page text is passed as quoted material, apart from the instructions, and can't fake source numbers. An answer is shown only if it cites bookmarks that were retrieved; otherwise, and on other Macs, the matches are shown without one. |
+| **Share menu extension** | "Save to Dogear" in the Share menu. Sandboxed, so it hands links to the app through `dogear://add`. |
+| **Shortcuts actions** | Save Link, Find Bookmarks, Get Next Read Later Link, Show Collection. |
+| **Collection links** | See 8.4. |
+
+### 8.2 Share extension and Shortcuts without an Xcode project
+
+v1.1 listed both as impossible with plain SwiftPM. The CI Mac has full Xcode, so `Support/bundle-extras.sh` does the two missing steps:
+
+* It compiles `ShareExtension/` with `swiftc -application-extension` and the entry point `_NSExtensionMain`, builds the `.appex`, and
+  signs it with its own sandbox entitlement (macOS refuses unsandboxed extensions). `scripts/bundle-app.sh` therefore signs apps that
+  contain `Contents/PlugIns` without `--deep`, which would replace that entitlement.
+* It emits the constant values of the App Intents types (`-emit-const-values`) and runs Apple's `appintentsmetadataprocessor`, which
+  writes `Metadata.appintents`.
+
+`Support/verify-bundle.sh` proves on every CI build that `pluginkit` registers the extension, that the actions are in the metadata, and
+that the app starts and stays open. It can't prove how they behave in the Share menu or in the Shortcuts app.
+
+### 8.3 Page change alerts: rules of politeness
+
+At most one automatic check a day per page (or every 3 or 7 days), one page at a time, 5 s between pages and 60 s between pages of the same
+site. Conditional requests (`ETag`, `If-Modified-Since`), no cookies, and a user agent that names Dogear. After a failure the wait doubles
+up to 14 days, `Retry-After` is honoured, and after 8 failures in a row checking stops until "Check Now" (possible every 5 minutes).
+
+Pages are compared as lines of visible text without menus, footers and scripts. "3 hours ago", clock times and view or comment counts are
+ignored, as are moved lines. A page that suddenly loses 90 % of its text is treated as an error, not a change. Pages with almost no text
+without JavaScript are read with the hidden web view instead. State: `Watch/watch.json` and `Watch/<bookmark id>.txt`.
+
+### 8.4 Links for other apps (contract with Switchboard)
+
+* `dogear://collection/<UUID>` shows the collection in the main window. The same address is the drag payload of a collection.
+* `dogear://collection/<UUID>/open` opens all live bookmarks of the collection **and its sub-collections** (the same set as "Open All"),
+  following the "Open links in" rules, and asks first when there are more than 10.
+* An unknown collection opens the main window with a message.
+
+### 8.5 Library file additions
+
+`formatVersion` stays **2** because nothing existing changed. All additions are optional keys:
+
+```
+Library   { …, rules: [FilingRule], sessions: [TabSession], schemaMinor: Int (1 = v1.2) }
+Bookmark  { …, resurfaceAfter: Date? }
+Highlight { …, page: Int? (zero-based PDF page), location: String? ("Page 12 · Location 170–172") }
+FilingRule { id, name, isEnabled, matchAll: Bool, conditions: [{id, field: "site"|"url"|"title", op, value}], collectionID?, tags,
+             markReadLater, sortIndex: Double, createdAt, modifiedAt, deleted }
+TabSession { id, name, browserID, browserName, windows: [{tabs: [{url, title}]}], createdAt, modifiedAt, deleted }
+```
+
+* A bookmark's `url` can now also be `file://…` (a PDF on that Mac) or `dogear://book/<key>` (an imported book).
+* First v1.2 launch keeps `library-v1.1-backup.json`.
+* Sync with v1.1 Macs: they ignore the new keys and leave them out of their own file. Rules and sessions merge per record (newest
+  `modifiedAt`), so a file without them removes nothing. `resurfaceAfter` takes the later date. `page` and `location` are kept when a
+  v1.1 Mac edits a highlight.
+* Not synced: watched pages, this week's Rediscover picks, voices, PDFs and other saved pages.
+
+### 8.6 Tests
+
+`Tests/DogearTests` runs on every CI build of a branch: rules, merging with v1.1 files, parsers, diffing, scheduling, links, the store,
+PDF text and anchoring, compiling the browser scripts, and the page watcher against a local web server. "[shots]" in a commit message also
+draws the new screens into `shots/Dogear/` on `ci-results`.
+
+### 8.7 Still later
+
+- iPhone app, shared collections (left out on purpose). Firefox: the extension code already runs on the `browser` API; it needs a manifest with `background.scripts` and an add-on ID, and the helper has to accept that ID (Firefox passes it as the second argument).
+- Highlights on the saved web page (only reader text and PDFs), text recognition for scanned PDFs, syncing archives and PDFs.
+- Archive storage limits / per-collection archive rules.
+- Undo for permanent deletes, highlight edits and imports.
+
+---
+
+## 9. v1.3 (version 1.3.0, build 4): browser extensions
+
+### 9.1 What they do
+
+One code base (`Extension/src`, Manifest V3, plain JavaScript, no libraries) for Chrome, Edge, Brave, Arc, Vivaldi and Safari.
+
+* **Popup** (button or ⌥⇧D): title, collection, tags with suggestions, note, Read Later. Says when the page is already saved, updates it, and shows
+  it in Dogear.
+* **Right-click**: "Save Link to Dogear" and "Save Selection as Dogear Highlight" (with 40 characters of context; makes the bookmark if needed).
+* Permissions: `activeTab`, `contextMenus`, `nativeMessaging`, `scripting`, `storage`. No access to websites, no network requests, no analytics. The
+  "already saved" check happens only when the popup opens.
+
+### 9.2 How they reach the app
+
+```
+Chromium:  extension → Contents/Helpers/DogearBridge (native messaging) ─┐
+Safari:    extension → DogearSafari.appex (sandboxed handler) ──────────┴→ Bridge/requests → Dogear → Bridge/replies
+```
+
+* The **mailbox** (`Bridge/` next to the library, readable only by the user) holds one small JSON file per message. Files rather than a socket or
+  port: a save survives when Dogear isn't running, and no web page can reach it. Dogear writes the library before it confirms a save.
+* When no answer comes within 0.6 s, the helper starts Dogear through `dogear://wake`, without opening its window. After 15 s a save is reported as
+  waiting; it stays in the mailbox. When there is no helper at all, the extension keeps the save in the browser (up to 200) and sends it later. Every
+  outcome is shown.
+* **Connecting** a browser (Settings › Capture › Browser extension) writes `NativeMessagingHosts/com.inertiaprojects.dogear.json` into that
+  browser's support folder; disconnecting deletes it. Only installed browsers are offered. Refused while the app runs from macOS's temporary
+  location (not yet moved to Applications). Arc's folder is not documented by its makers.
+* **Untrusted input**: only listed extension IDs; at most 256 KB per message; only http(s) addresses without passwords; unknown actions refused; control
+  characters removed, texts, tags and context cut to size. A save of a known page without "update" only adds, never replaces.
+
+### 9.3 Safari
+
+`DogearSafari.appex` is a Safari Web Extension built like the Share extension (§8.2). Its sandbox has one exception,
+`temporary-exception.files.home-relative-path.read-write` for the `Bridge` folder. It needs no provisioning profile or App Group, so it also works
+ad-hoc signed, but the Mac App Store normally doesn't accept it.
+
+* **Ad-hoc signed** (nightly builds): Safari shows it only after Develop › Allow Unsigned Extensions, which Safari resets when it quits.
+* **Developer ID and notarized**: works like any other extension, from Safari 18.4. The signed workflow has to use this branch's
+  `scripts/bundle-app.sh` hooks together with its own `SIGN_IDENTITY`; `Support/bundle-extras.sh` already signs the extensions and helper with it.
+
+### 9.4 Tests
+
+* `Extension/tests/run.cjs`: real Chromium with the unpacked extension, its shortcut, and the real helper; the Mac app is played by a small script. Run by hand on
+  Linux: `xvfb-run -a node Extension/tests/run.cjs <DogearBridge> [screenshot folder]` with a window manager running.
+* `Support/verify-bridge.py` (every CI build): the bundled helper against the real app, also when the app is closed.
+* `Support/probe.swift` (every CI build): a process with exactly the Safari extension's sandbox reaches the mailbox and can't read the library.
+* `BridgeTests`, `MacBridgeTests`: validation, mailbox, what the app does with each message, connecting and disconnecting.
+* Not testable in CI: the extension inside Safari itself.
+
+### 9.5 Publishing
+
+See `Extension/store/PUBLISHING.md` (ID handling, order of steps), `LISTING.md` and `PRIVACY.md`. Nothing has been submitted.

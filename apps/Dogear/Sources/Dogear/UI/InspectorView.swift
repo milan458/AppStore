@@ -38,6 +38,7 @@ struct BookmarkInspector: View {
     @State private var urlDraft = ""
     @ObservedObject private var archive = PageArchive.shared
     @ObservedObject private var ai = AIAssistant.shared
+    @ObservedObject private var watcher = PageWatcher.shared
 
     var body: some View {
         ScrollView {
@@ -67,6 +68,12 @@ struct BookmarkInspector: View {
                         Image(systemName: "doc.text.magnifyingglass")
                     }
                     .help("Open in Reader (⇧⌘R)")
+                    Button {
+                        Listener.shared.listen(to: bookmark)
+                    } label: {
+                        Image(systemName: "headphones")
+                    }
+                    .help("Listen (⌥⌘L)")
                     Button {
                         BrowserBridge.copyLinks([bookmark], markdown: false)
                         Toast.show("Link copied")
@@ -109,7 +116,7 @@ struct BookmarkInspector: View {
                               systemImage: "bolt.horizontal.circle.fill")
                             .font(.caption)
                             .foregroundStyle(.pink)
-                        if archive.hasWebArchive(bookmark.id) {
+                        if archive.hasSavedCopy(bookmark.id) {
                             Button("Open Saved Copy") { app.openReader(bookmark.id, mode: .archive) }
                                 .controlSize(.small)
                         }
@@ -152,7 +159,8 @@ struct BookmarkInspector: View {
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.12)))
                 }
 
-                savedPageSection
+                if !bookmark.isBook { savedPageSection }
+                if PageWatcher.canWatch(bookmark) { watchSection }
                 highlightsSection
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -223,9 +231,11 @@ struct BookmarkInspector: View {
                 if archive.isBusy(id) {
                     ProgressView().controlSize(.small)
                     Text("Saving a copy…").font(.callout).foregroundStyle(.secondary)
-                } else if archive.hasWebArchive(id) {
-                    Image(systemName: "archivebox.fill").foregroundStyle(.secondary)
-                    if let a = archive.article(id) {
+                } else if archive.hasSavedCopy(id) {
+                    Image(systemName: archive.hasPDF(id) ? "doc.richtext" : "archivebox.fill").foregroundStyle(.secondary)
+                    if let a = archive.article(id), a.isPDF {
+                        Text(a.pageCount == 1 ? "PDF · 1 page" : "PDF · \(a.pageCount) pages").font(.callout).foregroundStyle(.secondary)
+                    } else if let a = archive.article(id) {
                         Text("\(a.wordCount) words · \(a.readingMinutes) min").font(.callout).foregroundStyle(.secondary)
                     } else {
                         Text("Saved").font(.callout).foregroundStyle(.secondary)
@@ -238,6 +248,33 @@ struct BookmarkInspector: View {
                     Spacer(minLength: 0)
                     Button("Archive Now") { archive.enqueue([id], force: true) }
                         .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var watchSection: some View {
+        let id = bookmark.id
+        field("Page Changes") {
+            Picker("", selection: Binding<Int>(
+                get: { watcher.states[id]?.interval.rawValue ?? 0 },
+                set: { v in
+                    if let i = WatchInterval(rawValue: v) { watcher.watch([id], interval: i) } else { watcher.stop(id) }
+                }
+            )) {
+                Text("Don’t watch").tag(0)
+                Divider()
+                ForEach(WatchInterval.allCases) { i in Text("Check \(i.title.lowercased())").tag(i.rawValue) }
+            }
+            .labelsHidden()
+            if let s = watcher.states[id] {
+                HStack {
+                    WatchStatusText(id: id, state: s).font(.caption)
+                    Spacer(minLength: 0)
+                    if !s.changes.isEmpty {
+                        Button("What Changed") { app.ui.showingChanges = ChangesRequest(id: id) }.controlSize(.small)
+                    }
                 }
             }
         }
@@ -319,7 +356,7 @@ struct BulkInspector: View {
                 Text("\(items.count) bookmarks selected")
                     .font(.headline)
                 HStack {
-                    Button("Open All") { app.open(items) }
+                    Button("Open All") { app.openAll(items, from: "the selection") }
                     Button("Copy Links") { BrowserBridge.copyLinks(items, markdown: false) }
                 }
                 GroupBox("Move to collection") {

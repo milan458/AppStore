@@ -71,6 +71,20 @@ struct MainView: View {
                 .environmentObject(store)
                 .environmentObject(ui)
         }
+        .sheet(isPresented: $ui.showSaveSession) {
+            SaveSessionSheet()
+                .environmentObject(store)
+                .environmentObject(app)
+        }
+        .sheet(item: $ui.showingChanges) { r in
+            ChangesSheet(id: r.id)
+                .environmentObject(store)
+                .environmentObject(app)
+        }
+        .sheet(item: $ui.ruleEditor) { r in
+            RuleEditorSheet(rule: r)
+                .environmentObject(store)
+        }
         .sheet(isPresented: $ui.showSearchHelp) {
             SearchHelpView()
         }
@@ -106,6 +120,8 @@ struct SidebarView: View {
     @EnvironmentObject var checker: LinkChecker
     @EnvironmentObject var metadata: MetadataQueue
     @AppStorage("sidebar.showTags") private var showTags = true
+    @ObservedObject private var rediscover = Rediscover.shared
+    @ObservedObject private var watcher = PageWatcher.shared
 
     var body: some View {
         let directCounts = Dictionary(grouping: store.live, by: { $0.collectionID }).mapValues { $0.count }
@@ -125,6 +141,12 @@ struct SidebarView: View {
                     .badge(store.liveHighlights.count)
                     .tag(SidebarItem.highlights)
                 }
+                plainRow(.ask, "Ask Your Library", "questionmark.bubble", .purple, count: 0)
+                plainRow(.rediscover, "Rediscover", "clock.arrow.circlepath", .indigo, count: rediscover.current(in: store).count)
+                if !watcher.states.isEmpty || ui.sidebar == .changes {
+                    plainRow(.changes, "Page Changes", "bell.badge", .blue, count: watcher.unseenCount)
+                }
+                plainRow(.sessions, "Sessions", "macwindow.on.rectangle", .brown, count: store.sessions.count)
             }
 
             Section {
@@ -198,6 +220,17 @@ struct SidebarView: View {
         return n
     }
 
+    /// A list that links can't be dropped on.
+    private func plainRow(_ item: SidebarItem, _ title: String, _ symbol: String, _ color: Color, count: Int) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(color)
+        }
+        .badge(count)
+        .tag(item)
+    }
+
     private func smartRow(_ item: SidebarItem, _ title: String, _ symbol: String, _ color: Color) -> some View {
         let count = store.count(for: item)
         return Label {
@@ -216,9 +249,10 @@ struct SidebarView: View {
     private func handleDrop(_ urls: [URL], on item: SidebarItem) -> Bool {
         var existingIDs: [UUID] = []
         var newURLs: [String] = []
+        var files: [URL] = []
         var handled = false
         for u in urls {
-            if u.scheme == "dogear", u.host == "collection", let id = UUID(uuidString: u.lastPathComponent) {
+            if case .showCollection(let id)? = DeepLink(u) {
                 if case .collection(let target) = item, target != id {
                     store.moveCollection(id, under: target)
                     handled = true
@@ -228,14 +262,24 @@ struct SidebarView: View {
                 }
                 continue
             }
-            guard let scheme = u.scheme?.lowercased(), scheme == "http" || scheme == "https" else { continue }
             let s = u.absoluteString
             if let e = store.existing(urlKey: URLNormalizer.key(s)) {
                 existingIDs.append(e.id)
-            } else {
+            } else if u.isFileURL {
+                files.append(u)
+            } else if let scheme = u.scheme?.lowercased(), scheme == "http" || scheme == "https" {
                 newURLs.append(s)
             }
         }
+        if !files.isEmpty {
+            switch item {
+            case .collection(let id): handled = app.addPDFs(files, collectionID: id) > 0
+            case .tag(let name): handled = app.addPDFs(files, tags: [name]) > 0
+            case .trash: break
+            default: handled = app.addPDFs(files) > 0
+            }
+        }
+        if existingIDs.isEmpty && newURLs.isEmpty { return handled }
         // If a dragged bookmark is part of the selection, act on the whole selection.
         if existingIDs.count == 1, ui.selection.contains(existingIDs[0]) {
             existingIDs = Array(ui.selection)
@@ -284,14 +328,15 @@ struct CollectionRow: View {
         }
         .badge(count)
         .onDrag {
-            NSItemProvider(object: URL(string: "dogear://collection/\(collection.id.uuidString)")! as NSURL)
+            NSItemProvider(object: DeepLink.collectionURL(collection.id) as NSURL)
         }
         .contextMenu {
             Button("Open All Links") {
                 let items = store.items(for: .collection(collection.id))
-                app.open(items)
+                app.openAll(items, from: collection.name)
             }
             .disabled(count == 0)
+            Button("Copy Link to Collection") { BrowserBridge.copyToPasteboard(DeepLink.collectionURL(collection.id).absoluteString) }
             Divider()
             Button("New Sub-collection…") {
                 ui.collectionEditor = CollectionEditorRequest(id: nil, parentID: collection.id)
@@ -356,6 +401,7 @@ struct SidebarStatus: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            MiniListenBar()
             if checker.isRunning {
                 HStack(spacing: 6) {
                     ProgressView(value: checker.progress).controlSize(.small)
@@ -441,6 +487,14 @@ struct ContentArea: View {
             Group {
                 if sidebar == .highlights {
                     HighlightsListView(query: ui.searchText)
+                } else if sidebar == .ask {
+                    AskView()
+                } else if sidebar == .rediscover {
+                    RediscoverView()
+                } else if sidebar == .sessions {
+                    SessionsView(query: ui.searchText)
+                } else if sidebar == .changes {
+                    ChangesListView(items: items)
                 } else if sidebar == .duplicates && ui.searchText.isEmpty {
                     DuplicatesView()
                 } else if items.isEmpty {
@@ -458,7 +512,8 @@ struct ContentArea: View {
         .navigationTitle(title)
         .dropDestination(for: URL.self) { urls, _ in
             let strings = urls.filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }.map { $0.absoluteString }
-            if strings.isEmpty { return false }
+            let pdfs = app.addPDFs(urls)
+            if strings.isEmpty { return pdfs > 0 }
             let n = store.addURLs(strings, collectionID: app.currentCollectionID(), readLater: sidebar == .readLater)
             if n > 0 { Toast.show(n == 1 ? "Added 1 link" : "Added \(n) links") }
             return true
@@ -489,6 +544,10 @@ struct ContentArea: View {
         case .duplicates: return "Duplicates"
         case .trash: return "Trash"
         case .highlights: return "Highlights"
+        case .ask: return "Ask Your Library"
+        case .rediscover: return "Rediscover"
+        case .changes: return "Page Changes"
+        case .sessions: return "Sessions"
         case .collection(let id): return store.collection(id)?.name ?? "Collection"
         case .tag(let t): return "#" + t
         case .filter(let id): return store.filter(id)?.name ?? "Saved Search"
@@ -539,9 +598,14 @@ struct ContentArea: View {
                 .disabled(checker.isRunning || store.live.isEmpty)
                 .help("Looks for pages that return 404/410 or whose website no longer exists")
             case .collection(let id):
-                Button("Open All") { app.open(store.items(for: .collection(id))) }
+                Button("Open All") { app.openAll(store.items(for: .collection(id)), from: title) }
                     .disabled(count == 0)
                     .help("Open every link in this collection")
+            case .rediscover:
+                Button("Pick Others") { Rediscover.shared.refresh(store: store, reshuffle: true) }
+                    .help("Choose other links for this week")
+            case .sessions:
+                Button("Save Browser Tabs…") { ui.showSaveSession = true }
             case .highlights:
                 Menu("Export") {
                     Button("Copy All as Markdown") {
@@ -580,6 +644,9 @@ struct ContentArea: View {
             let n = store.liveHighlights.count
             return (n == 1 ? "1 highlight" : "\(n) highlights") + " in \(count == 1 ? "1 bookmark" : "\(count) bookmarks")"
         }
+        if sidebar == .sessions { return store.sessions.count == 1 ? "1 session" : "\(store.sessions.count) sessions" }
+        if sidebar == .ask { return "Answers from your own bookmarks" }
+        if sidebar == .rediscover { return "Saved a while ago and never opened · new picks every week" }
         var s = count == 1 ? "1 bookmark" : "\(count) bookmarks"
         if !ui.searchText.isEmpty { s += " matching “\(ui.searchText)”" }
         if ui.selection.count > 1 { s += " · \(ui.selection.count) selected" }

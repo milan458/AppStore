@@ -147,11 +147,11 @@ final class AIAssistant: ObservableObject {
     }
 
     /// Runs the system model. nil on any failure (model unavailable, guardrails, context too long).
-    static func generate(_ prompt: String) async -> String? {
+    static func generate(_ prompt: String, instructions: String? = nil) async -> String? {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             do {
-                let session = LanguageModelSession()
+                let session = instructions.map { LanguageModelSession(instructions: $0) } ?? LanguageModelSession()
                 let response = try await session.respond(to: prompt)
                 return response.content
             } catch {

@@ -159,7 +159,7 @@ final class QuickSaveController {
             }
         }
         close()
-        Toast.show(result.isNew ? "Saved to Dogear" : "Updated in Dogear")
+        Toast.show(result.isNew ? AppState.shared.savedMessage(result.bookmark, isNew: true) : "Updated in Dogear")
     }
 
     func close() {

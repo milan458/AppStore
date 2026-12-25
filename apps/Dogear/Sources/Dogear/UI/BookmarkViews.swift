@@ -27,9 +27,10 @@ struct BookmarkMenu: View {
             Button(items.count == 1 ? "Open" : "Open \(items.count) Links") { app.open(items) }
             if items.count == 1, let b = items.first {
                 Button("Open in Reader") { app.openReader(b.id) }
-                if PageArchive.shared.hasWebArchive(b.id) {
+                if PageArchive.shared.hasSavedCopy(b.id) {
                     Button("Open Saved Copy") { app.openReader(b.id, mode: .archive) }
                 }
+                Button("Listen") { Listener.shared.listen(to: b) }
             }
             Menu("Open With") {
                 ForEach(InstalledBrowsers.list, id: \.self) { appURL in
@@ -60,6 +61,20 @@ struct BookmarkMenu: View {
             }
             Button("Refresh Preview") { app.metadata.enqueue(ids, front: true) }
             Button(items.count == 1 ? "Archive Page Now" : "Archive Pages Now") { PageArchive.shared.enqueue(ids, force: true) }
+            let watchable = items.filter { PageWatcher.canWatch($0) }.map { $0.id }
+            if !watchable.isEmpty {
+                if watchable.allSatisfy({ PageWatcher.shared.isWatched($0) }) {
+                    Button("Stop Watching for Changes") { for id in watchable { PageWatcher.shared.stop(id) } }
+                } else {
+                    Button("Watch for Changes") { PageWatcher.shared.watch(watchable) }
+                }
+            }
+            if items.count == 1, let b = items.first, PageWatcher.canWatch(b) {
+                Button("New Rule for \(b.host)…") {
+                    app.ui.ruleEditor = FilingRule(conditions: [RuleCondition(field: .site, op: .equals, value: b.host)],
+                                                   collectionID: b.collectionID, tags: b.tags)
+                }
+            }
             if AIAssistant.isSupported {
                 Button("Summarize & Suggest Tags") { for id in ids.prefix(10) { AIAssistant.shared.run(id, force: true) } }
             }

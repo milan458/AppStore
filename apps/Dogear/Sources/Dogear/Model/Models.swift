@@ -75,6 +75,8 @@ struct Bookmark: Codable, Identifiable, Hashable {
     var fieldBase: Date
     /// v1.1: per-field modification stamps, keyed by `BookmarkField.rawValue`. Sparse.
     var fieldDates: [String: Date]
+    /// v1.2: "Not now" in Rediscover hides the link until this date. Bookkeeping like `openCount`: the later date wins.
+    var resurfaceAfter: Date?
 
     init(url: String, title: String = "", summary: String = "", note: String = "", tags: [String] = [],
          collectionID: UUID? = nil, isPinned: Bool = false, isReadLater: Bool = false, createdAt: Date = Date()) {
@@ -102,12 +104,13 @@ struct Bookmark: Codable, Identifiable, Hashable {
         self.aiSummary = ""
         self.fieldBase = self.modifiedAt
         self.fieldDates = [:]
+        self.resurfaceAfter = nil
     }
 
     enum CodingKeys: String, CodingKey {
         case id, url, title, summary, note, tags, collectionID, isPinned, isReadLater, faviconURL, imageURL, siteName
         case createdAt, modifiedAt, lastOpenedAt, openCount, trashedAt, deleted, linkStatus, lastCheckedAt, metadataFetchedAt
-        case aiSummary, fieldBase, fieldDates
+        case aiSummary, fieldBase, fieldDates, resurfaceAfter
     }
 
     init(from decoder: Decoder) throws {
@@ -137,11 +140,19 @@ struct Bookmark: Codable, Identifiable, Hashable {
         // Files written by v1 have no field clocks: every field takes the record's modifiedAt (v1 semantics).
         fieldBase = c.value(.fieldBase, modifiedAt)
         fieldDates = c.value(.fieldDates, [String: Date]())
+        resurfaceAfter = c.value(.resurfaceAfter, Date?.none)
     }
 
     var urlValue: URL? { URL(string: url) }
 
+    /// v1.2: a book created by a highlight import (`dogear://book/<key>`), not a web page.
+    var isBook: Bool { url.hasPrefix("dogear://book/") }
+    /// v1.2: a file on this Mac (local PDFs).
+    var isFile: Bool { url.lowercased().hasPrefix("file:") }
+
     var host: String {
+        if isBook { return "Book" }
+        if isFile { return "Local file" }
         guard let h = URL(string: url)?.host else { return url }
         if h.hasPrefix("www.") { return String(h.dropFirst(4)) }
         return h
@@ -149,6 +160,7 @@ struct Bookmark: Codable, Identifiable, Hashable {
 
     var displayTitle: String {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty && isFile { return urlValue?.lastPathComponent ?? host }
         return t.isEmpty ? host : t
     }
 
@@ -161,7 +173,7 @@ struct Bookmark: Codable, Identifiable, Hashable {
 
     var faviconCandidate: String? {
         if let f = faviconURL, !f.isEmpty { return f }
-        guard let u = URL(string: url), let scheme = u.scheme, let h = u.host else { return nil }
+        guard let u = URL(string: url), let scheme = u.scheme, scheme.lowercased().hasPrefix("http"), let h = u.host else { return nil }
         return "\(scheme)://\(h)/favicon.ico"
     }
 }
@@ -307,6 +319,12 @@ struct Library: Codable {
     var filters: [SavedFilter]
     var tagStyles: [TagStyle]
     var highlights: [Highlight]
+    /// v1.2. `formatVersion` stays 2 because nothing in it changed meaning; this only says which additions to expect.
+    var rules: [FilingRule]
+    var sessions: [TabSession]
+    var schemaMinor: Int
+
+    static let currentSchemaMinor = 1
 
     init() {
         formatVersion = Library.currentFormatVersion
@@ -315,10 +333,13 @@ struct Library: Codable {
         filters = []
         tagStyles = []
         highlights = []
+        rules = []
+        sessions = []
+        schemaMinor = Library.currentSchemaMinor
     }
 
     enum CodingKeys: String, CodingKey {
-        case formatVersion, bookmarks, collections, filters, tagStyles, highlights
+        case formatVersion, bookmarks, collections, filters, tagStyles, highlights, rules, sessions, schemaMinor
     }
 
     init(from decoder: Decoder) throws {
@@ -329,6 +350,9 @@ struct Library: Codable {
         filters = c.value(.filters, [SavedFilter]())
         tagStyles = c.value(.tagStyles, [TagStyle]())
         highlights = c.value(.highlights, [Highlight]())
+        rules = c.value(.rules, [FilingRule]())
+        sessions = c.value(.sessions, [TabSession]())
+        schemaMinor = c.value(.schemaMinor, 0)
     }
 }
 
@@ -406,6 +430,10 @@ enum SidebarItem: Hashable {
     case duplicates
     case trash
     case highlights
+    case ask
+    case rediscover
+    case changes
+    case sessions
     case collection(UUID)
     case tag(String)
     case filter(UUID)
