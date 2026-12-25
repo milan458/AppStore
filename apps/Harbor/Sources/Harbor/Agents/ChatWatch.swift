@@ -116,15 +116,22 @@ final class ChatWatch: ObservableObject {
         }
         PopoverController.shared.close()
         if let banner = banner, AXUIElementPerformAction(banner, kAXPressAction as CFString) == .success { return }
-        if item.app == ChatReader.claude, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: ChatReader.claudeID) {
-            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-        } else {
-            openCloud()
+        if item.app == ChatReader.claude { openCloud() } else { openSite() }
+    }
+
+    var claudeApp: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: ChatReader.claudeID) }
+
+    /// The Claude app where there is one, else the website.
+    func openCloud() {
+        PopoverController.shared.close()
+        guard let app = claudeApp else { return openSite() }
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            guard error != nil else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { ChatWatch.shared.openSite() } }
         }
     }
 
-    func openCloud() {
-        PopoverController.shared.close()
+    private func openSite() {
         if let url = URL(string: "https://claude.ai/code") { NSWorkspace.shared.open(url) }
     }
 

@@ -43,8 +43,9 @@ Claude chats LagoonDock did not start.
 3. Start a cloud chat in the Claude app, look at something else and wait for it to finish. When the Claude app's notification shows, the spider should come out with a tick and go home. The Agents tile says what it was, and the panel lists it under "From your chats".
 4. Press **Open** while the notification is still on screen: it should open that chat. Later, it opens the Claude app.
 5. Start Claude Code in Terminal and give it something that needs permission: within about 10 seconds the spider stops with a "!". Click the spider: it brings Terminal to the front.
-6. Settings › Widgets › Agents has a switch for each: the spider's news, and cloud chats.
-7. Click LagoonDock's own "Claude finished" notification: the Agents panel opens at that task, and the Settings window stays shut.
+6. Agents panel › ••• › **Open Claude App** opens the Claude app, not the website.
+7. Settings › Widgets › Agents has a switch for each: the spider's news, and cloud chats.
+8. Click LagoonDock's own "Claude finished" notification: the Agents panel opens at that task, and the Settings window stays shut.
 
 Not known until tried on a real Mac: the exact words the Claude app uses (they decide between "!" and a tick), and whether claude.ai in a browser shows notifications at all.
 

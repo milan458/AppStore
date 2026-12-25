@@ -160,7 +160,7 @@ struct AgentsDetail: View {
                             center.clearFinished()
                             chats.clear()
                         }
-                        Button("Open Cloud Chats") { chats.openCloud() }
+                        Button(chats.claudeApp == nil ? "Open claude.ai/code" : "Open Claude App") { chats.openCloud() }
                         Button("Look for Claude and Codex Again") { center.find(again: true) }
                         Divider()
                         Button("Agent Settings…") {
