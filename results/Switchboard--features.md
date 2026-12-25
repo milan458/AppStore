@@ -1,7 +1,7 @@
 # Switchboard--features: PASSED
 branch: app/Switchboard--features
-commit: cded15a0d3614da9a6745bfc44b8d0b4001fb2ca
-date: 2026-12-25T07:26:30Z
+commit: 4ad08effdc050e2a259149e98d52178ffdd67aa1
+date: 2026-12-25T07:37:03Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,9 +12,9 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: a3f88bbab8fea98a17cce72bb1484d15
+Build description signature: bd0c09450d88a2dc9be7d4f24c84d4e5
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/a3f88bbab8fea98a17cce72bb1484d15.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.build/apple/Intermediates.noindex/XCBuildData/bd0c09450d88a2dc9be7d4f24c84d4e5.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
@@ -24,8 +24,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.b
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
-0%: Write Switchboard.DependencyMetadataFileList
 0%: Write Switchboard.DependencyStaticMetadataFileList
+0%: Write Switchboard.DependencyMetadataFileList
 0%: Write Switchboard_const_extract_protocols.json (x86_64)
 0%: Write Switchboard.SwiftFileList (x86_64)
 0%: Write Switchboard.LinkFileList (x86_64)
@@ -37,7 +37,7 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Switchboard/.b
 51%: Planning Swift module Switchboard (arm64)
 51%: Planning Swift module Switchboard (x86_64)
 91%: Link Switchboard (arm64)
-94%: Link Switchboard (x86_64)
+95%: Link Switchboard (x86_64)
 98%: Create universal binary Switchboard
 98%: Generate Switchboard.dSYM for Switchboard
 99%: Register execution policy exception for Switchboard
@@ -48,38 +48,44 @@ Build complete!
 /Users/runner/work/AppStore/AppStore/dist/Switchboard.app: satisfies its Designated Requirement
 Bundled /Users/runner/work/AppStore/AppStore/dist/Switchboard.app
 Building for debugging...
-Build complete! (39.06s)
-Test Suite 'All tests' started at 2026-12-25 07:26:26.405.
-Test Suite 'SwitchboardPackageTests.xctest' started at 2026-12-25 07:26:26.413.
-Test Suite 'AITextTests' started at 2026-12-25 07:26:26.413.
-Test Suite 'AITextTests' passed at 2026-12-25 07:26:26.419.
-	 Executed 2 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
-Test Suite 'ClipboardTests' started at 2026-12-25 07:26:26.419.
-Test Suite 'ClipboardTests' passed at 2026-12-25 07:26:26.425.
-	 Executed 4 tests, with 0 failures (0 unexpected) in 0.005 (0.006) seconds
-Test Suite 'DogearTests' started at 2026-12-25 07:26:26.425.
-Test Suite 'DogearTests' passed at 2026-12-25 07:26:26.428.
-	 Executed 2 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
-Test Suite 'LayoutTests' started at 2026-12-25 07:26:26.428.
-Test Suite 'LayoutTests' passed at 2026-12-25 07:26:26.431.
-	 Executed 6 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
-Test Suite 'MCPTests' started at 2026-12-25 07:26:26.431.
-Test Suite 'MCPTests' passed at 2026-12-25 07:26:26.435.
-	 Executed 4 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
-Test Suite 'MeetingTests' started at 2026-12-25 07:26:26.435.
-Test Suite 'MeetingTests' passed at 2026-12-25 07:26:26.439.
-	 Executed 6 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
-Test Suite 'SyncMergeTests' started at 2026-12-25 07:26:26.439.
-Test Suite 'SyncMergeTests' passed at 2026-12-25 07:26:26.450.
-	 Executed 9 tests, with 0 failures (0 unexpected) in 0.009 (0.011) seconds
-Test Suite 'TriggerLogicTests' started at 2026-12-25 07:26:26.450.
-Test Suite 'TriggerLogicTests' passed at 2026-12-25 07:26:26.451.
-	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
-Test Suite 'SwitchboardPackageTests.xctest' passed at 2026-12-25 07:26:26.451.
-	 Executed 36 tests, with 0 failures (0 unexpected) in 0.031 (0.039) seconds
-Test Suite 'All tests' passed at 2026-12-25 07:26:26.451.
-	 Executed 36 tests, with 0 failures (0 unexpected) in 0.031 (0.047) seconds
+Build complete! (74.28s)
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.385 (0.387) seconds
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.004 (0.006) seconds
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.008 (0.010) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.008 (0.009) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+	 Executed 45 tests, with 0 failures (0 unexpected) in 0.427 (0.437) seconds
+	 Executed 45 tests, with 0 failures (0 unexpected) in 0.427 (0.445) seconds
 ◇ Test run started.
 ↳ Testing Library Version: 1902
 ↳ Target Platform: arm64e-apple-macos14.0
 ✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+--- smoke test
+ok  : app starts
+ok  : configuration upgraded
+ok  : v1.1 backup kept
+ok  : menus kept
+ok  : access key is private
+ok  : server answers
+ok  : no key: refused
+ok  : web page: refused
+ok  : listens on this Mac only
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: /Users/runner/work/_temp/switchboard-smoke/venv/bin/python3.15 -m pip install --upgrade pip
+ok  : official MCP client, current protocol
+ok  : official MCP client, older protocol
+ok  : file trigger runs with the path
+ok  : clipboard history remembers text
+ok  : concealed copies are skipped
+ok  : history file is private
+ok  : menu from the other Mac arrives
+ok  : this Mac wrote its own file
+ok  : synced file holds the menus, no clipboard and no key
+ok  : its live script did not run by itself
+ok  : app still running
+0 failed
