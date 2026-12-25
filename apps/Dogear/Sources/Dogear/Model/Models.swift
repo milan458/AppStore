@@ -430,6 +430,7 @@ enum SidebarItem: Hashable {
     case duplicates
     case trash
     case highlights
+    case ask
     case rediscover
     case changes
     case sessions

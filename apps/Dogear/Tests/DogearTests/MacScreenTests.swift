@@ -34,7 +34,9 @@ final class MacScreenTests: XCTestCase {
         let main = MainView().environmentObject(app).environmentObject(store).environmentObject(app.ui)
             .environmentObject(app.sync).environmentObject(app.checker).environmentObject(app.metadata)
         let w = window(main, NSSize(width: 1180, height: 740))
-        for (item, name) in [(SidebarItem.rediscover, "rediscover"), (.sessions, "sessions"), (.highlights, "highlights"), (.all, "all")] {
+        AskModel.shared.question = "What did I save about clarity?"
+        AskModel.shared.ask(store: store)
+        for (item, name) in [(SidebarItem.ask, "ask"), (.rediscover, "rediscover"), (.sessions, "sessions"), (.highlights, "highlights"), (.all, "all")] {
             app.ui.sidebar = item
             if item == .all { app.ui.selection = [store.live[0].id] }
             try await shoot(w, out.appendingPathComponent("main-\(name).png"))

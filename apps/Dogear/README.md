@@ -1,6 +1,6 @@
 # Dogear
 
-A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. v1.2 adds filing rules, a weekly pick of forgotten links, reading aloud, tab sessions, Kindle/Readwise highlights, page change alerts, PDFs, a Share menu item and Shortcuts actions. Product decisions are in [SPEC.md](SPEC.md) (§8 for v1.2).
+A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. v1.2 adds filing rules, a weekly pick of forgotten links, reading aloud, tab sessions, Kindle/Readwise highlights, page change alerts, PDFs, questions to your own library, a Share menu item and Shortcuts actions. Product decisions are in [SPEC.md](SPEC.md) (§8 for v1.2).
 
 Version: **1.2.0 (build 3)**.
 
@@ -185,6 +185,10 @@ Version: **1.2.0 (build 3)**.
 **Share menu and Shortcuts** (move Dogear to Applications and open it once first)
 - [ ] Safari › Share: "Save to Dogear" is listed. If not, turn it on in System Settings › General › Login Items & Extensions › Sharing. Save with a tag, with Dogear running and with Dogear quit.
 - [ ] Shortcuts › new shortcut › search "Dogear": Save Link, Find Bookmarks, Get Next Read Later Link, Show Collection. Run each one.
+
+**Ask Your Library** (⇧⌘K)
+- [ ] Ask "what did I save about …?" for a topic you have saved: on macOS 26 with Apple Intelligence you get a short answer with numbered sources that open; on other Macs the matching bookmarks.
+- [ ] Ask about something you never saved: it says so.
 
 **Links for Switchboard**
 - [ ] Right-click a collection › Copy Link to Collection, and open it from Safari's address bar: the collection is shown, also when Dogear was quit.

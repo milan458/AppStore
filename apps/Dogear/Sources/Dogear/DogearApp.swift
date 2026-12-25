@@ -137,6 +137,11 @@ struct DogearCommands: Commands {
             Button("Compact") { AppState.shared.ui.viewMode = .compact }
                 .keyboardShortcut("3", modifiers: .command)
             Divider()
+            Button("Ask Your Library") {
+                AppState.shared.ui.sidebar = .ask
+                AppState.shared.showMain()
+            }
+            .keyboardShortcut("k", modifiers: [.command, .shift])
             Button("Show Inspector") { AppState.shared.ui.showInspector.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
             Divider()

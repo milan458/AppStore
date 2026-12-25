@@ -369,7 +369,7 @@ final class LibraryStore: ObservableObject {
             return Rediscover.shared.current(in: self)
         case .changes:
             return live.filter { PageWatcher.shared.isWatched($0.id) }
-        case .sessions:
+        case .sessions, .ask:
             return []
         case .collection(let id):
             let ids = descendantIDs(of: id)

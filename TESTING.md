@@ -34,7 +34,7 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 ## Detailed checklists
 - [Harbor](apps/Harbor/README.md): docks, presets, previews, 21 widgets
 - [Switchboard](apps/Switchboard/README.md): 24 steps
-- [Dogear](apps/Dogear/README.md): ~30 areas, plus the v1.2 checklist (11 areas)
+- [Dogear](apps/Dogear/README.md): ~30 areas, plus the v1.2 checklist (12 areas)
 - [Vanish](apps/Vanish/README.md): 17 steps
 
 Research and feature decisions for each app are in its `SPEC.md`.

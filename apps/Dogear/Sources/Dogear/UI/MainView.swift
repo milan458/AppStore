@@ -141,6 +141,7 @@ struct SidebarView: View {
                     .badge(store.liveHighlights.count)
                     .tag(SidebarItem.highlights)
                 }
+                plainRow(.ask, "Ask Your Library", "questionmark.bubble", .purple, count: 0)
                 plainRow(.rediscover, "Rediscover", "clock.arrow.circlepath", .indigo, count: rediscover.current(in: store).count)
                 if !watcher.states.isEmpty || ui.sidebar == .changes {
                     plainRow(.changes, "Page Changes", "bell.badge", .blue, count: watcher.unseenCount)
@@ -486,6 +487,8 @@ struct ContentArea: View {
             Group {
                 if sidebar == .highlights {
                     HighlightsListView(query: ui.searchText)
+                } else if sidebar == .ask {
+                    AskView()
                 } else if sidebar == .rediscover {
                     RediscoverView()
                 } else if sidebar == .sessions {
@@ -541,6 +544,7 @@ struct ContentArea: View {
         case .duplicates: return "Duplicates"
         case .trash: return "Trash"
         case .highlights: return "Highlights"
+        case .ask: return "Ask Your Library"
         case .rediscover: return "Rediscover"
         case .changes: return "Page Changes"
         case .sessions: return "Sessions"
@@ -641,6 +645,7 @@ struct ContentArea: View {
             return (n == 1 ? "1 highlight" : "\(n) highlights") + " in \(count == 1 ? "1 bookmark" : "\(count) bookmarks")"
         }
         if sidebar == .sessions { return store.sessions.count == 1 ? "1 session" : "\(store.sessions.count) sessions" }
+        if sidebar == .ask { return "Answers from your own bookmarks" }
         if sidebar == .rediscover { return "Saved a while ago and never opened · new picks every week" }
         var s = count == 1 ? "1 bookmark" : "\(count) bookmarks"
         if !ui.searchText.isEmpty { s += " matching “\(ui.searchText)”" }

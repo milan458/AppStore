@@ -225,6 +225,7 @@ See §8.5.
 | **Highlight import** (Settings › Import & Export) | Kindle `My Clippings.txt` (several menu languages; replaced highlights are merged; notes are attached by location) and Readwise CSV. Goes to the bookmark with the same link or title, otherwise to a new one in the collection "Books". IDs are derived from the text, so importing twice, or on two Macs, adds nothing twice. JSON backups now restore highlights, sessions and rules too. |
 | **Page change alerts** (right-click › Watch for Changes, inspector) | Opt-in per bookmark, on this Mac only. See 8.3. |
 | **PDFs** (drop, File › Add PDF…, any link that serves a PDF) | The file is kept in the archive, its text is searchable and can be read aloud, and it opens in the reader window with highlights. PDFKit. Highlights are stored like all others (page + text + context); the file is never changed. Scanned PDFs without a text layer show but can't be searched or highlighted. |
+| **Ask Your Library** (⇧⌘K, sidebar) | A question in plain words. Keywords are matched against titles, tags, notes, highlights and saved page text, weighted by rarity; up to 6 bookmarks are kept, or none when nothing is really about it. On macOS 26 with Apple Intelligence the on-device model writes an answer from their excerpts. Page text is passed as quoted material, apart from the instructions, and can't fake source numbers. An answer is shown only if it cites bookmarks that were retrieved; otherwise, and on other Macs, the matches are shown without one. |
 | **Share menu extension** | "Save to Dogear" in the Share menu. Sandboxed, so it hands links to the app through `dogear://add`. |
 | **Shortcuts actions** | Save Link, Find Bookmarks, Get Next Read Later Link, Show Collection. |
 | **Collection links** | See 8.4. |
@@ -287,7 +288,7 @@ draws the new screens into `shots/Dogear/` on `ci-results`.
 
 ### 8.7 Still later
 
-- Safari/Chrome extensions, "Ask your library", iPhone app, shared collections (left out of v1.2 on purpose).
+- Safari/Chrome extensions, iPhone app, shared collections (left out of v1.2 on purpose).
 - Highlights on the saved web page (only reader text and PDFs), text recognition for scanned PDFs, syncing archives and PDFs.
 - Archive storage limits / per-collection archive rules.
 - Undo for permanent deletes, highlight edits and imports.
