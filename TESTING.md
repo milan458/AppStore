@@ -36,9 +36,17 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.24
+Your cloud chats in the Agents panel. The hidden session's connection can only be tried on a real Mac.
+1. Agents panel › "See your cloud chats here" › **Turn On**. Within about 20 seconds it says "In Claude's cloud", with the running ones by name and how many are idle.
+2. Start a cloud chat: it shows up within about 25 seconds. When it finishes, the spider comes out with a tick and the panel lists it under "From your chats", without any notification from the Claude app.
+3. Let a cloud chat ask you something: note whether the panel says "needs you".
+4. Your chats at claude.ai/code have one called "LagoonDock". Note whether more of them pile up over a day.
+5. Turn it off in Settings › Widgets › Agents, or quit LagoonDock: `ps ax | grep session-id` shows no session left.
+
 ## LagoonDock 1.23
 Claude chats LagoonDock did not start.
-1. Open the Agents panel and press **Turn On** beside "Hear from your cloud chats too". Allow Accessibility if macOS asks.
+1. Open the Agents panel and choose Settings › Widgets › Agents › **Also notice the Claude app's notifications**. Allow Accessibility if macOS asks.
 2. Keep the Claude app open, with its notifications on in System Settings › Notifications (Banners or Alerts) and no Focus on.
 3. Start a cloud chat in the Claude app, look at something else and wait for it to finish. When the Claude app's notification shows, the spider should come out with a tick and go home. The Agents tile says what it was, and the panel lists it under "From your chats".
 4. Press **Open** while the notification is still on screen: it should open that chat. Later, it opens the Claude app.

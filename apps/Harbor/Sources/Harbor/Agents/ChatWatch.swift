@@ -3,8 +3,8 @@ import ApplicationServices
 import Combine
 
 // v1.23 Chats LagoonDock did not start. Those on this Mac are listed by Claude Code itself
-// (AgentCenter.refreshOthers). There is no list of the ones in the cloud, so for those it notices
-// the notifications the Claude app shows. What it reads stays on this Mac and is not saved.
+// (AgentCenter.refreshOthers), those in the cloud too once that is turned on (CloudWatch). It can also
+// notice the notifications the Claude app shows. What it reads stays on this Mac and is not saved.
 
 @MainActor
 final class ChatWatch: ObservableObject {
@@ -24,7 +24,13 @@ final class ChatWatch: ObservableObject {
 
     var settings: AppSettings { HarborStore.shared.settings }
     /// Chats in the cloud that need an answer. Those on this Mac are in `AgentCenter.others`.
-    var asking: [ChatNews] { news.filter { $0.kind == .asks && !$0.seen && $0.date.timeIntervalSinceNow > -1800 } }
+    var asking: [ChatNews] {
+        // One the cloud list already shows as asking counts once.
+        let listed = CloudWatch.shared.waiting.map(\.name)
+        return news.filter { item in
+            item.kind == .asks && !item.seen && item.date.timeIntervalSinceNow > -1800 && !listed.contains { (item.title + item.text).contains($0) }
+        }
+    }
     var unseen: [ChatNews] { news.filter { !$0.seen } }
 
     // MARK: Hearing
@@ -65,8 +71,21 @@ final class ChatWatch: ObservableObject {
         if let same = news.first(where: { $0.session != nil && $0.date.timeIntervalSinceNow > -20 && (item.title + item.text).contains($0.title) }) {
             news.removeAll { $0.id == same.id }
         }
+        // The cloud list told the same thing a moment ago. The notification says more, and leads to the chat.
+        news.removeAll { $0.isListed && $0.date.timeIntervalSinceNow > -60 && (item.title + item.text).contains($0.title) }
         if let element = element { banners[item.id] = element }
         add(item)
+    }
+
+    /// Chats the cloud list saw stop working.
+    func cloudFinished(_ names: [String]) {
+        for name in names {
+            if news.contains(where: { $0.app != nil && !$0.isListed && $0.date.timeIntervalSinceNow > -60 && ($0.title + $0.text).contains(name) }) { continue }
+            news.removeAll { $0.isListed && $0.title == name }
+            var item = ChatNews(kind: .news, title: name, text: "Ready for you in the cloud", app: ChatReader.claude)
+            item.isListed = true
+            add(item)
+        }
     }
 
     private func add(_ item: ChatNews) {

@@ -468,6 +468,9 @@ struct AppSettings: Codable, Equatable {
     var spiderTellsChats = true
     /// Reads the Claude app's notifications, which is how it hears from chats in the cloud.
     var readsClaudeNotices = false
+    // v1.24
+    /// Keeps a Claude Code session connected to list the chats in the cloud.
+    var listsCloudChats = false
 
     init() {}
 
@@ -475,7 +478,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarInk, spiderComesOut, spiderTellsChats, readsClaudeNotices
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarInk, spiderComesOut, spiderTellsChats, readsClaudeNotices, listsCloudChats
         // The spider moved to the dock in 1.19, so the menu bar starts again from the plain symbol.
         case menuBarIcon = "menuBarSymbol", spiderHex = "menuBarHex"
     }
@@ -510,6 +513,7 @@ struct AppSettings: Codable, Equatable {
         spiderComesOut = c.value(.spiderComesOut, d.spiderComesOut)
         spiderTellsChats = c.value(.spiderTellsChats, d.spiderTellsChats)
         readsClaudeNotices = c.value(.readsClaudeNotices, d.readsClaudeNotices)
+        listsCloudChats = c.value(.listsCloudChats, d.listsCloudChats)
     }
 }
 

@@ -105,8 +105,8 @@ final class AgentCenter: ObservableObject {
     // MARK: Counts
 
     var working: [AgentTask] { tasks.filter { $0.state == .working } }
-    var workingCount: Int { working.count + others.filter { $0.state == .working }.count }
-    var waitingCount: Int { questions.count + others.filter { $0.state == .waiting }.count + ChatWatch.shared.asking.count }
+    var workingCount: Int { working.count + others.filter { $0.state == .working }.count + CloudWatch.shared.working.count }
+    var waitingCount: Int { questions.count + others.filter { $0.state == .waiting }.count + CloudWatch.shared.waiting.count + ChatWatch.shared.asking.count }
     func isWaiting(_ task: AgentTask) -> Bool { questions.contains { $0.task == task.id } }
     func path(_ agent: AgentKind) -> String? { found?.paths[agent] }
 
@@ -288,6 +288,7 @@ final class AgentCenter: ObservableObject {
 
     /// LagoonDock is quitting: nothing may keep running with nobody to answer it.
     func quit() {
+        CloudWatch.shared.stop()
         for run in runs.values { run.kill() }
         for id in runs.keys {
             change(id) { task in
@@ -432,6 +433,12 @@ final class AgentCenter: ObservableObject {
         terminal(folder: NSHomeDirectory(), ClaudeRun.quoted(path) + (agent == .claude ? " auth login" : " login"))
     }
 
+    /// Claude Code's own questions about Remote Control can only be answered there.
+    func connectInTerminal() {
+        guard let path = path(.claude) else { return }
+        terminal(folder: NSHomeDirectory(), ClaudeRun.quoted(path) + " --remote-control")
+    }
+
     /// Opens the person's terminal app through a small script, which needs no Automation permission.
     private func terminal(folder: String, _ command: String) {
         PopoverController.shared.close()
@@ -466,6 +473,7 @@ final class AgentCenter: ObservableObject {
             poll?.invalidate()
             poll = nil
             ChatWatch.shared.stopListening()
+            CloudWatch.shared.rest()
         }
     }
 
@@ -473,7 +481,10 @@ final class AgentCenter: ObservableObject {
     func look(_ on: Bool) {
         lookers = max(0, lookers + (on ? 1 : -1))
         if on && unread { unread = false }
-        if on { ChatWatch.shared.markSeen() }
+        if on {
+            ChatWatch.shared.markSeen()
+            CloudWatch.shared.hurry()
+        }
     }
 
     /// The panel is open on screen, so news needs no spider.
@@ -481,6 +492,7 @@ final class AgentCenter: ObservableObject {
 
     private func tick() {
         ChatWatch.shared.listen()
+        CloudWatch.shared.tick()
         if rest > 0 {
             rest -= 1
             return
@@ -505,7 +517,9 @@ final class AgentCenter: ObservableObject {
                     }
                     let mine = Set(center.tasks.compactMap { $0.state == .working ? $0.session : nil })
                     let known = Set(center.tasks.compactMap(\.session))
-                    let all = list.filter { !mine.contains($0.id) }
+                    // The session that lists the cloud chats is LagoonDock's own.
+                    let own = CloudWatch.folder.lastPathComponent
+                    let all = list.filter { !mine.contains($0.id) && !($0.folderName == own && $0.folder.contains(Persistence.directory.lastPathComponent)) }
                     let ended = ChatReader.finished(center.lastList, all).filter { !known.contains($0.id) }
                     center.lastList = all
                     let next = all.filter { $0.state != .over }

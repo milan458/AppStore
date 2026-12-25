@@ -16,6 +16,20 @@ extension SnapshotRenderer {
         if status == "broken": sys.exit(1)
         out([{"pid": 1, "cwd": "/tmp/site", "kind": "interactive", "startedAt": 1, "sessionId": "other-1", "name": "site-b3", "status": status, "waitingFor": "permission prompt"}])
         sys.exit(0)
+    if "--remote-control" in a:
+        here = os.path.dirname(os.path.abspath(a[0]))
+        if not sys.stdin.isatty() or a[a.index("--tools") + 1] != "": sys.exit(4)
+        print("Trust this folder?\n > No, exit\n   Yes, I trust this folder", flush=True)
+        if "[B" not in sys.stdin.readline(): sys.exit(5)
+        print("\x1b[2J> ", flush=True)
+        place = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "projects", "x-cloud-chats")
+        os.makedirs(place, exist_ok=True)
+        for line in sys.stdin:
+            if line.strip() != "/list-agents": continue
+            text = open(os.path.join(here, "cloud-list")).read()
+            with open(os.path.join(place, a[a.index("--session-id") + 1] + ".jsonl"), "a") as f:
+                f.write(json.dumps({"type": "system", "subtype": "local_command", "content": "<local-command-stdout>" + text + "</local-command-stdout>"}) + "\n")
+        sys.exit(0)
     prompt = sys.stdin.read()
     sid = a[a.index("--resume") + 1] if "--resume" in a else "11111111-2222-3333-4444-555555555555"
     if prompt == "signed out":
@@ -251,6 +265,36 @@ extension SnapshotRenderer {
         check("chats: until you have seen it", center.waitingCount == 0 && chats.news.count == 1)
         chats.clear()
 
+        // v1.24: the list of cloud chats, through a stand-in for the hidden session.
+        let cloudWatch = CloudWatch.shared
+        func cloudList(_ first: String) {
+            let text = "Other Claude sessions (3):\n  [idle]  ·  my-mac  ·  Claude Desktop session\n  [\(first)]  ·  Fix the login test  ·  cloud\n  [idle]  ·  Pages  ·  cloud"
+            try? text.write(to: bin.appendingPathComponent("cloud-list"), atomically: true, encoding: .utf8)
+        }
+        func cloudLooked(_ seconds: Int, _ test: @escaping () -> Bool) async -> Bool {
+            for _ in 0..<seconds {
+                cloudWatch.tick()
+                if await until(1, test) { return true }
+            }
+            return false
+        }
+        setenv("CLAUDE_CONFIG_DIR", base.appendingPathComponent("claude-home").path, 1)
+        cloudList("running")
+        cloudWatch.turnOn()
+        check("cloud list: says it is looking", cloudWatch.state == .connecting)
+        check("cloud list: names the ones at work", await cloudLooked(45) { cloudWatch.state == .on } && cloudWatch.working.map(\.name) == ["Fix the login test"]
+              && cloudWatch.chats.count == 2 && chats.news.isEmpty)
+        cloudList("needs input")
+        check("cloud list: one that asks counts", await cloudLooked(30) { cloudWatch.waiting.count == 1 } && center.waitingCount == 1)
+        cloudList("idle")
+        check("cloud list: tells when it is ready", await cloudLooked(30) { chats.news.first?.title == "Fix the login test" } && chats.wantsCheer)
+        chats.noticed(ChatReader.claude, ["Fix the login test", "Finished. The pull request is ready."], nil)
+        check("cloud list: a notification about the same chat replaces it", chats.news.count == 1 && chats.news.first?.isListed == false)
+        cloudWatch.turnOff()
+        check("cloud list: off is off", cloudWatch.state == .off && cloudWatch.chats.isEmpty && !HarborStore.shared.settings.listsCloudChats)
+        unsetenv("CLAUDE_CONFIG_DIR")
+        chats.clear()
+
         for task in center.tasks { center.remove(task.id) }
         check("spider: rests at the end", await until { spider.mood == .resting })
         await agentPictures()
@@ -323,6 +367,23 @@ extension SnapshotRenderer {
         await agentTiles("chats-done")
         chats.clear()
         HarborStore.shared.state.settings.readsClaudeNotices = false
+        // v1.24: the list of cloud chats.
+        let many = [CloudChat(name: "Fix the login test", state: .working, word: "running"), CloudChat(name: "Plan the next release", state: .waiting, word: "needs input")]
+            + (0..<12).map { CloudChat(name: "Chat \($0)", state: .idle, word: "idle") }
+        HarborStore.shared.state.settings.listsCloudChats = true
+        CloudWatch.shared.showSample(many, .on)
+        chats.showSample([cloud[1]])
+        center.showSample(tasks: [three], questions: [], others: [elsewhere[1]], open: nil)
+        await agentShot("cloudlist", .darkGlass)
+        await agentShot("cloudlist", .clearGlass)
+        chats.clear()
+        center.showSample(tasks: [], questions: [], others: [], open: nil)
+        CloudWatch.shared.showSample([many[0]] + many.dropFirst(2), .on)
+        await agentTiles("cloudlist")
+        CloudWatch.shared.showSample([], .failed)
+        await agentShot("cloudlist-failed", .darkGlass)
+        HarborStore.shared.state.settings.listsCloudChats = false
+        CloudWatch.shared.showSample([], .off)
         // v1.21: a sign-in that ran out, and a task for the cloud.
         var lapsed = AgentTask(agent: .claude, mode: .ask, prompt: "Find all of my repos", folder: "/Users/you/Projects/dev", session: "d")
         lapsed.state = .failed

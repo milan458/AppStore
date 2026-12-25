@@ -15,6 +15,8 @@ struct ChatNews: Identifiable, Equatable {
     /// The name of the app whose notification it was.
     var app: String?
     var seen = false
+    /// v1.24: from the list of cloud chats, not from a notification.
+    var isListed = false
 }
 
 enum ChatReader {

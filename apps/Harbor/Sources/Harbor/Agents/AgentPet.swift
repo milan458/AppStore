@@ -125,11 +125,11 @@ final class AgentPet: ObservableObject {
         AgentCenter.shared.$tasks.combineLatest(AgentCenter.shared.$questions)
             .sink { [weak self] tasks, questions in self?.follow(tasks, questions.count) }
             .store(in: &cancellables)
-        AgentCenter.shared.$others.combineLatest(ChatWatch.shared.$news, HarborStore.shared.$state.map(\.settings.spiderTellsChats).removeDuplicates())
-            .sink { [weak self] others, _, tells in
+        AgentCenter.shared.$others.combineLatest(ChatWatch.shared.$news, CloudWatch.shared.$chats, HarborStore.shared.$state.map(\.settings.spiderTellsChats).removeDuplicates())
+            .sink { [weak self] others, _, _, tells in
                 // The published value changes just after this is called.
                 DispatchQueue.main.async {
-                    self?.chats = tells ? others.filter { $0.state == .waiting }.count + ChatWatch.shared.asking.count : 0
+                    self?.chats = tells ? others.filter { $0.state == .waiting }.count + CloudWatch.shared.waiting.count + ChatWatch.shared.asking.count : 0
                 }
             }
             .store(in: &cancellables)
@@ -293,6 +293,7 @@ final class AgentPet: ObservableObject {
         if questions == 0, chats == 1 {
             if let session = AgentCenter.shared.others.first(where: { $0.state == .waiting }) { return AgentCenter.shared.show(session) }
             if let item = ChatWatch.shared.asking.first { return ChatWatch.shared.open(item) }
+            if !CloudWatch.shared.waiting.isEmpty { return ChatWatch.shared.openCloud() }
         }
         _ = dock?.openWidget(.agents)
     }
