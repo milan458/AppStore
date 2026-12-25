@@ -1,7 +1,7 @@
 # Harbor--cloudagents: PASSED
 branch: app/Harbor--cloudagents
-commit: 13c447932f7d84e9277e82d16c7eeb25551bf580
-date: 2026-12-25T07:08:00Z
+commit: 78904aaad94ad733fc0f3029aa59817ed55dbcd3
+date: 2026-12-25T07:58:01Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -10,34 +10,34 @@ not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/
 ## Log tail
 Fetching https://github.com/sparkle-project/Sparkle
 [1/45356] Fetching sparkle
-Fetched https://github.com/sparkle-project/Sparkle from cache (3.15s)
+Fetched https://github.com/sparkle-project/Sparkle from cache (3.27s)
 Computing version for https://github.com/sparkle-project/Sparkle
-Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (7.67s)
+Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (10.17s)
 Creating working copy for https://github.com/sparkle-project/Sparkle
 Working copy of https://github.com/sparkle-project/Sparkle resolved at 2.11.1
 Downloading binary artifact https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-[15453/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (1.27s)
+[32750/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
+Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (1.30s)
 0%: Compute target dependency graph
 Building targets in dependency order
 Target dependency graph (3 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: da0af58c5958a6fd3f86bb8ee075d9d2
+Build description signature: 4eece335fc9f8aae099ad76cdf9306a2
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/da0af58c5958a6fd3f86bb8ee075d9d2.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/4eece335fc9f8aae099ad76cdf9306a2.xcbuilddata
 
-0%: Create build directory $(OBJROOT)
 0%: Create build directory $(TARGET_BUILD_DIR)
+0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Process Sparkle.xcframework (macOS)
-23%: Write LagoonDock.SwiftFileList (x86_64)
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 23%: Write LagoonDock_const_extract_protocols.json (x86_64)
+23%: Write LagoonDock.SwiftFileList (x86_64)
 23%: Write LagoonDock.LinkFileList (x86_64)
 23%: Write LagoonDock-OutputFileMap.json (x86_64)
 23%: Write LagoonDock_const_extract_protocols.json (arm64)
