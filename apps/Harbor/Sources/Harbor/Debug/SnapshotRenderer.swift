@@ -19,18 +19,23 @@ enum SnapshotRenderer {
         Task { @MainActor in
             seed()
             await wait(3)
-            await agentChecks()
-            await madeChecks()
-            if ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_LOOKS"] == "1" {
-                DockManager.shared.start()
-                await dockChecks()
-                NSApp.terminate(nil)
-                return
+            // The run is split so the parts can go side by side; without a part it does everything.
+            let part = ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_PART"] ?? ""
+            func wants(_ name: String) -> Bool { part.isEmpty || part == name }
+            if wants("looks") {
+                await agentChecks()
+                await madeChecks()
             }
-            quickAddChecks()
-            await hoverPanels()
-            await dockChecks()
-            await run()
+            if wants("panels") {
+                quickAddChecks()
+                await hoverPanels()
+                await run()
+            }
+            if wants("looks") || wants("live") {
+                DockManager.shared.start()
+                await dockChecks(looks: wants("looks"), live: wants("live"))
+            }
+            print("snapshot-part done \(part)")
             NSApp.terminate(nil)
         }
         return true

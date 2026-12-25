@@ -54,7 +54,7 @@ extension SnapshotRenderer {
             // Claude lays words out by the examples, so real ones must not be much longer.
             for value in shelf.texts {
                 let real = live.texts[value.name] ?? ""
-                if real.count > value.long.count { print("made-check info \(kind.rawValue).\(value.name) is longer than its example: \(real)") }
+                if real.count > max(value.long.count, value.example.count) { print("made-check info \(kind.rawValue).\(value.name) is longer than its example: \(real)") }
             }
             check("\(kind.rawValue): gives every value it offers \(missing)", missing.isEmpty)
         }

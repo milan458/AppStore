@@ -59,7 +59,7 @@ enum MadeCatalog {
     ])
 
     private static func gauge(_ what: String, label: String, detail: String, history: Bool = true) -> MadeShelf {
-        MadeShelf(texts: [MadeValue("percent", "", "42%", long: "100%"), MadeValue("detail", "", detail, long: "128.4 GB used"), MadeValue("label", "short name", label)],
+        MadeShelf(texts: [MadeValue("percent", "", "42%", long: "100%"), MadeValue("detail", "", detail, long: "128.45 GB used"), MadeValue("label", "short name", label)],
                   parts: [MadeValue("level", what, "0.42")],
                   series: history ? [MadeValue("history", "the last minute or so", "")] : [])
     }

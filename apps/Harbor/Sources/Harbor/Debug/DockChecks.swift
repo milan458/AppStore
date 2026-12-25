@@ -5,29 +5,30 @@ import SwiftUI
 
 /// Debug builds only: checks and pictures for the v1.8 features, run by `SnapshotRenderer`.
 extension SnapshotRenderer {
-    static func dockChecks() async {
+    static func dockChecks(looks: Bool, live: Bool) async {
         var failures = 0
         func check(_ name: String, _ ok: Bool) {
             print("dock-check \(ok ? "ok  " : "FAIL") \(name)")
             if !ok { failures += 1 }
         }
-        trashChecks(check)
-        colourChecks(check)
-        renameChecks(check)
-        await licenseChecks(check)
-        windowChecks(check)
-        check("keys: t, [ and right are found", KeySender.keyCode("t") == 17 && KeySender.keyCode("[") == 33 && KeySender.keyCode("right") == 124)
-        SystemControls.shared.refresh(devices: true)
-        print("dock-check info controls here: " + SystemControls.shared.available.map { $0.rawValue }.joined(separator: " "))
-        await lookSheets()
-        await lookDocks(check)
-        if ProcessInfo.processInfo.environment["HARBOR_SNAPSHOT_LOOKS"] == "1" {
-            print("dock-check failures: \(failures)")
-            return
+        if looks {
+            trashChecks(check)
+            colourChecks(check)
+            renameChecks(check)
+            await licenseChecks(check)
+            windowChecks(check)
+            check("keys: t, [ and right are found", KeySender.keyCode("t") == 17 && KeySender.keyCode("[") == 33 && KeySender.keyCode("right") == 124)
+            SystemControls.shared.refresh(devices: true)
+            print("dock-check info controls here: " + SystemControls.shared.available.map { $0.rawValue }.joined(separator: " "))
+            await lookSheets()
+            await lookDocks(check)
         }
-        await liveChecks(check)
-        await settingsChecks(check)
-        await sheets()
+        if live {
+            SystemControls.shared.refresh(devices: true)
+            await liveChecks(check)
+            await settingsChecks(check)
+            await sheets()
+        }
         print("dock-check failures: \(failures)")
     }
 

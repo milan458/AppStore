@@ -131,15 +131,17 @@ jobs:
       fail-fast: false
       matrix:
         app: ${{ fromJson(needs.plan.outputs.apps) }}
+        # Side by side, because one run of everything does not fit in ten minutes.
+        # [looks] beside [snapshots] draws only the looks, which is much quicker.
+        part: ${{ fromJson(contains(github.event.head_commit.message, '[looks]') && '["looks"]' || '["looks", "live", "panels"]') }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Render and publish
+      - name: Render
         env:
           GH_TOKEN: ${{ github.token }}
-          # [looks] beside [snapshots] draws only the looks, which is much quicker.
-          HARBOR_SNAPSHOT_LOOKS: ${{ contains(github.event.head_commit.message, '[looks]') && '1' || '0' }}
+          HARBOR_SNAPSHOT_PART: ${{ matrix.part }}
         run: |
           [ -f "apps/${{ matrix.app }}/Sources/${{ matrix.app }}/Debug/SnapshotRenderer.swift" ] || exit 0
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
@@ -153,11 +155,40 @@ jobs:
           for i in $(seq 1 300); do kill -0 $pid 2>/dev/null || break; sleep 2; done
           kill $pid 2>/dev/null || true
           sw_vers >> "$HARBOR_SNAPSHOT_DIR/log.txt"
-          cd "$RUNNER_TEMP" && zip -qj snapshots.zip snapshots/*.png snapshots/log.txt $(ls snapshots/*.mov 2>/dev/null)
-          tag="snapshots-${{ matrix.app }}${{ needs.plan.outputs.suffix }}"
-          cd "$GITHUB_WORKSPACE"
-          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$tag" "$RUNNER_TEMP/snapshots.zip" --prerelease --target "$GITHUB_SHA" \
-            --title "${{ matrix.app }} UI snapshots (${GITHUB_SHA::7})" --notes "Rendered with sample data by CI. Not an app build."
+          mv "$HARBOR_SNAPSHOT_DIR/log.txt" "$HARBOR_SNAPSHOT_DIR/log-${{ matrix.part }}.txt"
           # A run that crashed or was cut short still publishes its pictures, but must not pass.
-          if grep -qE "Terminating app|Fatal error" "$HARBOR_SNAPSHOT_DIR/log.txt"; then echo "error: the picture run crashed"; exit 1; fi
+          if grep -qE "Terminating app|Fatal error" "$HARBOR_SNAPSHOT_DIR/log-${{ matrix.part }}.txt"; then echo "error: the picture run crashed"; exit 1; fi
+          grep -q "^snapshot-part done" "$HARBOR_SNAPSHOT_DIR/log-${{ matrix.part }}.txt" || { echo "error: the ${{ matrix.part }} pictures did not reach the end"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snapshots-${{ matrix.app }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/snapshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Puts the parts together in one prerelease, also when one of them failed.
+  snapshots-publish:
+    needs: [plan, snapshots]
+    if: ${{ !cancelled() && needs.snapshots.result != 'skipped' }}
+    strategy:
+      matrix:
+        app: ${{ fromJson(needs.plan.outputs.apps) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: snapshots-${{ matrix.app }}-*
+          path: parts
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls parts/*.png >/dev/null 2>&1 || exit 0
+          cat parts/log-*.txt > parts/log.txt
+          zip -qj snapshots.zip parts/*.png parts/log.txt $(ls parts/*.mov 2>/dev/null)
+          tag="snapshots-${{ matrix.app }}${{ needs.plan.outputs.suffix }}"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" snapshots.zip --prerelease --target "$GITHUB_SHA" \
+            --title "${{ matrix.app }} UI snapshots (${GITHUB_SHA::7})" --notes "Rendered with sample data by CI. Not an app build."
