@@ -29,3 +29,4 @@ for (t, b) in [("Fix the login test", "Claude finished the task"), ("Second chat
     let c = Process(); c.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); c.arguments = ["-x", "probe.png"]; try! c.run(); c.waitUntilExit()
 }
 RunLoop.main.run(until: Date().addingTimeInterval(6)); print("AFTER"); dump(app, 0)
+// Also with Notification Center started by hand.
