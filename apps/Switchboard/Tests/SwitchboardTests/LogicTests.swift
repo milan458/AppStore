@@ -193,10 +193,14 @@ final class DogearTests: XCTestCase {
         {"id":"\(UUID())","url":"https://a.com","title":"trash","trashedAt":700000000.5,"deleted":false},
         {"id":"\(UUID())","url":"https://b.com","title":"gone","deleted":true},
         {"id":"\(UUID())","url":"file:///etc/passwd","title":"file","deleted":false},
+        {"id":"\(UUID())","url":"file:///Users/me/Paper.pdf","title":"","deleted":false},
+        {"id":"\(UUID())","url":"dogear://book/abc","title":"A Book","deleted":false},
+        {"id":"\(UUID())","url":"dogear://delete/all","title":"no","deleted":false},
         {"id":"nope","url":"https://c.com"}]}
         """
         let lib = try XCTUnwrap(DogearLibrary.parse(Data(json.utf8)))
-        XCTAssertEqual(lib.bookmarks.map { $0.id }, [live])
+        XCTAssertEqual(lib.bookmarks.first?.id, live)
+        XCTAssertEqual(lib.bookmarks.map { $0.url.scheme ?? "" }, ["https", "file", "dogear"])
         XCTAssertEqual(lib.bookmarks.first?.title, "swift.org")
         XCTAssertEqual(lib.collectionName(lib.bookmarks.first?.collectionID), "Work")
         XCTAssertEqual(lib.collections.count, 1)

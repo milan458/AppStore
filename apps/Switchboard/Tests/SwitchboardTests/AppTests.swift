@@ -77,6 +77,18 @@ final class AppTests: XCTestCase {
         for n in Set(names) where !n.isEmpty { XCTAssertNotNil(NSImage(systemSymbolName: n, accessibilityDescription: nil), n) }
     }
 
+    func testDescribedStepsBecomeRealSteps() {
+        let a = DescribedAction(title: "T", steps: [DescribedStep(kind: .keys, keyName: "4", modifiers: ["command", "shift"]), DescribedStep(kind: .setting, value: "mute", mode: "on"),
+                                                    DescribedStep(kind: .wait, seconds: 300), DescribedStep(kind: .shell, value: "date")], problems: [])
+        let n = Describer.node(a)
+        XCTAssertEqual(n.steps.map { $0.type }, [.keystroke, .systemToggle, .delay, .shellScript])
+        XCTAssertEqual(n.steps[0].keyCombo?.displayString, "⇧⌘4")
+        XCTAssertEqual(n.steps[1].summary, "Turn On: Mute Sound")
+        XCTAssertEqual(n.steps[2].delaySeconds, 300)
+        XCTAssertTrue(n.confirm, "an untested script asks before running")
+        for k in DescribeKind.allCases where k != .unsupported && k != .setting && k != .keys { XCTAssertNotNil(Describer.step(DescribedStep(kind: k)), k.rawValue) }
+    }
+
     // MARK: AI assistants
 
     func testAssistantStepsAreCheckedStrictly() throws {

@@ -181,6 +181,9 @@ struct SettingsView: View {
                     Toggle("Show item names on the floating bar", isOn: settings.floatingShowTitles)
                     HelpText("Drag the bar by its handle. Its position is remembered for each display.")
                 }
+                if settings.wrappedValue.displayMode == .notch {
+                    HelpText("Point at the notch to open your items around it. " + (NotchBarController.notchedScreen == nil ? "No display with a notch is in use right now, so the floating bar is shown instead." : "With the lid closed or on a Mac without a notch, the floating bar is shown instead."))
+                }
                 if settings.wrappedValue.displayMode == .collapsed {
                     HelpText("All items live in the Switchboard icon's menu — handy on crowded or notched menu bars.")
                 }

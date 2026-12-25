@@ -157,6 +157,14 @@ Everything new is off until you turn it on. After the first launch of 1.2, `conf
 83. With Dogear installed, type part of a bookmark title in the search panel → listed; Return opens it. Trashed bookmarks don't appear. *Dogear Bookmarks* lists only bookmarks.
 84. Menu → *Add → Work Mode…* → a collection and a profile → running it switches the profile and opens the bookmarks. **Needs Dogear 1.2 or later (test build `nightly-Dogear--features`).**
 
+**Describe it** (macOS 26 with Apple Intelligence on; otherwise not shown)
+85. Menu → *Add → Describe It…* → “open Zoom, mute Slack and start a timer for 5 minutes” → steps appear for review; muting Slack is listed under *Not included* (Switchboard can only mute the whole Mac). *Cancel* leaves the menu unchanged; *Add to Menu* adds it and selects it.
+86. Ask for something that needs a script → the complete script is shown, and *Add to Menu* stays off until you tick that you read it.
+
+**Around the notch** (MacBook with a notch)
+87. Switchboard icon → *Display → Around the notch* → items leave the menu bar. Point at the notch → they open left, right and below it; click one → its menu. Move away → it closes. ⌃⌥K opens it with number badges.
+88. Close the lid with an external display connected → the floating bar takes over; open it → back around the notch. On a Mac without a notch the floating bar is used from the start.
+
 ## Known gaps / risks
 
 - **Not notarized** (ad-hoc signature). Gatekeeper needs right-click → Open. Each new build has a new signature, so macOS may ask again for Accessibility: remove the old Switchboard entry in Privacy & Security → Accessibility and add the new one if keystrokes stop working.
@@ -167,7 +175,7 @@ Everything new is off until you turn it on. After the first launch of 1.2, `conf
 - The default search hotkey is ⌃⌥Space; if another app already owns it, it is listed under *Permissions → Shortcuts that couldn't be registered*. Change it in Settings.
 - Live scripts are run with a 30 s timeout and the user's login shell profile by default; streamable SwiftBar plugins (`~~~`) and `<swiftbar.*>` metadata are not supported.
 - Notifications use UserNotifications; the very first notification may be dropped while macOS asks for permission.
-- The app icon is a first draft generated for this build. No notch mode yet (see SPEC “Later”).
+- The app icon is a first draft generated for this build.
 - v1.1 adds a default ⌃⌥K hotkey (keyboard navigation; ⌃⌥B is Dogear's, and a config from an early 1.1 nightly that stored ⌃⌥B as the default is moved to ⌃⌥K on launch). If another app owns it, it's listed under *Permissions → Shortcuts that couldn't be registered*; change it in Settings → Display.
 - Double-tap triggers use a listen-only keyboard monitor; some macOS versions also ask for **Input Monitoring** (Permissions page has a row for it). It turns itself off for the session if macOS keeps pausing it.
 - New Window / Close All Windows depend on the app's menus and window buttons being accessible; apps with custom UI (some Electron apps) fall back to ⌘N / ⌥⌘W.
@@ -178,4 +186,4 @@ Everything new is off until you turn it on. After the first launch of 1.2, `conf
 - v1.2: macOS may one day ask before apps read the clipboard in the background; the Clipboard History page says so if it is blocked. The history file is readable only by your account but not encrypted.
 - v1.2: **Sync** doesn't carry custom image icons: an item with one shows its symbol on the other Mac. A Mac that hasn't synced for more than 180 days can bring deleted items back. API keys written in actions are part of the synced file.
 - v1.2: assistants can run any action not marked “Ask before running”, without asking.
-- Checked on a CI Mac: start-up, migration, the assistant server, file triggers, clipboard rules and receiving a sync. Everything that needs a permission, a click or special hardware (calendar, windows, Wi-Fi, displays, AI, the look of the windows) has not been tried on a real Mac.
+- Checked on a CI Mac: start-up, migration, the assistant server, file triggers, clipboard rules, receiving a sync, and (with TextEdit) moving a window back and replacing selected text. The calendar, Wi-Fi and display triggers, the AI model’s answers, the notch, and clicking through the windows have not been tried on a real Mac.

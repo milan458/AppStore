@@ -39,10 +39,38 @@ final class ScreenTests: XCTestCase {
         let inspector = NodeInspectorContent(store: store, state: state, nodeID: node.id, kind: .action)
         try await shoot(window(inspector, NSSize(width: 400, height: 1500)), out.appendingPathComponent("inspector.png"))
         try await shoot(window(WorkModeSheet(store: store) { _ in }, NSSize(width: 440, height: 420)), out.appendingPathComponent("work-mode.png"))
+        var script = Step(type: .shellScript)
+        script.text = "count=$(ls ~/Downloads | wc -l)\necho \"$count files in Downloads\""
+        var zoom = Step(type: .openApp)
+        zoom.appPath = "/System/Applications/Notes.app"
+        let describe = DescribeSheet(add: { _ in }, draft: MenuNode(title: "Start Focus", symbol: "bolt", steps: [zoom, script]),
+                                     problems: ["“mute Slack”: “Mute Sound” works for the whole Mac, not for Slack alone."])
+        try await shoot(window(describe, NSSize(width: 560, height: 680)), out.appendingPathComponent("describe.png"))
+        try await shoot(window(NotchPreview(bars: store.config.bars), NSSize(width: 1000, height: 120)), out.appendingPathComponent("notch.png"))
         let model = LauncherModel()
         model.rebuild()
         model.query = "me"
         try await shoot(window(LauncherView(model: model), NSSize(width: 640, height: 420)), out.appendingPathComponent("search.png"))
+    }
+
+    /// The CI Mac has no notch, so its tray is laid out around an imaginary one.
+    private struct NotchPreview: NSViewRepresentable {
+        let bars: [BarItem]
+        func makeNSView(context: Context) -> NSView {
+            let screen = LayoutRect(x: 0, y: 0, width: 1000, height: 120), notch = LayoutRect(x: 407, y: 88, width: 186, height: 32)
+            let host = NSView(frame: NSRect(x: 0, y: 0, width: 1000, height: 120))
+            let tray = NotchLogic.tray(notch: notch, screen: screen, widths: bars.map { _ in 34 }, rowHeight: 30)
+            let v = NotchTrayView(frame: NSRect(x: tray.panel.x, y: tray.panel.y, width: tray.panel.width, height: tray.panel.height))
+            for (i, b) in bars.enumerated() {
+                let icon = NSImageView(image: StatusBarController.appearance(b).image ?? NSImage())
+                icon.contentTintColor = .white
+                icon.frame = NSRect(x: tray.items[i].x, y: tray.items[i].y, width: tray.items[i].width, height: tray.items[i].height)
+                v.addSubview(icon)
+            }
+            host.addSubview(v)
+            return host
+        }
+        func updateNSView(_ nsView: NSView, context: Context) {}
     }
 
     private func window<V: View>(_ v: V, _ size: NSSize) -> NSWindow {

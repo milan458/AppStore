@@ -28,11 +28,11 @@ Harbor, Dogear and Vanish are described here at **v1.1.0**, Switchboard at **v1.
 - **Harbor:** applying a Dock preset restarts the macOS Dock (`killall Dock`). An "Original Dock (backup)" preset is saved on first launch; ⌃⌥⌘0 restores it, and the menu bar has "Undo Last Dock Switch" (last 10 Docks are kept).
 - **Vanish:** the effect starts a frame or two after the window disappears. If the GPU Disintegrate looks wrong, turn off Settings › General › "Use the GPU". "Precise ⌘W snapshots" is experimental and off by default.
 - **Dogear:** clicking "Don't Allow" on a browser prompt has to be undone in System Settings › Privacy & Security › Automation. The first v1.1 launch keeps `library-v1-backup.json`; v1 and v1.1 Macs can share a sync folder.
-- **Switchboard:** the first v1.2 launch keeps `config-v2-backup.json` (v1.1 kept `config-v1-backup.json`). Everything new is off until you turn it on. AI text needs macOS 26 with Apple Intelligence. Opening Dogear collections needs Dogear 1.2 or later (test build `nightly-Dogear--features`). CI starts the app and checks start-up, migration, the assistant server, file triggers, clipboard rules and receiving a sync; the rest is untried on a real Mac.
+- **Switchboard:** the first v1.2 launch keeps `config-v2-backup.json` (v1.1 kept `config-v1-backup.json`). Everything new is off until you turn it on. AI text and “Describe It” need macOS 26 with Apple Intelligence. Opening Dogear collections needs Dogear 1.2 or later (test build `nightly-Dogear--features`). CI starts the app and checks start-up, migration, the assistant server, file triggers, clipboard rules, receiving a sync, restoring a window and replacing selected text; the rest is untried on a real Mac.
 
 ## Detailed checklists
 - [Harbor](apps/Harbor/README.md): docks, presets, previews, 21 widgets
-- [Switchboard](apps/Switchboard/README.md): 84 steps (59–84 are new in v1.2)
+- [Switchboard](apps/Switchboard/README.md): 88 steps (59–88 are new in v1.2)
 - [Dogear](apps/Dogear/README.md): ~30 areas
 - [Vanish](apps/Vanish/README.md): 17 steps
 

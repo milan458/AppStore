@@ -142,8 +142,10 @@ Everything that reads personal data or lets something in is off until the user t
 | **AI text** | FoundationModels (macOS 26, Apple Intelligence) | Reads the selection through Accessibility, else ⌘C with the clipboard put back. Not offered where the model can't run. Longer than 6 000 characters is refused, never cut. If the selection changed while the model worked, the result is copied instead of pasted. Password fields are refused. |
 | **Assistant server (MCP)** | `127.0.0.1` only, bearer key (`assistant-key`, 0600), plus `Switchboard --mcp-stdio` for assistants that start servers themselves | See 6.1. |
 | **Folder sync** | One file per Mac, record-level merge | See 6.2. |
-| **Dogear bookmarks** in the search panel | Reads `library.json` by Dogear SPEC 7.3, never writes | Live http(s) bookmarks only; nothing if Dogear isn't installed. |
+| **Dogear bookmarks** in the search panel | Reads `library.json` by Dogear SPEC 7.3, never writes | Live bookmarks only (web pages, and Dogear 1.2’s local PDFs and books); nothing if Dogear isn't installed. |
 | **Work mode** | Steps *Switch Profile* and *Open Dogear Collection* (`dogear://collection/<UUID>[/open]`), with a one-sheet builder | Needs Dogear 1.2 or later (test build `nightly-Dogear--features`). |
+| **Describe it** | On-device model with a fixed answer format (`DescribeLogic.swift`, `DescribeSheet.swift`) | See 6.5. |
+| **Around the notch** (display mode) | `safeAreaInsets` and the auxiliary top areas of `NSScreen`; own panel above the menu bar (`NotchLogic.swift`, `NotchBar.swift`) | At rest only a thin edge under the notch, so no menu or status item is covered. Pointing at it opens a tray: half the items left, half right, the rest in rows below. No notched display in use → floating bar, switching as displays change. |
 
 ### 6.1 Assistant server
 - Speaks MCP 2026-07-28 (stateless) and the older handshake revisions; tools only, plain JSON. Requests with an `Origin` header (web pages) or a foreign `Host` are refused before anything else is read.
@@ -165,14 +167,18 @@ Everything that reads personal data or lets something in is off until the user t
 ### 6.4 Signed builds
 `Support/Switchboard.entitlements` holds the hardened-runtime entitlements: Apple events, calendars and location. The file also exists on `app/Switchboard--signed` with only the first; when that branch is merged, keep this fuller version.
 
+### 6.5 Describe it
+- The model may only pick from 17 step kinds or `not_possible`, and has to quote the words of the request each step covers.
+- Everything it names is checked against this Mac: installed apps, Apple Shortcuts, layouts, profiles, settings, keys, link schemes. What doesn't match is listed under *Not included* instead of being guessed. Parts of the request that no step quotes are listed too, and a whole-Mac setting is refused for a wish about one app (“mute Slack”).
+- The result opens in the step editor as a draft. Nothing is saved or run before *Add to Menu*. Scripts are shown in full, need a tick that they were read, and ask before every run.
+
 ## 7. Later (not in v1.2)
 
-- Notch mode (items arranged around the notch).
 - Launcher themes, ⌘K item actions in the launcher, web search fallback.
 - Triple-press / press-and-hold triggers; per-trigger "only while app X is frontmost".
 - Streamable live scripts (`~~~`), webviews, the rest of SwiftBar `<swiftbar.*>` metadata (only the title is read), watching a plugin folder for new files.
 - Sparkle auto-update; syncing custom images.
-- “Describe it, AI builds it”; a public action gallery.
+- A public action gallery.
 - Multi-select in the editor, Sort A–Z, aliases (ExtraBar organizing extras).
 - Export with placeholders instead of real values; conflict handling on import (keep both / replace / skip).
 - Dimming an app item's icon when the app isn't running.

@@ -40,12 +40,15 @@ struct Profile: Codable, Identifiable, Equatable {
 
 enum DisplayMode: String, Codable, CaseIterable, Identifiable {
     case menuBar, floating, collapsed
+    // v1.2
+    case notch
     var id: String { rawValue }
     var label: String {
         switch self {
         case .menuBar: return "Menu bar"
         case .floating: return "Floating bar"
         case .collapsed: return "Collapsed (one icon)"
+        case .notch: return "Around the notch"
         }
     }
 }

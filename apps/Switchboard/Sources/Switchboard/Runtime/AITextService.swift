@@ -56,6 +56,47 @@ enum AITextService {
         return result
     }
 
+    /// Asks the model for { title, steps: [{ part, kind, value, app, mode }] } as JSON. The schema limits
+    /// `kind` to the given words; everything else still has to be checked. Background queue.
+    static func generateSteps(_ request: String, instructions: String, kinds: [String]) -> Result<String, Error> {
+        var result: Result<String, Error> = .failure(problem("The on-device model isn’t available."))
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            let done = DispatchSemaphore(value: 0)
+            let task = Task.detached {
+                do {
+                    let text = DynamicGenerationSchema(type: String.self)
+                    func property(_ name: String, _ about: String, _ schema: DynamicGenerationSchema, optional: Bool = false) -> DynamicGenerationSchema.Property {
+                        DynamicGenerationSchema.Property(name: name, description: about, schema: schema, isOptional: optional)
+                    }
+                    let step = DynamicGenerationSchema(name: "Step", properties: [
+                        property("part", "Words of the request this step covers", text),
+                        property("kind", "Kind of step", DynamicGenerationSchema(name: "Kind", anyOf: kinds)),
+                        property("value", "Link, path, text, name, number or script", text, optional: true),
+                        property("app", "App name", text, optional: true),
+                        property("mode", "on, off or toggle", text, optional: true)
+                    ])
+                    let root = DynamicGenerationSchema(name: "Action", properties: [
+                        property("title", "Short name for the action, at most five words", text),
+                        property("steps", "Steps in order", DynamicGenerationSchema(arrayOf: step, minimumElements: 1, maximumElements: 10))
+                    ])
+                    let schema = try GenerationSchema(root: root, dependencies: [])
+                    let session = LanguageModelSession(instructions: instructions)
+                    result = .success(try await session.respond(to: request, schema: schema, options: GenerationOptions(sampling: .greedy)).content.jsonString)
+                } catch {
+                    result = .failure(error)
+                }
+                done.signal()
+            }
+            if done.wait(timeout: .now() + 90) == .timedOut {
+                task.cancel()
+                return .failure(problem("The on-device model took too long."))
+            }
+        }
+        #endif
+        return result
+    }
+
     static func problem(_ text: String) -> NSError { NSError(domain: "Switchboard", code: 3, userInfo: [NSLocalizedDescriptionKey: text]) }
 
     // MARK: Selection

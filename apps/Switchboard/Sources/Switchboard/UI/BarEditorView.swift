@@ -64,6 +64,7 @@ struct MenuLevelView: View {
     let barID: UUID
 
     @State private var showingWorkMode = false
+    @State private var showingDescribe = false
 
     var parentID: UUID? { state.path.last }
     var nodes: [MenuNode] { store.nodes(bar: barID, parent: parentID) }
@@ -155,6 +156,7 @@ struct MenuLevelView: View {
                         }
                     }
                 }
+                if AITextService.isSupported { Button("Describe It…") { showingDescribe = true } }
                 Button("Work Mode…") { showingWorkMode = true }
                 Menu("App Command") {
                     ForEach(AppActionKind.allCases) { k in
@@ -175,6 +177,7 @@ struct MenuLevelView: View {
             }
             .fixedSize()
             .sheet(isPresented: $showingWorkMode) { WorkModeSheet(store: store) { add($0) } }
+            .background(EmptyView().sheet(isPresented: $showingDescribe) { DescribeSheet { add($0) } })
             Button {
                 if let id = state.selectedNode, let newID = store.duplicateNode(id) { state.selectedNode = newID }
             } label: {

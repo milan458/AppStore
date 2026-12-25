@@ -31,14 +31,23 @@ struct DogearLibrary: Equatable {
         }
         for b in top["bookmarks"] as? [[String: Any]] ?? [] {
             guard let id = uuid(b["id"]), !flag(b["deleted"]), b["trashedAt"] == nil || b["trashedAt"] is NSNull,
-                  let raw = b["url"] as? String, let url = URL(string: raw),
-                  let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { continue }
+                  let raw = b["url"] as? String, let url = URL(string: raw), isOpenable(url) else { continue }
             let title = (b["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             lib.bookmarks.append(DogearBookmark(id: id, title: title.isEmpty ? (url.host ?? raw) : title, url: url,
                                                 collectionID: uuid(b["collectionID"]), tags: b["tags"] as? [String] ?? [],
                                                 isPinned: flag(b["isPinned"])))
         }
         return lib
+    }
+
+    /// Web pages, and from Dogear 1.2 local PDFs and imported books. Nothing else is opened on Dogear's word.
+    private static func isOpenable(_ u: URL) -> Bool {
+        switch u.scheme?.lowercased() {
+        case "http", "https": return true
+        case "file": return u.pathExtension.lowercased() == "pdf"
+        case "dogear": return u.host == "book"
+        default: return false
+        }
     }
 
     private static func uuid(_ v: Any?) -> UUID? { (v as? String).flatMap { UUID(uuidString: $0) } }
