@@ -118,6 +118,7 @@ struct SaveSessionSheet: View {
     @State private var windows: [SessionWindow] = []
     @State private var name = ""
     @State private var reading = false
+    @State private var readingID: String?
     @State private var problem: String?
     @State private var saved: TabSession?
     @State private var closing = false
@@ -206,13 +207,15 @@ struct SaveSessionSheet: View {
     }
 
     private func read() {
+        guard let b = browser, readingID != b.id else { return }
         windows = []
         problem = nil
-        guard let b = browser else { return }
         reading = true
+        readingID = b.id
         BrowserBridge.readAllTabs(of: b) { r in
             guard browser == b else { return } // another browser was picked meanwhile
             reading = false
+            readingID = nil
             switch r {
             case .success(let w):
                 windows = w

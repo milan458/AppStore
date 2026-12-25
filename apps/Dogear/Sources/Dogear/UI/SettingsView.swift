@@ -387,8 +387,6 @@ struct ImportPanel: View {
     @State private var result: String?
     @State private var needsFullDiskAccess = false
     @State private var intoNewCollection = true
-    /// The Dogear backup being imported, if the file is one.
-    @State private var backup: Library?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -468,19 +466,19 @@ struct ImportPanel: View {
             result = HighlightImportPanel.finish(sources, store: store)
             return
         }
-        backup = data.flatMap { Importer.dogearBackup($0) }
-        defer { backup = nil }
+        let backup = data.flatMap { Importer.dogearBackup($0) }
         switch Importer.importFile(url) {
         case .success(let items):
             needsFullDiskAccess = false
-            finish(items, name: url.deletingPathExtension().lastPathComponent)
+            finish(items, name: url.deletingPathExtension().lastPathComponent, backup: backup)
         case .failure(let e):
             if case .permissionDenied = e { needsFullDiskAccess = true }
             result = e.message
         }
     }
 
-    private func finish(_ items: [ImportedItem], name: String) {
+    /// `backup` is set when the file is a Dogear JSON backup.
+    private func finish(_ items: [ImportedItem], name: String, backup: Library? = nil) {
         if items.isEmpty {
             result = "No bookmarks found in \(name)."
             return

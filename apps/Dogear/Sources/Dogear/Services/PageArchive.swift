@@ -173,9 +173,9 @@ final class PageArchive: ObservableObject {
         let capturer = PageCapturer()
         capturer.capture(item.url, wantsWebArchive: item.keepWebArchive) { [weak self] result in
             MainActor.assumeIsolated {
-                if result.isPDF {
+                if result.isPDF && !PDFText.looksLikePDF(item.url) {
                     self?.savePDF(item) // the address didn't say so, the server did
-                } else {
+                } else { // a ".pdf" that gets here was already tried as a file and is damaged
                     self?.finish(item.id, item.url, result)
                 }
                 _ = capturer // keep alive until done
