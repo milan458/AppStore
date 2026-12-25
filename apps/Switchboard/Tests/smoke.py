@@ -110,16 +110,18 @@ asyncio.run(main())
     check("file trigger runs with the path", wait(lambda: (marks / "file").read_text().strip().endswith("new.txt")))
 
     # Clipboard
-    def copy(text, extra=""):
-        s = f'use framework "AppKit"\nset pb to current application\'s NSPasteboard\'s generalPasteboard()\npb\'s clearContents()\npb\'s setString:"{text}" forType:"public.utf8-plain-text"\n{extra}'
+    def copy(text, extra="", pause=0):
+        s = f'use framework "AppKit"\nuse scripting additions\nset pb to current application\'s NSPasteboard\'s generalPasteboard()\npb\'s clearContents()\ndelay {pause}\npb\'s setString:"{text}" forType:"public.utf8-plain-text"\n{extra}'
         subprocess.run(["osascript", "-e", s], check=True, capture_output=True)
         time.sleep(1.5)
     history = support / "clipboard-history.json"
     copy("ordinary text")
+    copy("slow text", pause=2)   # emptied first, filled two seconds later: the app looks at it in between
     copy("top secret", 'pb\'s setString:"" forType:"org.nspasteboard.ConcealedType"')
     copy("after")
     saved = wait(lambda: "after" in history.read_text() and history.read_text()) or ""
     check("clipboard history remembers text", "ordinary text" in saved, saved)
+    check("a copy that is filled in late is not lost", "slow text" in saved, saved)
     check("concealed copies are skipped", saved != "" and "secret" not in saved)
     check("history file is private", history.exists() and oct(history.stat().st_mode & 0o777) == "0o600")
 

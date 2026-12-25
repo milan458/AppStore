@@ -12,6 +12,8 @@ final class ClipboardHistory: ObservableObject {
     private var loaded = false
     private var applied: ClipboardSettings?
     private var saveWork: DispatchWorkItem?
+    /// A change that was noticed but may not be complete yet, and the app that was in front at that moment.
+    private var pending: (change: Int, types: [String], front: NSRunningApplication?)?
 
     static var fileURL: URL { ConfigStore.supportDirectory.appendingPathComponent("clipboard-history.json") }
     private var settings: ClipboardSettings { ConfigStore.shared.config.settings.clipboard }
@@ -40,6 +42,7 @@ final class ClipboardHistory: ObservableObject {
         } else {
             timer?.invalidate()
             timer = nil
+            pending = nil
             entries = []
             loaded = false
             // Entries kept while recording is off still expire.
@@ -49,16 +52,31 @@ final class ClipboardHistory: ObservableObject {
     }
 
     private func poll() {
+        if suspended || timer == nil { return }
+        if let oldest = entries.last, Date().timeIntervalSince(oldest.copiedAt) > settings.maxAgeDays * 86_400 { trim() }
         let pb = NSPasteboard.general
-        if suspended { return }
-        guard pb.changeCount != lastChange else {
-            if let oldest = entries.last, Date().timeIntervalSince(oldest.copiedAt) > settings.maxAgeDays * 86_400 { trim() }
+        let change = pb.changeCount
+        guard change != lastChange else { return }
+        if ClipboardHistory.isBlockedBySystem {
+            lastChange = change
             return
         }
-        lastChange = pb.changeCount
-        if ClipboardHistory.isBlockedBySystem { return }
+        // Copying empties the clipboard first and fills it afterwards, and only the first step changes changeCount.
+        // So an empty clipboard is looked at again, and a filled one is used only once its types have stopped
+        // changing; otherwise a copy could be lost, or a "concealed" marker that is added last could be missed.
         let types = (pb.types ?? []).map { $0.rawValue }
-        let front = NSWorkspace.shared.frontmostApplication
+        guard let p = pending, p.change == change, p.types == types else {
+            let front = pending?.change == change ? pending?.front : NSWorkspace.shared.frontmostApplication
+            pending = (change: change, types: types, front: front)
+            if !types.isEmpty {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.poll() }
+            }
+            return
+        }
+        if types.isEmpty { return }
+        pending = nil
+        lastChange = change
+        let front = p.front
         let source = types.contains(ClipboardRules.sourceType) ? pb.string(forType: NSPasteboard.PasteboardType(ClipboardRules.sourceType)) : nil
         // Decided from the type names alone: private content is never read.
         guard types.contains(NSPasteboard.PasteboardType.string.rawValue),
@@ -78,6 +96,7 @@ final class ClipboardHistory: ObservableObject {
     func suspend() { suspended = true }
     func resume() {
         suspended = false
+        pending = nil
         lastChange = NSPasteboard.general.changeCount
     }
 
