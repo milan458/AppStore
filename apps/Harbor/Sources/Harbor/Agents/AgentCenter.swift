@@ -22,6 +22,17 @@ final class AgentCenter: ObservableObject {
     @Published var folder = "" { didSet { save() } }
     @Published var notify = true { didSet { save() } }
     @Published private(set) var folders: [String] = []
+    /// v1.21: "owner/name" when the task goes to Claude's cloud, empty when it runs in `folder`.
+    @Published var repo = "" { didSet { save() } }
+    /// Used before, newest first.
+    @Published private(set) var recentRepos: [String] = []
+    /// From GitHub, when the GitHub widget is signed in.
+    @Published private(set) var myRepos: [String] = []
+    /// What happened with the last cloud task.
+    @Published private(set) var sent: String?
+    /// The repositories the recent folders are copies of, read when the panel opens.
+    @Published private(set) var folderRepos: [String] = []
+    private var askedForRepos = false
     @Published var open: UUID?
     /// A task ended and nobody has looked at it yet.
     @Published private(set) var unread = false
@@ -47,6 +58,8 @@ final class AgentCenter: ObservableObject {
         var mode = AgentMode.ask
         var folder = ""
         var notify = true
+        var repo: String?
+        var recentRepos: [String]?
     }
 
     private init() {
@@ -54,8 +67,9 @@ final class AgentCenter: ObservableObject {
         try? FileManager.default.removeItem(at: ClaudeRun.runsFolder)
         if let saved = Persistence.load(Saved.self, from: "agents.json") {
             tasks = saved.tasks.map { task in
-                guard task.state == .working else { return task }
                 var task = task
+                if task.state == .failed, AgentText.needsSignIn(task.result) { task.needsSignIn = true }
+                guard task.state == .working else { return task }
                 task.state = .stopped
                 task.ended = task.ended ?? Date()
                 task.add(.note, "Stopped when LagoonDock closed")
@@ -66,6 +80,8 @@ final class AgentCenter: ObservableObject {
             mode = saved.mode
             folder = saved.folder
             notify = saved.notify
+            repo = saved.repo ?? ""
+            recentRepos = saved.recentRepos ?? []
         }
         loaded = true
     }
@@ -76,7 +92,8 @@ final class AgentCenter: ObservableObject {
     }
 
     private func write() {
-        Persistence.save(Saved(tasks: tasks, folders: folders, agent: agent, mode: mode, folder: folder, notify: notify), to: "agents.json")
+        Persistence.save(Saved(tasks: tasks, folders: folders, agent: agent, mode: mode, folder: folder, notify: notify,
+                               repo: repo, recentRepos: recentRepos), to: "agents.json")
         // Tasks can hold code and file names, so only this account may read them.
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Persistence.url("agents.json").path)
     }
@@ -145,6 +162,26 @@ final class AgentCenter: ObservableObject {
         task.started = Date()
         task.ended = nil
         guard run(task, prompt: text) else { return false }
+        change(id) { $0 = task }
+        return true
+    }
+
+    /// Asks the same thing again, after signing in.
+    @discardableResult
+    func retry(_ id: UUID) -> Bool {
+        guard var task = tasks.first(where: { $0.id == id }), task.state == .failed else { return false }
+        let said = task.steps.last(where: { $0.kind == .you })?.text
+        // The first message never got through, so there is no conversation to carry on.
+        if said == nil {
+            task.session = nil
+            task.steps = []
+        }
+        task.result = ""
+        task.needsSignIn = false
+        task.state = .working
+        task.started = Date()
+        task.ended = nil
+        guard run(task, prompt: said ?? task.prompt) else { return false }
         change(id) { $0 = task }
         return true
     }
@@ -295,10 +332,84 @@ final class AgentCenter: ObservableObject {
         if !folder.isEmpty { panel.directoryURL = URL(fileURLWithPath: folder) }
         NSApp.activate()
         if panel.runModal() == .OK, let url = panel.url {
-            folder = url.path
+            choose(folder: url.path)
             remember(url.path)
-            problem = nil
             save()
+        }
+        _ = DockManager.shared.openWidget(.agents)
+    }
+
+    // MARK: The cloud
+
+    /// Repositories to offer: used before, then those the recent folders are copies of.
+    var nearRepos: [String] {
+        var seen = Set<String>()
+        return (recentRepos + folderRepos).filter { seen.insert($0.lowercased()).inserted }
+    }
+
+    func loadRepos(again: Bool = false) {
+        folderRepos = folders.compactMap { AgentCloud.repo(inFolder: $0) }
+        guard again || !askedForRepos, GitHubService.shared.isConfigured else { return }
+        askedForRepos = true
+        Task {
+            let list = await GitHubService.shared.repositories()
+            if let list = list { self.myRepos = list } else { self.askedForRepos = false }
+        }
+    }
+
+    /// Opens Claude's own form for a cloud task, filled in. Nothing starts until the person sends it there.
+    @discardableResult
+    func openInCloud(_ open: (URL) -> Bool = { NSWorkspace.shared.open($0) }) -> Bool {
+        let task = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !task.isEmpty, let slug = AgentCloud.slug(repo), let page = AgentCloud.page(repo: slug, task: task) else { return false }
+        problem = nil
+        if !page.whole { Clipboard.copy(task) }
+        guard open(page.url) else {
+            problem = "Couldn't open your browser."
+            return false
+        }
+        sent = page.whole ? "Opened in your browser. Choose the environment there and send it."
+            : "Opened in your browser. The task was too long to go with it, so it's on your clipboard: paste it there."
+        recentRepos.removeAll { $0.lowercased() == slug.lowercased() }
+        recentRepos.insert(slug, at: 0)
+        if recentRepos.count > 8 { recentRepos.removeLast(recentRepos.count - 8) }
+        draft = ""
+        save()
+        return true
+    }
+
+    func choose(repo slug: String) {
+        repo = slug
+        agent = .claude
+        problem = nil
+        sent = nil
+    }
+
+    func choose(folder path: String) {
+        folder = path
+        repo = ""
+        problem = nil
+        sent = nil
+    }
+
+    func askForRepo() {
+        PopoverController.shared.close()
+        let alert = NSAlert()
+        alert.messageText = "Which GitHub repository?"
+        alert.informativeText = "Type owner/name, or paste its address. Claude needs access to it: you give that at claude.ai/code."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.placeholderString = "owner/name"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Choose")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn {
+            if let slug = AgentCloud.slug(field.stringValue) {
+                choose(repo: slug)
+            } else {
+                problem = "“\(field.stringValue)” isn't a GitHub repository. It looks like owner/name."
+            }
         }
         _ = DockManager.shared.openWidget(.agents)
     }
@@ -428,6 +539,11 @@ final class AgentCenter: ObservableObject {
         self.open = open
         unread = questions.isEmpty && tasks.first.map { $0.state != .working } ?? false
         listable = false
+    }
+
+    func useRepos(_ list: [String], recent: [String]) {
+        myRepos = list
+        recentRepos = recent
     }
 
     func useFound(_ found: AgentFinder.Found) { self.found = found }

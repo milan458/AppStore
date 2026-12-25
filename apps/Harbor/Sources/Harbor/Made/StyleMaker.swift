@@ -168,10 +168,12 @@ final class StyleMaker: ObservableObject {
     }
 
     /// Said by the program, in words that say what to do.
+    static let signInProblem = "Claude Code isn't signed in on this Mac, or its sign-in has run out. Sign in, then try again."
+
     static func explain(_ text: String) -> String {
         let low = text.lowercased()
         if low.contains("unknown option") { return "Your Claude Code is too old for this. Run “claude update” in Terminal, then try again." }
-        if low.contains("/login") || low.contains("not logged in") || low.contains("api key") { return "Claude Code isn't signed in. Run “claude” in Terminal once, sign in, then try again." }
+        if AgentText.needsSignIn(text) || low.contains("api key") { return signInProblem }
         let line = text.split(separator: "\n").first.map(String.init) ?? ""
         return line.isEmpty ? "Claude Code stopped without an answer." : String(line.prefix(220))
     }

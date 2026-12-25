@@ -178,7 +178,13 @@ enum AgentText {
 
     static func needsSignIn(_ text: String) -> Bool {
         let t = text.lowercased()
-        return t.contains("/login") || t.contains("not logged in") || t.contains("sign in to codex")
+        return ["/login", "not logged in", "sign in to codex", "failed to authenticate", "oauth session expired", "oauth token",
+                "login expired", "auth login", "invalid authentication"].contains { t.contains($0) }
+    }
+
+    /// Said in place of the program's own words, which don't say what to do.
+    static func signInHelp(_ agent: AgentKind) -> String {
+        "\(agent.needs) isn't signed in on this Mac, or its sign-in has run out. It has its own sign-in, separate from the \(agent.title) app and website. Sign in, then press Try Again."
     }
 }
 

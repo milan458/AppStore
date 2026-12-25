@@ -7,7 +7,7 @@ import SwiftUI
 extension SnapshotRenderer {
     private static let claudeStandIn = #"""
     #!/usr/bin/env python3
-    import json, subprocess, sys, time
+    import json, os, subprocess, sys, time
     def out(o): print(json.dumps(o), flush=True)
     a = sys.argv
     if a[1:2] == ["agents"]:
@@ -17,6 +17,10 @@ extension SnapshotRenderer {
     sid = a[a.index("--resume") + 1] if "--resume" in a else "11111111-2222-3333-4444-555555555555"
     if prompt == "signed out":
         out({"type": "result", "subtype": "success", "is_error": True, "result": "Not logged in · Please run /login", "session_id": sid})
+        sys.exit(1)
+    if prompt == "expired" and not os.path.exists("signed-in"):
+        out({"type": "system", "subtype": "init", "session_id": sid, "cwd": "/tmp"})
+        out({"type": "result", "subtype": "success", "is_error": True, "result": "Failed to authenticate: OAuth session expired and could not be refreshed", "session_id": sid})
         sys.exit(1)
     if prompt == "crash":
         print("it broke", file=sys.stderr); sys.exit(3)
@@ -164,6 +168,41 @@ extension SnapshotRenderer {
         check("nor any question files", ((try? files.contentsOfDirectory(atPath: ClaudeRun.runsFolder.path)) ?? []).isEmpty)
 
         // Things going wrong
+        let expired = start("expired")
+        check("sign-in ran out: offers to sign in", await until { state(expired)?.state == .failed } && state(expired)?.needsSignIn == true)
+        if let id = expired {
+            try? Data().write(to: work.appendingPathComponent("signed-in"))
+            check("try again: starts afresh", center.retry(id) && state(id)?.state == .working && state(id)?.needsSignIn == false)
+            check("try again: gets as far as a question", await until { center.questions.contains { $0.task == id } })
+            if let question = center.questions.first(where: { $0.task == id }) { center.answer(question, .deny) }
+            _ = await until { state(id)?.state == .done }
+            check("try again: finishes", state(id)?.state == .done)
+            try? files.removeItem(at: work.appendingPathComponent("signed-in"))
+        }
+
+        // The cloud
+        check("repositories: understands what people paste", ["you/app", "https://github.com/you/app.git", "git@github.com:you/app.git", " github.com/you/app/pull/3?x=1 "].allSatisfy { AgentCloud.slug($0) == "you/app" })
+        check("repositories: refuses the rest", ["app", "", "https://example.com/you/app", "you/a b", "you/app&prompt=x", "../..", "git@gitlab.com:you/app"].allSatisfy { AgentCloud.slug($0) == nil })
+        check("cloud: the task is filled in", AgentCloud.page(repo: "you/app", task: "Fix A & B + 50%?\nThanks")?.url.absoluteString
+              == "https://claude.ai/code?repositories=you/app&prompt=Fix%20A%20%26%20B%20%2B%2050%25%3F%0AThanks")
+        let copy = work.appendingPathComponent(".git")
+        try? files.createDirectory(at: copy, withIntermediateDirectories: true)
+        try? "[core]\n\tbare = false\n[remote \"up\"]\n\turl = https://github.com/them/app\n[remote \"origin\"]\n\turl = git@github.com:you/app.git\n".write(to: copy.appendingPathComponent("config"), atomically: true, encoding: .utf8)
+        center.loadRepos()
+        check("cloud: knows the repository of a folder", AgentCloud.repo(inFolder: work.path) == "you/app" && center.nearRepos == ["you/app"])
+        var opened: URL?
+        center.choose(repo: "you/app")
+        center.draft = "Fix the tests"
+        let before = center.tasks.count
+        check("cloud: opens the page and clears the box", center.openInCloud { opened = $0; return true } && opened?.host == "claude.ai" && center.draft.isEmpty
+              && center.sent != nil && center.tasks.count == before && center.recentRepos == ["you/app"])
+        center.draft = String(repeating: "long ", count: 3000)
+        check("cloud: a long task goes over the clipboard", center.openInCloud { opened = $0; return true } && opened?.query?.contains("prompt") == false
+              && NSPasteboard.general.string(forType: .string)?.hasPrefix("long long") == true)
+        center.choose(folder: work.path)
+        check("cloud: choosing a folder comes back to this Mac", center.repo.isEmpty && center.sent == nil)
+        try? files.removeItem(at: copy)
+
         let fifth = start("signed out")
         check("signed out: says so and offers to sign in", await until { state(fifth)?.state == .failed } && state(fifth)?.needsSignIn == true)
         let sixth = start("crash")
@@ -237,6 +276,21 @@ extension SnapshotRenderer {
         await agentShot("done", .darkGlass)
         await agentShot("done", .clearGlass)
         await agentTiles("done")
+        // v1.21: a sign-in that ran out, and a task for the cloud.
+        var lapsed = AgentTask(agent: .claude, mode: .ask, prompt: "Find all of my repos", folder: "/Users/you/Projects/dev", session: "d")
+        lapsed.state = .failed
+        lapsed.ended = Date()
+        lapsed.needsSignIn = true
+        lapsed.result = "Failed to authenticate: OAuth session expired and could not be refreshed"
+        center.useRepos(["you/storefront", "you/website"], recent: ["you/storefront"])
+        center.choose(repo: "you/storefront")
+        center.draft = "Fix the failing login test and open a pull request"
+        center.showSample(tasks: [lapsed], questions: [], others: [], open: lapsed.id)
+        await agentShot("cloud", .darkGlass)
+        await agentShot("cloud", .clearGlass)
+        center.choose(folder: "/Users/you/Projects/storefront")
+        center.draft = ""
+        center.useRepos([], recent: [])
         center.useFound(AgentFinder.Found())
         center.showSample(tasks: [], questions: [], others: [], open: nil)
         await agentShot("missing", .darkGlass)

@@ -185,6 +185,7 @@ struct AgentsDetail: View {
         .onAppear {
             center.watch(true)
             center.look(true)
+            center.loadRepos()
             if center.questions.isEmpty { typing = true }
         }
         .onDisappear {
@@ -197,10 +198,21 @@ struct AgentsDetail: View {
 
     /// Off it goes: the panel closes so the spider can come out.
     private func run() {
+        if inCloud {
+            if center.openInCloud() { PopoverController.shared.close() }
+            return
+        }
         if center.start() != nil { AgentPet.shared.clearTheWay() }
     }
 
+    private var inCloud: Bool { !center.repo.isEmpty }
+
     private var ready: Bool {
+        if inCloud { return !center.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return onThisMac
+    }
+
+    private var onThisMac: Bool {
         !center.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !center.folder.isEmpty && center.path(center.agent) != nil
     }
 
@@ -215,43 +227,77 @@ struct AgentsDetail: View {
             HStack(spacing: 6) {
                 Menu {
                     ForEach(AgentKind.allCases) { agent in
-                        Button { center.agent = agent } label: {
+                        Button {
+                            center.agent = agent
+                            if agent == .codex { center.repo = "" }
+                        } label: {
                             Text(center.found != nil && center.path(agent) == nil ? "\(agent.title) (not installed)" : agent.title)
                         }
                         .disabled(center.found != nil && center.path(agent) == nil)
                     }
                 } label: { Text(center.agent.title) }
-                Menu {
-                    ForEach(center.folders, id: \.self) { path in
-                        Button(URL(fileURLWithPath: path).lastPathComponent) { center.folder = path }
-                    }
-                    if !center.folders.isEmpty { Divider() }
-                    Button("Choose Folder…") { center.chooseFolder() }
-                } label: {
-                    Label(center.folder.isEmpty ? "Choose Folder" : URL(fileURLWithPath: center.folder).lastPathComponent, systemImage: "folder")
+                place
+                if !inCloud {
+                    Menu {
+                        ForEach(AgentMode.allCases) { mode in
+                            Button { center.mode = mode } label: { Label(mode.title, systemImage: mode.symbol) }
+                        }
+                    } label: { Label(center.mode.title, systemImage: center.mode.symbol) }
+                    .help(center.mode.explanation)
                 }
-                .help(center.folder.isEmpty ? "The folder the agent works in" : center.folder)
-                Menu {
-                    ForEach(AgentMode.allCases) { mode in
-                        Button { center.mode = mode } label: { Label(mode.title, systemImage: mode.symbol) }
-                    }
-                } label: { Label(center.mode.title, systemImage: center.mode.symbol) }
-                .help(center.mode.explanation)
                 Spacer(minLength: 0)
-                Button("Run") { run() }
+                Button(inCloud ? "Open in Claude" : "Run") { run() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!ready)
             }
             .menuStyle(.borderlessButton)
             .font(.system(size: 11))
             .controlSize(.small)
-            Text(center.problem ?? center.mode.explanation)
+            Text(center.problem ?? center.sent ?? (inCloud ? "Runs in Claude's cloud. You choose the environment on the page that opens." : center.mode.explanation))
                 .font(.system(size: 10.5))
                 .foregroundStyle(center.problem == nil ? Color.secondary : HarborTheme.accentWarn)
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.10), lineWidth: 1))
+    }
+
+    /// Where the task runs: a folder here, or a GitHub repository in Claude's cloud.
+    private var place: some View {
+        Menu {
+            Section("On This Mac") {
+                ForEach(center.folders, id: \.self) { path in
+                    Button(URL(fileURLWithPath: path).lastPathComponent) { center.choose(folder: path) }
+                }
+                Button("Choose Folder…") { center.chooseFolder() }
+            }
+            Section("In Claude's Cloud") {
+                ForEach(center.nearRepos.prefix(8), id: \.self) { repo in
+                    Button(repo) { center.choose(repo: repo) }
+                }
+                if !center.myRepos.isEmpty {
+                    Menu("My GitHub Repositories") {
+                        ForEach(center.myRepos, id: \.self) { repo in
+                            Button(repo) { center.choose(repo: repo) }
+                        }
+                    }
+                } else if !GitHubService.shared.isConfigured {
+                    Button("Connect GitHub to List Yours…") {
+                        PopoverController.shared.close()
+                        AppDelegate.shared?.settingsModel.widget = .github
+                        AppDelegate.shared?.showSettings(section: .widgets, dockID: nil)
+                    }
+                }
+                Button("Other Repository…") { center.askForRepo() }
+            }
+        } label: {
+            if inCloud {
+                Label(center.repo.split(separator: "/").last.map(String.init) ?? center.repo, systemImage: "cloud")
+            } else {
+                Label(center.folder.isEmpty ? "Choose Where" : URL(fileURLWithPath: center.folder).lastPathComponent, systemImage: "folder")
+            }
+        }
+        .help(inCloud ? center.repo : (center.folder.isEmpty ? "Where the agent works" : center.folder))
     }
 
     // MARK: Other sessions
@@ -430,7 +476,13 @@ struct AgentTaskRow: View {
                     ForEach(steps) { step in AgentStepLine(step: step) }
                 }
             }
-            if !task.result.isEmpty {
+            if task.needsSignIn {
+                Text(AgentText.signInHelp(task.agent))
+                    .font(.system(size: 12))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(task.result)
+            } else if !task.result.isEmpty {
                 Text(AgentTaskRow.formatted(task.result))
                     .font(.system(size: 12))
                     .foregroundStyle(task.state == .failed ? HarborTheme.accentWarn : Color.primary)
@@ -446,9 +498,13 @@ struct AgentTaskRow: View {
                 .controlSize(.small)
             } else {
                 if task.needsSignIn {
-                    Button("Sign In in Terminal…") { AgentCenter.shared.signIn(task.agent) }.controlSize(.small)
-                }
-                if task.session != nil {
+                    HStack(spacing: 6) {
+                        Button("Sign In…") { AgentCenter.shared.signIn(task.agent) }.buttonStyle(.borderedProminent)
+                            .help("Opens Terminal, which opens the sign-in page in your browser")
+                        Button("Try Again") { AgentCenter.shared.retry(task.id) }
+                    }
+                    .controlSize(.small)
+                } else if task.session != nil {
                     HStack(spacing: 6) {
                         TextField("Reply to \(task.agent.title)", text: $reply)
                             .textFieldStyle(.roundedBorder)
@@ -463,7 +519,7 @@ struct AgentTaskRow: View {
                         Button("Do It") { AgentCenter.shared.reply(task.id, "Go ahead with the plan.", mode: .ask) }
                             .help("Carries the plan out, and asks before each change")
                     }
-                    if task.session != nil {
+                    if task.session != nil, !task.needsSignIn {
                         Button("Open in Terminal") { AgentCenter.shared.openInTerminal(task) }
                     }
                     if !task.result.isEmpty {
@@ -542,11 +598,19 @@ struct AgentsSettings: View {
                     }
                 }
             }
-            Button("Look Again") { center.find(again: true) }.controlSize(.small)
+            HStack {
+                Button("Look Again") { center.find(again: true) }
+                if center.path(.claude) != nil { Button("Sign In to Claude Code…") { center.signIn(.claude) } }
+            }
+            .controlSize(.small)
             Text("LagoonDock starts the Claude Code or Codex you installed, signed in as you, and never sees your sign-in. Tasks count towards your own plan.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onAppear { center.find() }
+        Section("In Claude's Cloud") {
+            Text("In the panel, choose a GitHub repository instead of a folder. LagoonDock opens claude.ai/code with the repository and your task filled in; you choose the environment and send it there. Follow it there or in the Claude app: it isn't listed in the panel.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
         Section("New Tasks") {
             Picker("Start with", selection: $center.mode) {
                 ForEach(AgentMode.allCases) { Text($0.title).tag($0) }

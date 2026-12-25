@@ -325,6 +325,22 @@ final class GitHubService: ObservableObject {
         }
     }
 
+    // MARK: Repositories (for Agents)
+
+    /// "owner/name" of what this account can reach, last pushed to first. nil when GitHub didn't answer.
+    func repositories() async -> [String]? {
+        struct Repo: Decodable { let full_name: String; let archived: Bool? }
+        // Claude's cloud works with github.com.
+        guard isConfigured, !isEnterprise else { return [] }
+        let token = hasToken ? await loadToken() : nil
+        if hasToken && token == nil { return nil }
+        let path = token == nil ? "/users/\(login)/repos" : "/user/repos"
+        guard let url = URL(string: apiBase + path + "?per_page=100&sort=pushed"),
+              let reply = try? await send(request(url, token: token)),
+              let list = try? JSONDecoder().decode([Repo].self, from: reply.0) else { return nil }
+        return list.filter { $0.archived != true }.map(\.full_name)
+    }
+
     // MARK: HTTP
 
     private func request(_ url: URL, token: String?) -> URLRequest {

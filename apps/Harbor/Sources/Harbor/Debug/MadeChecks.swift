@@ -114,7 +114,7 @@ extension SnapshotRenderer {
         check("words on top of each other are sent back to be put right", maker.shown?.name == "Tide Again")
         let kept = made.all.count
         maker.show(nil)
-        for (ask, says) in [("signed out", "sign in"), ("too old", "claude update"), ("nonsense", "not a drawing")] {
+        for (ask, says) in [("signed out", "Sign in"), ("too old", "claude update"), ("nonsense", "not a drawing")] {
             await run(ask)
             check("\(ask): \(maker.problem ?? "nothing said")", maker.problem?.contains(says) == true && made.all.count == kept && maker.ask == ask)
         }

@@ -36,6 +36,12 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.21
+1. If Claude Code's sign-in has run out, a task in Agents says so: **Sign In…** opens Terminal and your browser, **Try Again** asks the same thing again. This sign-in is separate from the Claude app's.
+2. In the Agents panel, click the folder: under **In Claude's Cloud** choose a GitHub repository (your own are listed when the GitHub widget is connected; **Other Repository…** takes any). Type a task and press **Open in Claude**. claude.ai/code opens with both filled in: choose the environment and send it.
+3. Choosing a folder again runs tasks on this Mac.
+4. On a glass dock, open a panel over desktop icons: their names no longer show through.
+
 ## LagoonDock 1.20
 1. Settings › Style Maker. Pick a widget, describe a style ("A candle that burns down while I work") and press **Make It**. It takes a minute or two with your own Claude Code.
 2. The three sizes show at the top. **Use It** puts it on every widget of that kind. It is also in the widget's right-click menu under Style, and in Settings › Widgets.

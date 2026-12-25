@@ -158,7 +158,8 @@ struct DockLook: Equatable {
 struct PanelSkin: Equatable {
     var theme: HarborThemeID
     var hex: String?
-    /// v1.13: set on glass docks: how much of the colour covers the glass, so text stays readable.
+    /// v1.13: set on glass docks: how much of the colour covers the glass. High, because
+    /// the names of files on the desktop must not mix with the panel's own text.
     var cover: Double?
 
     var background: Color { hex.map { Color(hex: $0) } ?? HarborTheme.panelBackground(theme) }
@@ -209,7 +210,7 @@ extension DockConfig {
             let light = glassIsLight
             var hex = light ? "#F3F6F9" : "#171B21"
             if glass == .tinted { hex = PaletteMaker.readable(RGB(hex: glassSurface), dark: !light, ratio: 8).hex }
-            return PanelSkin(theme: light ? .clearGlass : .darkGlass, hex: hex, cover: 0.62)
+            return PanelSkin(theme: light ? .clearGlass : .darkGlass, hex: hex, cover: 0.88)
         case .tinted:
             let light = lightBackdrop ?? false
             let mix = RGB.mix(RGB(hex: tintHex), RGB(hex: tintHex2.isEmpty ? tintHex : tintHex2))

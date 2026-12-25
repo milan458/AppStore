@@ -135,6 +135,9 @@ struct StyleMakerPage: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orange)
             }
             .font(.callout)
+            if problem == StyleMaker.signInProblem {
+                Button("Sign In…") { center.signIn(.claude) }
+            }
         }
         HStack {
             Text("Takes a minute or two and counts towards your own Claude plan.").font(.caption).foregroundStyle(.secondary)
