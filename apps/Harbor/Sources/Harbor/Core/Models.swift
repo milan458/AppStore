@@ -463,6 +463,11 @@ struct AppSettings: Codable, Equatable {
     var spiderHex = SpiderLook.colors[0].1
     /// Off, it stays in its bubble.
     var spiderComesOut = true
+    // v1.23
+    /// It also comes out for Claude chats LagoonDock did not start.
+    var spiderTellsChats = true
+    /// Reads the Claude app's notifications, which is how it hears from chats in the cloud.
+    var readsClaudeNotices = false
 
     init() {}
 
@@ -470,7 +475,7 @@ struct AppSettings: Codable, Equatable {
         case onboardingDone, docksHidden, hotkeysEnabled, clickFrontmostAppHides, previewHoverDelay
         case previewCurrentSpaceOnly, previewSize, confirmBeforeApplyingPreset, restartDockQuietly
         case previewLayout, previewCompactThreshold, previewSort, previewShowMinimized, previewShowHiddenApps
-        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarInk, spiderComesOut
+        case previewExcludedBundleIDs, widgetHoverPanels, widgetHoverDelay, toolbarOpen, toolbarHidden, hiddenFromCapture, waterEffect, menuBarInk, spiderComesOut, spiderTellsChats, readsClaudeNotices
         // The spider moved to the dock in 1.19, so the menu bar starts again from the plain symbol.
         case menuBarIcon = "menuBarSymbol", spiderHex = "menuBarHex"
     }
@@ -503,6 +508,8 @@ struct AppSettings: Codable, Equatable {
         menuBarInk = c.value(.menuBarInk, d.menuBarInk)
         spiderHex = c.value(.spiderHex, d.spiderHex)
         spiderComesOut = c.value(.spiderComesOut, d.spiderComesOut)
+        spiderTellsChats = c.value(.spiderTellsChats, d.spiderTellsChats)
+        readsClaudeNotices = c.value(.readsClaudeNotices, d.readsClaudeNotices)
     }
 }
 

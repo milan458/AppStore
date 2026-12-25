@@ -36,6 +36,17 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.23
+Claude chats LagoonDock did not start.
+1. Open the Agents panel and press **Turn On** beside "Hear from your cloud chats too". Allow Accessibility if macOS asks.
+2. Keep the Claude app open, with its notifications on in System Settings › Notifications (Banners or Alerts) and no Focus on.
+3. Start a cloud chat in the Claude app, look at something else and wait for it to finish. When the Claude app's notification shows, the spider should come out with a tick and go home. The Agents tile says what it was, and the panel lists it under "From your chats".
+4. Press **Open** while the notification is still on screen: it should open that chat. Later, it opens the Claude app.
+5. Start Claude Code in Terminal and give it something that needs permission: within about 10 seconds the spider stops with a "!". Click the spider: it brings Terminal to the front.
+6. Settings › Widgets › Agents has a switch for each: the spider's news, and cloud chats.
+
+Not known until tried on a real Mac: the exact words the Claude app uses (they decide between "!" and a tick), and whether claude.ai in a browser shows notifications at all.
+
 ## LagoonDock 1.22
 1. The Agents panel is only as tall as its content. Open and close a task, or start one: the panel grows and shrinks with it, up to its old full height, and then the list scrolls.
 2. Pulled out onto the desktop, its top edge stays where it is while it changes.

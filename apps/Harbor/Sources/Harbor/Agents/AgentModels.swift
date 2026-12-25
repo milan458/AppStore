@@ -125,7 +125,8 @@ enum AgentEvent: Equatable {
 
 /// A session LagoonDock did not start, as `claude agents --json` lists it.
 struct OtherSession: Identifiable, Equatable {
-    enum State: Equatable { case working, waiting, idle }
+    /// `over`: a background session whose program has ended.
+    enum State: Equatable { case working, waiting, idle, over }
     let id: String
     let name: String
     let folder: String
@@ -148,6 +149,10 @@ struct OtherSession: Identifiable, Equatable {
                 state = .waiting
             } else if status == "busy" || phase == "working" {
                 state = .working
+            } else if phase == "stopped" {
+                return nil // You stopped it yourself.
+            } else if entry["pid"] == nil, ["done", "failed"].contains(phase) {
+                state = .over
             } else {
                 state = .idle
             }

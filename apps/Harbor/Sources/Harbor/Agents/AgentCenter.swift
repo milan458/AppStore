@@ -47,6 +47,10 @@ final class AgentCenter: ObservableObject {
     private var poll: Timer?
     private var polling = false
     private var listable = true
+    /// The list from last time, with sessions that are over. nil before the first look.
+    private var lastList: [OtherSession]?
+    /// Looks to leave out: fewer while something is going on, more after a look that failed.
+    private var rest = 0
     private var finding = false
     private var loaded = false
     private let saver = Debouncer(delay: 0.6)
@@ -102,7 +106,7 @@ final class AgentCenter: ObservableObject {
 
     var working: [AgentTask] { tasks.filter { $0.state == .working } }
     var workingCount: Int { working.count + others.filter { $0.state == .working }.count }
-    var waitingCount: Int { questions.count + others.filter { $0.state == .waiting }.count }
+    var waitingCount: Int { questions.count + others.filter { $0.state == .waiting }.count + ChatWatch.shared.asking.count }
     func isWaiting(_ task: AgentTask) -> Bool { questions.contains { $0.task == task.id } }
     func path(_ agent: AgentKind) -> String? { found?.paths[agent] }
 
@@ -112,6 +116,7 @@ final class AgentCenter: ObservableObject {
         guard !finding, again || found == nil else { return }
         finding = true
         listable = true
+        rest = 0
         DispatchQueue.global(qos: .userInitiated).async {
             let result = AgentFinder.find()
             DispatchQueue.main.async {
@@ -450,16 +455,17 @@ final class AgentCenter: ObservableObject {
             find()
             refreshOthers()
             if poll == nil {
-                let timer = Timer(timeInterval: 12, repeats: true) { _ in
-                    MainActor.assumeIsolated { AgentCenter.shared.refreshOthers() }
+                let timer = Timer(timeInterval: 4, repeats: true) { _ in
+                    MainActor.assumeIsolated { AgentCenter.shared.tick() }
                 }
-                timer.tolerance = 3
+                timer.tolerance = 1
                 RunLoop.main.add(timer, forMode: .common)
                 poll = timer
             }
         } else {
             poll?.invalidate()
             poll = nil
+            ChatWatch.shared.stopListening()
         }
     }
 
@@ -467,6 +473,19 @@ final class AgentCenter: ObservableObject {
     func look(_ on: Bool) {
         lookers = max(0, lookers + (on ? 1 : -1))
         if on && unread { unread = false }
+        if on { ChatWatch.shared.markSeen() }
+    }
+
+    /// The panel is open on screen, so news needs no spider.
+    var isLookedAt: Bool { isSeen }
+
+    private func tick() {
+        ChatWatch.shared.listen()
+        if rest > 0 {
+            rest -= 1
+            return
+        }
+        refreshOthers()
     }
 
     func refreshOthers() {
@@ -480,21 +499,33 @@ final class AgentCenter: ObservableObject {
                     let center = AgentCenter.shared
                     center.polling = false
                     guard let list = list else {
-                        center.listable = false // An older Claude Code without the list.
+                        // Busy, being updated, or too old for the list: worth another look later.
+                        center.rest = 7
                         return
                     }
                     let mine = Set(center.tasks.compactMap { $0.state == .working ? $0.session : nil })
-                    let next = list.filter { !mine.contains($0.id) }
+                    let known = Set(center.tasks.compactMap(\.session))
+                    let all = list.filter { !mine.contains($0.id) }
+                    let ended = ChatReader.finished(center.lastList, all).filter { !known.contains($0.id) }
+                    center.lastList = all
+                    let next = all.filter { $0.state != .over }
+                    center.rest = next.contains { $0.state != .idle } ? 0 : 2
                     if next != center.others { center.others = next }
+                    ChatWatch.shared.heard(ended, now: next)
                 }
             }
         }
     }
 
     nonisolated private static func list(_ path: String, _ searchPath: String) -> [OtherSession]? {
+        // Older versions don't know --all.
+        ask(path, searchPath, ["agents", "--json", "--all"]) ?? ask(path, searchPath, ["agents", "--json"])
+    }
+
+    nonisolated private static func ask(_ path: String, _ searchPath: String, _ arguments: [String]) -> [OtherSession]? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = ["agents", "--json"]
+        process.arguments = arguments
         process.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = searchPath

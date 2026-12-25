@@ -150,9 +150,12 @@ jobs:
           swift build -Xswiftc -O > "$RUNNER_TEMP/debug-build.txt" 2>&1 || { grep -A4 "error:" "$RUNNER_TEMP/debug-build.txt" | head -80; exit 1; }
           export HARBOR_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" HARBOR_DATA_DIR="$RUNNER_TEMP/snapshot-data"
           mkdir -p "$HARBOR_SNAPSHOT_DIR"
+          # GitHub's Macs start without Notification Center, which the notice checks need.
+          launchctl enable "gui/$(id -u)/com.apple.notificationcenterui.agent" || true
+          launchctl bootstrap "gui/$(id -u)" /System/Library/LaunchAgents/com.apple.notificationcenterui.plist || true
           "$(swift build --show-bin-path)/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' Support/Info.plist)" > "$HARBOR_SNAPSHOT_DIR/log.txt" 2>&1 &
           pid=$!
-          for i in $(seq 1 300); do kill -0 $pid 2>/dev/null || break; sleep 2; done
+          for i in $(seq 1 360); do kill -0 $pid 2>/dev/null || break; sleep 2; done
           kill $pid 2>/dev/null || true
           sw_vers >> "$HARBOR_SNAPSHOT_DIR/log.txt"
           mv "$HARBOR_SNAPSHOT_DIR/log.txt" "$HARBOR_SNAPSHOT_DIR/log-${{ matrix.part }}.txt"

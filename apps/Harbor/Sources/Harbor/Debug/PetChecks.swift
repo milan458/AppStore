@@ -4,6 +4,33 @@ import SwiftUI
 
 /// Debug builds only: the Agents spider on real docks, on every edge of the display.
 extension SnapshotRenderer {
+    /// A real notification, all the way from Notification Center to the spider.
+    private static func noticeChecks(_ check: (String, Bool) -> Void) async {
+        let chats = ChatWatch.shared, pet = AgentPet.shared
+        guard WindowAX.isTrusted, NSRunningApplication.runningApplications(withBundleIdentifier: NoticeReader.host).first != nil else {
+            print("dock-check info notices: no Notification Center here, not checked")
+            return
+        }
+        HarborStore.shared.state.settings.readsClaudeNotices = true
+        chats.debugAnyApp = true
+        chats.listen()
+        await wait(0.5)
+        let post = Process()
+        post.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        post.arguments = ["-e", "display notification \"The pull request is ready\" with title \"Tidy the checkout page\""]
+        try? post.run()
+        check("notices: a notification on screen is heard", await until(8) { chats.news.first?.title == "Tidy the checkout page" && chats.news.first?.text == "The pull request is ready" })
+        check("notices: and brings out the spider", await until(6) { pet.isOut })
+        await wait(1)
+        await shootScreen("chat-3-notice")
+        check("notices: heard once", chats.news.count == 1)
+        chats.debugAnyApp = false
+        HarborStore.shared.state.settings.readsClaudeNotices = false
+        chats.listen()
+        _ = await until(14) { !pet.isOut }
+        chats.clear()
+    }
+
     static func petChecks(_ check: (String, Bool) -> Void, _ base: DockConfig, _ screen: NSScreen) async {
         let store = HarborStore.shared, pet = AgentPet.shared, center = AgentCenter.shared
         let mouse = DockManager.debugMouse
@@ -120,6 +147,31 @@ extension SnapshotRenderer {
         check("spider: and the dock is dry", await until(6) { dry(controller) && pet.debugWalk == nil })
         await shootScreen("pet-6-home")
         _ = await finish(film, within: 30)
+
+        // v1.23: chats LagoonDock did not start.
+        let chats = ChatWatch.shared
+        chats.clear()
+        let chat = OtherSession(id: "x", name: "docs-site", folder: "/tmp", state: .waiting, waitingFor: "permission prompt", pid: nil, attach: nil)
+        center.showSample(tasks: [], questions: [], others: [chat], open: nil)
+        check("chats: the spider comes out when one asks", await until(10) { pet.isOut && pet.debugWalk?.act == .asking })
+        await wait(0.8)
+        await shootScreen("chat-1-asks")
+        center.showSample(tasks: [], questions: [], others: [], open: nil)
+        check("chats: and goes home once it is answered", await until(14) { !pet.isOut })
+        chats.noticed(ChatReader.claude, ["Fix the login test", "Finished the task"], nil)
+        check("chats: comes out for news from the cloud", await until(11) { pet.isOut && pet.debugWalk?.act == .done })
+        await wait(0.6)
+        await shootScreen("chat-2-done")
+        check("chats: goes home and leaves the news", await until(14) { !pet.isOut } && chats.unseen.count == 1)
+        await wait(1)
+        check("chats: and stays there", !pet.isOut)
+        store.state.settings.spiderTellsChats = false
+        chats.noticed(ChatReader.claude, ["Another", "Claude needs your permission"], nil)
+        await wait(2.5)
+        check("chats: stays home when switched off", !pet.isOut)
+        chats.clear()
+        store.state.settings.spiderTellsChats = true
+        await noticeChecks(check)
 
         // The Agents panel is as tall as what is in it, and stays on the dock while that changes.
         let agentsTile = dock.items[3].id.uuidString

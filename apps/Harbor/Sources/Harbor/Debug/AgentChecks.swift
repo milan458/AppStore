@@ -11,7 +11,10 @@ extension SnapshotRenderer {
     def out(o): print(json.dumps(o), flush=True)
     a = sys.argv
     if a[1:2] == ["agents"]:
-        out([{"pid": 1, "cwd": "/tmp/site", "kind": "interactive", "startedAt": 1, "sessionId": "other-1", "name": "site-b3", "status": "waiting", "waitingFor": "permission prompt"}])
+        flag = os.path.join(os.path.dirname(os.path.abspath(a[0])), "chat-status")
+        status = open(flag).read() if os.path.exists(flag) else "waiting"
+        if status == "broken": sys.exit(1)
+        out([{"pid": 1, "cwd": "/tmp/site", "kind": "interactive", "startedAt": 1, "sessionId": "other-1", "name": "site-b3", "status": status, "waitingFor": "permission prompt"}])
         sys.exit(0)
     prompt = sys.stdin.read()
     sid = a[a.index("--resume") + 1] if "--resume" in a else "11111111-2222-3333-4444-555555555555"
@@ -219,6 +222,34 @@ extension SnapshotRenderer {
         // Sessions started elsewhere
         center.refreshOthers()
         check("lists other sessions that need you", await until { center.others.first?.state == .waiting && center.others.first?.folderName == "site" })
+        // v1.23: what those chats do next.
+        let chats = ChatWatch.shared
+        func now(_ status: String) { try? status.write(to: bin.appendingPathComponent("chat-status"), atomically: true, encoding: .utf8) }
+        func looked(_ test: @escaping () -> Bool) async -> Bool {
+            for _ in 0..<12 {
+                center.refreshOthers()
+                if await until(1, test) { return true }
+            }
+            return false
+        }
+        chats.clear()
+        now("busy")
+        check("chats: sees one working", await looked { center.others.first?.state == .working } && chats.news.isEmpty)
+        now("broken")
+        center.refreshOthers()
+        await wait(1)
+        now("idle")
+        check("chats: a failed look doesn't end the looking", await looked { center.others.first?.state == .idle })
+        check("chats: tells when one finishes", chats.news.first?.title == "site-b3" && chats.wantsCheer)
+        now("busy")
+        check("chats: forgets it once you are back there", await looked { center.others.first?.state == .working } && chats.news.isEmpty)
+        chats.noticed("Messages", ["claude.ai", "hello"], nil)
+        check("chats: other apps' notifications are left alone", chats.news.isEmpty)
+        chats.noticed(ChatReader.claude, ["Fix the login test", "Claude needs your permission to push"], nil)
+        check("chats: a cloud chat's question counts", center.waitingCount == 1 && chats.asking.count == 1)
+        chats.markSeen()
+        check("chats: until you have seen it", center.waitingCount == 0 && chats.news.count == 1)
+        chats.clear()
 
         for task in center.tasks { center.remove(task.id) }
         check("spider: rests at the end", await until { spider.mood == .resting })
@@ -276,6 +307,21 @@ extension SnapshotRenderer {
         await agentShot("done", .darkGlass)
         await agentShot("done", .clearGlass)
         await agentTiles("done")
+        // v1.23: news from other chats.
+        let chats = ChatWatch.shared
+        let cloud = [ChatNews(kind: .asks, title: "Fix the login test", text: "Claude needs your permission to push the branch", date: ago(1), app: ChatReader.claude),
+                     ChatNews(kind: .news, title: "Add a dark mode", text: "Finished. The pull request is ready to look at.", date: ago(9), app: ChatReader.claude)]
+        HarborStore.shared.state.settings.readsClaudeNotices = true
+        chats.showSample(cloud)
+        center.showSample(tasks: [], questions: [], others: elsewhere, open: nil)
+        await agentShot("chats", .darkGlass)
+        await agentShot("chats", .clearGlass)
+        center.showSample(tasks: [], questions: [], others: [], open: nil)
+        await agentTiles("chats-ask")
+        chats.showSample([cloud[1]])
+        await agentTiles("chats-done")
+        chats.clear()
+        HarborStore.shared.state.settings.readsClaudeNotices = false
         // v1.21: a sign-in that ran out, and a task for the cloud.
         var lapsed = AgentTask(agent: .claude, mode: .ask, prompt: "Find all of my repos", folder: "/Users/you/Projects/dev", session: "d")
         lapsed.state = .failed
@@ -296,7 +342,7 @@ extension SnapshotRenderer {
         await agentShot("missing", .darkGlass)
         await agentTiles("idle")
         for dark in [false, true] {
-            await shoot("agents-settings-\(dark ? "dark" : "light")", Form { AgentsSettings() }.formStyle(.grouped).frame(width: 620, height: 640),
+            await shoot("agents-settings-\(dark ? "dark" : "light")", Form { AgentsSettings() }.formStyle(.grouped).frame(width: 620, height: 1080),
                         look: NSAppearance(named: dark ? .darkAqua : .aqua))
         }
         center.folder = ""

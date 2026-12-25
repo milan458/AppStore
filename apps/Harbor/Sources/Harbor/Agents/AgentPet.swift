@@ -90,6 +90,10 @@ final class AgentPet: ObservableObject {
 
     private var workingIDs: Set<UUID> = []
     private var questions = 0
+    /// Chats LagoonDock did not start that need an answer.
+    private var chats = 0
+    private var asks: Int { questions + chats }
+    private var cheers: Bool { HarborStore.shared.settings.spiderTellsChats && ChatWatch.shared.wantsCheer }
     private var wakeAt: Date?
 
     private var panel: PetPanel?
@@ -121,6 +125,14 @@ final class AgentPet: ObservableObject {
         AgentCenter.shared.$tasks.combineLatest(AgentCenter.shared.$questions)
             .sink { [weak self] tasks, questions in self?.follow(tasks, questions.count) }
             .store(in: &cancellables)
+        AgentCenter.shared.$others.combineLatest(ChatWatch.shared.$news, HarborStore.shared.$state.map(\.settings.spiderTellsChats).removeDuplicates())
+            .sink { [weak self] others, _, tells in
+                // The published value changes just after this is called.
+                DispatchQueue.main.async {
+                    self?.chats = tells ? others.filter { $0.state == .waiting }.count + ChatWatch.shared.asking.count : 0
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private func follow(_ tasks: [AgentTask], _ questions: Int) {
@@ -132,7 +144,7 @@ final class AgentPet: ObservableObject {
 
     private var want: PetWalk.Want {
         guard allowed else { return .rest }
-        return questions > 0 ? .ask : (workingIDs.isEmpty ? .rest : .work)
+        return asks > 0 ? .ask : (workingIDs.isEmpty && !cheers ? .rest : .work)
     }
 
     /// With Reduce Motion it stays in its bubble too.
@@ -215,7 +227,7 @@ final class AgentPet: ObservableObject {
         guard let place = measure() else { return }
         let side = AgentsTile.figureSide(item.item.widgetSize, tile: controller.model.metrics.tile)
         walk = PetWalk(home: place.home, range: place.range, size: PetBubble.fit * PetBubble.cell(side) / cell)
-        walk?.count = max(questions, workingIDs.count)
+        walk?.count = max(asks, workingIDs.count)
         rings = []
         shown = nil
         let panel = self.panel ?? makePanel()
@@ -277,6 +289,11 @@ final class AgentPet: ObservableObject {
         #if DEBUG
         debugClicks += 1
         #endif
+        // With one chat asking, straight to it.
+        if questions == 0, chats == 1 {
+            if let session = AgentCenter.shared.others.first(where: { $0.state == .waiting }) { return AgentCenter.shared.show(session) }
+            if let item = ChatWatch.shared.asking.first { return ChatWatch.shared.open(item) }
+        }
         _ = dock?.openWidget(.agents)
     }
 
@@ -297,7 +314,11 @@ final class AgentPet: ObservableObject {
         let dt = dt * CGFloat(HarborMotion.speed)
         w.home = place.home
         w.range = place.range
-        w.count = questions > 0 ? questions : workingIDs.count
+        w.count = asks > 0 ? asks : workingIDs.count
+        if cheers, w.act == .working, !w.isJumping, w.t > 0.5 {
+            w.celebrate = true
+            ChatWatch.shared.cheered()
+        }
         if let dock = dock, isCovered(dock) { dryOff() }
         water?.advance(dt)
         let pool = water, size = cell

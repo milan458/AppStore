@@ -29,6 +29,7 @@ private struct WorkingRing: View {
 struct AgentsTile: View {
     let ctx: TileContext
     @ObservedObject private var center = AgentCenter.shared
+    @ObservedObject private var chats = ChatWatch.shared
     @ObservedObject private var pet = AgentPet.shared
 
     /// The bubble's room on the tile. The spider on the dock starts from the same place.
@@ -62,7 +63,7 @@ struct AgentsTile: View {
         return light > 0.55 ? Color.black.opacity(0.85) : Color.white
     }
 
-    private var unread: Bool { !ctx.isPreview && center.unread && waiting == 0 }
+    private var unread: Bool { !ctx.isPreview && (center.unread || !chats.unseen.isEmpty) && waiting == 0 }
     private var mode: PetBubble.Mode {
         if ctx.isPreview { return .asleep }
         if pet.isOut { return .empty }
@@ -106,6 +107,8 @@ struct AgentsTile: View {
         VStack(alignment: .leading, spacing: 1) {
             if let session = center.others.first(where: { $0.state == .waiting }), center.questions.isEmpty, !ctx.isPreview {
                 line("Claude asks you", session.name.isEmpty ? session.folderName : session.name)
+            } else if let item = chats.asking.first ?? (current == nil ? chats.unseen.first : nil), center.questions.isEmpty, !ctx.isPreview {
+                line(item.title, item.text)
             } else if let task = current {
                 if let question = center.questions.first(where: { $0.task == task.id }) {
                     line("\(task.agent.title) asks", "To \(question.wants)")
@@ -135,6 +138,8 @@ struct AgentsTile: View {
 
 struct AgentsDetail: View {
     @ObservedObject private var center = AgentCenter.shared
+    @ObservedObject private var chats = ChatWatch.shared
+    @ObservedObject private var store = HarborStore.shared
     @FocusState private var typing: Bool
     /// How tall the two parts would like to be.
     @State private var top: CGFloat = 0
@@ -151,7 +156,11 @@ struct AgentsDetail: View {
                 WidgetHeader(kind: .agents) {
                     Menu {
                         Toggle("Notify Me", isOn: $center.notify)
-                        Button("Clear Finished Tasks") { center.clearFinished() }
+                        Button("Clear Finished Tasks") {
+                            center.clearFinished()
+                            chats.clear()
+                        }
+                        Button("Open Cloud Chats") { chats.openCloud() }
                         Button("Look for Claude and Codex Again") { center.find(again: true) }
                         Divider()
                         Button("Agent Settings…") {
@@ -186,8 +195,9 @@ struct AgentsDetail: View {
                     ForEach(center.tasks) { task in
                         AgentTaskRow(task: task, waiting: center.isWaiting(task), open: center.open == task.id)
                     }
+                    news
                     others
-                    if center.tasks.isEmpty && center.others.isEmpty {
+                    if center.tasks.isEmpty && center.others.isEmpty && chats.news.isEmpty {
                         Text("Tasks you start show up here. You can watch them, answer their questions and reply, without opening Terminal.")
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -322,6 +332,48 @@ struct AgentsDetail: View {
     // MARK: Other sessions
 
     @ViewBuilder
+    private var news: some View {
+        if !chats.news.isEmpty {
+            Text("From your chats").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+            ForEach(chats.news) { item in
+                HStack(spacing: 8) {
+                    Image(systemName: item.kind == .asks ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(item.kind == .asks ? HarborTheme.accentWarn : HarborTheme.accentWater)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        if !item.text.isEmpty { Text(item.text).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2) }
+                    }
+                    Spacer(minLength: 0)
+                    Text(item.date, style: .time).font(.system(size: 10)).foregroundStyle(.secondary)
+                    Button("Open") { chats.open(item) }.controlSize(.small)
+                    Button { chats.remove(item.id) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }
+                        .buttonStyle(.plain).foregroundStyle(.secondary).help("Remove").accessibilityLabel("Remove")
+                }
+                .rowCard()
+            }
+        }
+        if !store.state.settings.readsClaudeNotices {
+            HStack(spacing: 8) {
+                Image(systemName: "cloud").font(.system(size: 12)).foregroundStyle(HarborTheme.accentWater)
+                Text("Hear from your cloud chats too").font(.system(size: 12, weight: .medium))
+                Spacer(minLength: 0)
+                Button("Turn On") { chats.turnOnNotices() }.controlSize(.small)
+            }
+            .help("The spider comes out when the Claude app shows a notification. Needs the Accessibility permission.")
+            .rowCard()
+        } else if !WindowAX.isTrusted {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(HarborTheme.accentWarn)
+                Text("Cloud chats need the Accessibility permission").font(.system(size: 12, weight: .medium)).lineLimit(2)
+                Spacer(minLength: 0)
+                Button("Allow…") { chats.turnOnNotices() }.controlSize(.small)
+            }
+            .rowCard()
+        }
+    }
+
+    @ViewBuilder
     private var others: some View {
         if !center.others.isEmpty {
             Text("Also open on this Mac").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 4)
@@ -345,7 +397,7 @@ struct AgentsDetail: View {
         switch session.state {
         case .waiting: return session.waitingFor.isEmpty ? "needs you" : "needs you: \(session.waitingFor)"
         case .working: return "working"
-        case .idle: return "ready for you"
+        case .idle, .over: return "ready for you"
         }
     }
 }
@@ -626,8 +678,24 @@ struct AgentsSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onAppear { center.find() }
+        Section("Your Other Claude Chats") {
+            Toggle("The spider tells you when a chat asks or finishes", isOn: $store.state.settings.spiderTellsChats)
+            Text("Chats in Claude Code on this Mac are found by themselves.").font(.caption).foregroundStyle(.secondary)
+            Toggle("Hear from cloud chats", isOn: Binding(get: { store.state.settings.readsClaudeNotices }, set: { on in
+                if on { ChatWatch.shared.turnOnNotices() } else { store.state.settings.readsClaudeNotices = false }
+            }))
+            if store.state.settings.readsClaudeNotices && !WindowAX.isTrusted {
+                HStack {
+                    Label("Needs the Accessibility permission", systemImage: "exclamationmark.triangle").foregroundStyle(HarborTheme.accentWarn)
+                    Spacer()
+                    Button("Allow…") { PermissionCenter.shared.request(.accessibility) }.controlSize(.small)
+                }
+            }
+            Text("LagoonDock notices the notifications the Claude app shows on this Mac. Keep the Claude app open and its notifications on in System Settings, shown as banners or alerts. A Focus that hides them hides them here too. LagoonDock looks only at notifications from Claude, and at a browser's to see if they are from claude.ai. What it reads stays on this Mac.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
         Section("In Claude's Cloud") {
-            Text("In the panel, choose a GitHub repository instead of a folder. LagoonDock opens claude.ai/code with the repository and your task filled in; you choose the environment and send it there. Follow it there or in the Claude app: it isn't listed in the panel.")
+            Text("In the panel, choose a GitHub repository instead of a folder. LagoonDock opens claude.ai/code with the repository and your task filled in; you choose the environment and send it there. Follow it there or in the Claude app. With “Hear from cloud chats” on, the spider tells you when the Claude app does.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         Section("New Tasks") {
