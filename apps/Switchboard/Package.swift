@@ -13,6 +13,7 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("ApplicationServices")
             ]
-        )
+        ),
+        .testTarget(name: "SwitchboardTests", dependencies: ["Switchboard"], path: "Tests/SwitchboardTests")
     ]
 )

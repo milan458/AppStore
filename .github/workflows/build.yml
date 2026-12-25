@@ -78,8 +78,18 @@ jobs:
           ./scripts/bundle-app.sh "${{ matrix.app }}" 2>&1 | tee -a build.log
         continue-on-error: true
 
+      # Optional per-app tests: apps/<app>/ci-check.sh. Apps without that file skip this.
+      - name: App checks
+        id: checks
+        if: steps.bundle.outcome == 'success' && hashFiles(format('apps/{0}/ci-check.sh', matrix.app)) != ''
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          bash "apps/${{ matrix.app }}/ci-check.sh" 2>&1 | tee -a build.log
+        continue-on-error: true
+
       - name: Publish prerelease
-        if: steps.bundle.outcome == 'success'
+        if: steps.bundle.outcome == 'success' && steps.checks.outcome != 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -94,7 +104,7 @@ jobs:
         if: always()
         run: |
           status="FAILED"
-          [ "${{ steps.build.outcome }}" == "success" ] && [ "${{ steps.bundle.outcome }}" == "success" ] && status="PASSED"
+          [ "${{ steps.build.outcome }}" == "success" ] && [ "${{ steps.bundle.outcome }}" == "success" ] && [ "${{ steps.checks.outcome }}" != "failure" ] && status="PASSED"
           {
             echo "# ${{ matrix.app }}${{ needs.plan.outputs.suffix }}: $status"
             echo "branch: ${GITHUB_REF#refs/heads/}"
