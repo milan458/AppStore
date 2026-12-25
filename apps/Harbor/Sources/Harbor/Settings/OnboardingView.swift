@@ -9,15 +9,9 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.45, blue: 0.95), Color(red: 0.1, green: 0.22, blue: 0.6)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 72, height: 72)
-                    Image(systemName: "dock.rectangle")
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
+                    .frame(width: 90, height: 90)
                 Text("Welcome to LagoonDock").font(.system(size: 26, weight: .bold))
                 Text("Extra docks, live widgets and instant macOS Dock presets.\nEach feature asks only for what it needs, and you can skip any of these.")
                     .multilineTextAlignment(.center)
