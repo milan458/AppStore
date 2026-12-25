@@ -124,6 +124,27 @@ enum Importer {
         return .success(urls.map { ImportedItem(url: $0, title: "") })
     }
 
+    /// v1.2: Kindle's "My Clippings.txt" or a Readwise CSV. nil when the file is neither.
+    static func highlightSources(_ data: Data) -> [HighlightSource]? {
+        // Bookmark exports can be huge; the first lines are enough to tell.
+        let start = String(decoding: data.prefix(20_000), as: UTF8.self)
+        if HighlightImport.looksLikeKindle(start) {
+            return HighlightImport.parseKindle(String(decoding: data, as: UTF8.self))
+        }
+        let firstLine = start.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n").first ?? ""
+        if let header = csvRows(firstLine).first, HighlightImport.looksLikeReadwise(header: header) {
+            return HighlightImport.parseReadwise(rows: csvRows(String(decoding: data, as: UTF8.self)))
+        }
+        return nil
+    }
+
+    /// v1.2: the whole library of a Dogear JSON backup, for highlights, sessions and rules.
+    static func dogearBackup(_ data: Data) -> Library? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if obj["formatVersion"] != nil, obj["bookmarks"] != nil { return try? JSONDecoder().decode(Library.self, from: data) }
+        return nil
+    }
+
     // MARK: Safari
 
     static func parseSafariPlist(_ data: Data) -> Result<[ImportedItem], ImportError> {

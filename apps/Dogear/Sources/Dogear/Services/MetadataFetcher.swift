@@ -29,6 +29,17 @@ enum HTTP {
 enum MetadataFetcher {
     static func fetch(_ url: URL) async -> PageMetadata? {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
+        // v1.2: don't download a whole PDF to learn that it has no web page title; the archive reads it.
+        if url.pathExtension.lowercased() == "pdf" {
+            var head = URLRequest(url: url)
+            head.httpMethod = "HEAD"
+            if let (_, r) = try? await HTTP.session.data(for: head), r.mimeType?.lowercased() == "application/pdf" {
+                var meta = PageMetadata()
+                meta.title = url.lastPathComponent.removingPercentEncoding
+                meta.iconURL = defaultIcon(url)
+                return meta
+            }
+        }
         var request = URLRequest(url: url)
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         do {

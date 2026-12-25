@@ -28,6 +28,12 @@ enum Prefs {
     static let readerWidth = "reader.width"
     static let hardwareID = "deviceHardwareID"
     static let lastPrune = "sync.lastPrune"
+    // v1.2
+    static let rediscoverPicks = "rediscover.picks"
+    static let rediscoverNotify = "rediscover.notify"
+    static let watchNotify = "watch.notify"
+    static let listenSpeed = "listen.speed"
+    static let listenVoicePrefix = "listen.voice."
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -48,6 +54,9 @@ enum Prefs {
             readerTheme: "auto",
             readerFont: "serif",
             readerWidth: 680.0,
+            rediscoverNotify: false,
+            watchNotify: true,
+            listenSpeed: 1.0,
         ])
     }
 }

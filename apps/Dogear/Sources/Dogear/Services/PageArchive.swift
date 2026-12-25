@@ -15,9 +15,12 @@ struct ArticleContent: Codable {
     var wordCount: Int
     var sourceURL: String
     var extractedAt: Date
+    /// v1.2: the text comes from a PDF (`page.pdf` next to this file); `html` is empty.
+    var isPDF = false
+    var pageCount = 0
 
     enum CodingKeys: String, CodingKey {
-        case title, byline, siteName, html, text, excerpt, wordCount, sourceURL, extractedAt
+        case title, byline, siteName, html, text, excerpt, wordCount, sourceURL, extractedAt, isPDF, pageCount
     }
 
     init(title: String, byline: String, siteName: String, html: String, text: String, excerpt: String,
@@ -44,6 +47,8 @@ struct ArticleContent: Codable {
         wordCount = c.value(.wordCount, 0)
         sourceURL = c.value(.sourceURL, "")
         extractedAt = c.value(.extractedAt, Date())
+        isPDF = c.value(.isPDF, false)
+        pageCount = c.value(.pageCount, 0)
     }
 
     var readingMinutes: Int { max(1, Int((Double(wordCount) / 230.0).rounded())) }
@@ -73,8 +78,7 @@ final class PageArchive: ObservableObject {
 
     init() {
         let fm = FileManager.default
-        baseURL = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("com.inertiaprojects.dogear/Archive", isDirectory: true)
+        baseURL = DataFolder.base.appendingPathComponent("Archive", isDirectory: true)
         try? fm.createDirectory(at: baseURL, withIntermediateDirectories: true)
     }
 
@@ -84,6 +88,11 @@ final class PageArchive: ObservableObject {
     func webArchiveURL(_ id: UUID) -> URL { folder(id).appendingPathComponent("page.webarchive") }
     func articleURL(_ id: UUID) -> URL { folder(id).appendingPathComponent("article.json") }
 
+    func pdfURL(_ id: UUID) -> URL { folder(id).appendingPathComponent("page.pdf") }
+
+    func hasPDF(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: pdfURL(id).path) }
+    /// v1.2: a saved web page or PDF.
+    func hasSavedCopy(_ id: UUID) -> Bool { hasWebArchive(id) || hasPDF(id) }
     func hasWebArchive(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: webArchiveURL(id).path) }
     func hasArticle(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: articleURL(id).path) }
     func isBusy(_ id: UUID) -> Bool { inProgress.contains(id) || queue.contains { $0.id == id } }
@@ -111,23 +120,27 @@ final class PageArchive: ObservableObject {
         guard force || enabled else { return }
         let store = AppState.shared.store
         for id in ids {
-            guard let b = store.bookmark(id), b.isLive, let u = b.urlValue,
-                  let s = u.scheme?.lowercased(), s == "http" || s == "https" else { continue }
+            guard let b = store.bookmark(id), b.isLive, let u = b.urlValue, PageArchive.canArchive(u) else { continue }
             if queue.contains(where: { $0.id == id }) || inProgress.contains(id) { continue }
-            if !force && hasWebArchive(id) { continue }
+            if !force && hasSavedCopy(id) { continue }
             queue.append((id, u, true))
         }
         queued = queue.count
         pump()
     }
 
+    static func canArchive(_ u: URL) -> Bool {
+        let s = u.scheme?.lowercased() ?? ""
+        return s == "http" || s == "https" || (u.isFileURL && PDFText.looksLikePDF(u))
+    }
+
     /// Reader view: returns the cached article, or captures the page now (and keeps a web archive when archiving is on).
     func loadArticle(_ id: UUID, refresh: Bool = false, completion: @escaping (ArticleContent?) -> Void) {
-        if !refresh, let a = article(id) {
+        if !refresh, let a = article(id), !a.isPDF || hasPDF(id) {
             completion(a)
             return
         }
-        guard let b = AppState.shared.store.bookmark(id), let u = b.urlValue else {
+        guard let b = AppState.shared.store.bookmark(id), let u = b.urlValue, PageArchive.canArchive(u) else {
             completion(nil)
             return
         }
@@ -149,13 +162,96 @@ final class PageArchive: ObservableObject {
         let item = queue.removeFirst()
         queued = queue.count
         inProgress.insert(item.id)
+        if PDFText.looksLikePDF(item.url) {
+            savePDF(item)
+        } else {
+            capturePage(item)
+        }
+    }
+
+    private func capturePage(_ item: (id: UUID, url: URL, keepWebArchive: Bool)) {
         let capturer = PageCapturer()
         capturer.capture(item.url, wantsWebArchive: item.keepWebArchive) { [weak self] result in
             MainActor.assumeIsolated {
-                self?.finish(item.id, item.url, result)
+                if result.isPDF {
+                    self?.savePDF(item) // the address didn't say so, the server did
+                } else {
+                    self?.finish(item.id, item.url, result)
+                }
                 _ = capturer // keep alive until done
             }
         }
+    }
+
+    // MARK: PDFs (v1.2)
+
+    static let maxPDFSize = 200_000_000
+
+    private func savePDF(_ item: (id: UUID, url: URL, keepWebArchive: Bool)) {
+        let target = pdfURL(item.id)
+        Task { @MainActor in
+            let r = await PageArchive.fetchPDF(item.url, to: target)
+            switch r {
+            case .notPDF where !item.url.isFileURL && PDFText.looksLikePDF(item.url):
+                self.capturePage(item) // ".pdf" in the address, but a web page (GitHub, viewers)
+            case .notPDF, .failed:
+                self.finish(item.id, item.url, PageCapturer.Result(error: "This PDF couldn’t be read."))
+            case .saved(let x):
+                let words = x.text.split { $0.isWhitespace }.count
+                var a = ArticleContent(title: x.title, byline: x.author, siteName: "", html: "", text: x.text, excerpt: "",
+                                       wordCount: words, sourceURL: item.url.absoluteString, extractedAt: Date())
+                a.isPDF = true
+                a.pageCount = x.pages
+                try? FileManager.default.removeItem(at: self.webArchiveURL(item.id))
+                // The file name is only a stand-in for a title.
+                let store = AppState.shared.store
+                let fileName = item.url.lastPathComponent
+                if x.title.count > 3, let b = store.bookmark(item.id), b.title.isEmpty || b.title == fileName || b.title + ".pdf" == fileName {
+                    store.update(item.id) { $0.title = x.title }
+                }
+                self.finish(item.id, item.url, PageCapturer.Result(article: a))
+            }
+        }
+    }
+
+    enum PDFResult {
+        case saved(PDFText.Extracted)
+        case notPDF
+        case failed
+    }
+
+    nonisolated static func fetchPDF(_ url: URL, to target: URL) async -> PDFResult {
+        let fm = FileManager.default
+        let source: URL
+        var temporary: URL?
+        if url.isFileURL {
+            source = url
+        } else {
+            var r = URLRequest(url: url)
+            r.setValue("application/pdf,*/*;q=0.8", forHTTPHeaderField: "Accept")
+            guard let (file, response) = try? await HTTP.session.download(for: r) else { return .failed }
+            temporary = file
+            source = file
+            if let code = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(code) {
+                try? fm.removeItem(at: file)
+                return .failed
+            }
+        }
+        defer { if let t = temporary { try? fm.removeItem(at: t) } }
+        guard let size = (try? fm.attributesOfItem(atPath: source.path))?[.size] as? Int, size <= maxPDFSize else { return .failed }
+        guard let x = PDFText.extract(url: source) else { return .notPDF }
+        do {
+            try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // Copy next to the old file first, so a full disk never costs the copy that is already there.
+            let new = target.deletingLastPathComponent().appendingPathComponent("new.pdf")
+            try? fm.removeItem(at: new)
+            try fm.copyItem(at: source, to: new)
+            if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }
+            try fm.moveItem(at: new, to: target)
+        } catch {
+            return .failed
+        }
+        return .saved(x)
     }
 
     private func finish(_ id: UUID, _ url: URL, _ result: PageCapturer.Result) {
@@ -167,7 +263,8 @@ final class PageArchive: ObservableObject {
         if let data = result.webArchive {
             try? data.write(to: webArchiveURL(id), options: .atomic)
         }
-        if var a = result.article, !a.text.isEmpty {
+        if var a = result.article, !a.text.isEmpty || a.isPDF {
+            if !a.isPDF { try? fm.removeItem(at: pdfURL(id)) } // the address used to be a PDF
             a.sourceURL = url.absoluteString
             if let data = try? JSONEncoder().encode(a) {
                 try? data.write(to: articleURL(id), options: .atomic)
@@ -231,6 +328,8 @@ final class PageCapturer: NSObject, WKNavigationDelegate {
         var webArchive: Data?
         var article: ArticleContent?
         var error: String?
+        /// v1.2: the server sent a PDF; it is downloaded as a file instead.
+        var isPDF = false
     }
 
     private var webView: WKWebView?
@@ -264,6 +363,13 @@ final class PageCapturer: NSObject, WKNavigationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: work)
     }
 
+    nonisolated func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                             decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        let isPDF = navigationResponse.isForMainFrame && navigationResponse.response.mimeType?.lowercased() == "application/pdf"
+        decisionHandler(isPDF ? .cancel : .allow)
+        if isPDF { MainActor.assumeIsolated { self.stopForPDF() } }
+    }
+
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         MainActor.assumeIsolated {
             // Give client-side rendering a moment.
@@ -287,6 +393,15 @@ final class PageCapturer: NSObject, WKNavigationDelegate {
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
         let message = error.localizedDescription
         MainActor.assumeIsolated { self.fail(message) }
+    }
+
+    private func stopForPDF() {
+        guard !finished else { return }
+        finished = true
+        timeoutWork?.cancel()
+        let c = completion
+        cleanUp()
+        c?(Result(isPDF: true))
     }
 
     private func fail(_ message: String) {

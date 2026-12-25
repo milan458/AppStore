@@ -31,6 +31,22 @@ struct ImportSummary {
     var collectionsCreated = 0
 }
 
+enum DataFolder {
+    /// `~/Library/Application Support/com.inertiaprojects.dogear`. The tests point DOGEAR_DATA_DIR somewhere else.
+    static let base: URL = {
+        let fm = FileManager.default
+        let url: URL
+        if let dir = ProcessInfo.processInfo.environment["DOGEAR_DATA_DIR"], !dir.isEmpty {
+            url = URL(fileURLWithPath: dir, isDirectory: true)
+        } else {
+            url = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                .appendingPathComponent("com.inertiaprojects.dogear", isDirectory: true)
+        }
+        try? fm.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }()
+}
+
 @MainActor
 final class LibraryStore: ObservableObject {
     @Published private(set) var library = Library()
@@ -77,12 +93,14 @@ final class LibraryStore: ObservableObject {
     private var saveWorkItem: DispatchWorkItem?
     private let fileURL: URL
 
-    init() {
-        let fm = FileManager.default
-        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("com.inertiaprojects.dogear", isDirectory: true)
-        try? fm.createDirectory(at: base, withIntermediateDirectories: true)
-        fileURL = base.appendingPathComponent("library.json")
+    /// v1.2, in list order / newest first.
+    private(set) var rules: [FilingRule] = []
+    private(set) var sessions: [TabSession] = []
+    /// Links just saved without a title: rules about the title run once it arrives.
+    private var awaitingTitle: Set<UUID> = []
+
+    init(folder: URL = DataFolder.base) {
+        fileURL = folder.appendingPathComponent("library.json")
         load()
     }
 
@@ -105,7 +123,14 @@ final class LibraryStore: ObservableObject {
                     try? FileManager.default.copyItem(at: fileURL, to: backup)
                 }
                 library.formatVersion = Library.currentFormatVersion
+            } else if library.schemaMinor < Library.currentSchemaMinor {
+                // v1.1 → v1.2 only adds things, but an older Dogear would drop them again: keep the old file once.
+                let backup = fileURL.deletingLastPathComponent().appendingPathComponent("library-v1.1-backup.json")
+                if !FileManager.default.fileExists(atPath: backup.path) {
+                    try? FileManager.default.copyItem(at: fileURL, to: backup)
+                }
             }
+            library.schemaMinor = max(library.schemaMinor, Library.currentSchemaMinor)
         } catch {
             // Keep a copy of the unreadable file instead of overwriting it.
             let backup = fileURL.deletingLastPathComponent()
@@ -222,6 +247,9 @@ final class LibraryStore: ObservableObject {
         highlightsByBookmark = byBookmark
         liveHighlights = liveHL.sorted { $0.createdAt > $1.createdAt }
 
+        rules = library.rules.filter { !$0.deleted }.sorted { ($0.sortIndex, $0.createdAt) < ($1.sortIndex, $1.createdAt) }
+        sessions = library.sessions.filter { !$0.deleted }.sorted { $0.createdAt > $1.createdAt }
+
         filters = library.filters.filter { !$0.deleted }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -337,6 +365,12 @@ final class LibraryStore: ObservableObject {
         case .highlights:
             let ids = Set(liveHighlights.map { $0.bookmarkID })
             return live.filter { ids.contains($0.id) }
+        case .rediscover:
+            return Rediscover.shared.current(in: self)
+        case .changes:
+            return live.filter { PageWatcher.shared.isWatched($0.id) }
+        case .sessions:
+            return []
         case .collection(let id):
             let ids = descendantIDs(of: id)
             return live.filter { b in
@@ -467,8 +501,9 @@ final class LibraryStore: ObservableObject {
         if !allowDuplicate, let dupe = existing(urlKey: URLNormalizer.key(url)) {
             return (dupe, false)
         }
-        let b = Bookmark(url: url, title: title, summary: summary, note: note, tags: cleanTags(tags),
+        var b = Bookmark(url: url, title: title, summary: summary, note: note, tags: cleanTags(tags),
                          collectionID: collectionID, isPinned: pinned, isReadLater: readLater)
+        applyRulesOnSave(&b)
         library.bookmarks.append(b)
         registerUndoAdd([b])
         commit()
@@ -486,7 +521,8 @@ final class LibraryStore: ObservableObject {
             let k = URLNormalizer.key(u)
             if keys.contains(k) { continue }
             keys.insert(k)
-            let b = Bookmark(url: u, tags: cleanTags(tags), collectionID: collectionID, isReadLater: readLater)
+            var b = Bookmark(url: u, tags: cleanTags(tags), collectionID: collectionID, isReadLater: readLater)
+            applyRulesOnSave(&b)
             library.bookmarks.append(b)
             added.append(b)
         }
@@ -604,7 +640,10 @@ final class LibraryStore: ObservableObject {
             touched = true
         }
         if touched { commit() }
-        for id in ids { PageArchive.shared.remove(id) }
+        for id in ids {
+            PageArchive.shared.remove(id)
+            PageWatcher.shared.stop(id)
+        }
     }
 
     func emptyTrash() {
@@ -636,6 +675,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func applyMetadata(_ id: UUID, _ meta: PageMetadata) {
+        let runRules = awaitingTitle.remove(id) != nil
         update(id) { b in
             let t = b.title.trimmingCharacters(in: .whitespacesAndNewlines)
             if let title = meta.title, !title.isEmpty, t.isEmpty || t == b.url || t == b.host {
@@ -646,7 +686,97 @@ final class LibraryStore: ObservableObject {
             if let icon = meta.iconURL, !icon.isEmpty { b.faviconURL = icon }
             if let site = meta.siteName, !site.isEmpty { b.siteName = site }
             b.metadataFetchedAt = Date()
+            if runRules, let c = self.ruleChange(for: b, .titleArrived) { c.apply(to: &b) }
         }
+    }
+
+    // MARK: Filing rules (v1.2)
+
+    private func ruleChange(for b: Bookmark, _ moment: RuleEngine.Moment) -> RuleChange? {
+        RuleEngine.change(for: b, rules: rules, moment: moment) { self.collectionByID[$0] != nil }
+    }
+
+    private func applyRulesOnSave(_ b: inout Bookmark) {
+        if rules.isEmpty { return }
+        if b.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { awaitingTitle.insert(b.id) }
+        if let c = ruleChange(for: b, .saving) { c.apply(to: &b) }
+    }
+
+    /// What "Run on Existing Bookmarks" would change. Nothing is changed yet.
+    func previewRules(moveFiled: Bool, only rule: UUID? = nil) -> [RuleChange] {
+        let list = rule == nil ? rules : rules.filter { $0.id == rule }
+        return live.compactMap { b in
+            RuleEngine.change(for: b, rules: list, moment: .existing(moveFiled: moveFiled)) { self.collectionByID[$0] != nil }
+        }
+    }
+
+    /// One undo step for all of them.
+    func applyRuleChanges(_ changes: [RuleChange]) {
+        var byID: [UUID: RuleChange] = [:]
+        for c in changes { byID[c.id] = c }
+        updateMany(changes.map { $0.id }, undo: "Run Rules") { b in byID[b.id]?.apply(to: &b) }
+    }
+
+    /// Adds the rule, or replaces the one with the same id.
+    func saveRule(_ rule: FilingRule) {
+        var r = rule
+        r.tags = cleanTags(r.tags)
+        r.modifiedAt = Date()
+        if let i = library.rules.firstIndex(where: { $0.id == r.id }) {
+            library.rules[i] = r
+        } else {
+            r.sortIndex = (rules.map { $0.sortIndex }.max() ?? 0) + 1
+            library.rules.append(r)
+        }
+        commit()
+    }
+
+    func deleteRule(_ id: UUID) {
+        guard let i = library.rules.firstIndex(where: { $0.id == id }) else { return }
+        library.rules[i].deleted = true
+        library.rules[i].modifiedAt = Date()
+        commit()
+    }
+
+    func moveRules(from source: IndexSet, to destination: Int) {
+        var list = rules
+        list.move(fromOffsets: source, toOffset: destination)
+        let now = Date()
+        for (n, r) in list.enumerated() {
+            guard let i = library.rules.firstIndex(where: { $0.id == r.id }), library.rules[i].sortIndex != Double(n) else { continue }
+            library.rules[i].sortIndex = Double(n)
+            library.rules[i].modifiedAt = now
+        }
+        commit()
+    }
+
+    // MARK: Rediscover (v1.2)
+
+    /// Hides links from Rediscover until `date`.
+    func postponeResurfacing(_ ids: [UUID], until date: Date) {
+        updateMany(ids) { $0.resurfaceAfter = date }
+    }
+
+    // MARK: Tab sessions (v1.2)
+
+    func addSession(_ s: TabSession) {
+        library.sessions.append(s)
+        commit()
+    }
+
+    func renameSession(_ id: UUID, _ name: String) {
+        guard let i = library.sessions.firstIndex(where: { $0.id == id }) else { return }
+        library.sessions[i].name = name
+        library.sessions[i].modifiedAt = Date()
+        commit()
+    }
+
+    func deleteSession(_ id: UUID) {
+        guard let i = library.sessions.firstIndex(where: { $0.id == id }) else { return }
+        library.sessions[i].deleted = true
+        library.sessions[i].windows = []
+        library.sessions[i].modifiedAt = Date()
+        commit()
     }
 
     func setLinkStatus(_ id: UUID, _ status: LinkStatus) {
@@ -905,6 +1035,158 @@ final class LibraryStore: ObservableObject {
         commit()
         if !newIDs.isEmpty { onNeedsMetadata?(newIDs) }
         return summary
+    }
+
+    /// v1.2: highlights from Kindle or Readwise. A source goes to the bookmark with its link or title when there is
+    /// one, otherwise it gets a bookmark in `collectionName`. Importing the same file again adds nothing, and
+    /// highlights deleted in Dogear don't come back.
+    func importHighlights(_ sources: [HighlightSource], collectionName: String) -> HighlightImportSummary {
+        var summary = HighlightImportSummary()
+        var byKey: [String: UUID] = [:]
+        var byTitle: [String: UUID] = [:]
+        for b in live {
+            byKey[urlKey(b.url)] = b.id
+            let t = HighlightImport.squash(b.title)
+            if t.count > 3 { byTitle[t] = b.id }
+        }
+        var known: [UUID: Set<String>] = [:]
+        for h in library.highlights where !h.deleted { known[h.bookmarkID, default: []].insert(HighlightImport.squash(h.text)) }
+        var usedIDs = Set(library.highlights.map { $0.id })
+        var target: UUID?
+        var needMetadata: [UUID] = []
+
+        for s in sources {
+            let id: UUID
+            if let found = byKey[urlKey(s.bookmarkURL)] ?? byTitle[HighlightImport.squash(s.title)] {
+                id = found
+            } else {
+                if target == nil {
+                    if let c = collections.first(where: { $0.parentID == nil && $0.name == collectionName }) {
+                        target = c.id
+                    } else {
+                        let c = BookmarkCollection(name: collectionName, symbol: "books.vertical", color: .brown,
+                                                   sortIndex: (collections.map { $0.sortIndex }.max() ?? 0) + 1)
+                        library.collections.append(c)
+                        target = c.id
+                    }
+                }
+                var b = Bookmark(url: s.bookmarkURL, title: s.title, summary: s.author.isEmpty ? "" : "By " + s.author,
+                                 tags: cleanTags(s.tags), collectionID: target,
+                                 createdAt: s.highlights.compactMap { $0.createdAt }.min() ?? Date())
+                // The same ID on every Mac, unless that bookmark was already deleted for good.
+                let stable = StableHash.uuid("bookmark|" + s.key)
+                if let i = bookmarkIndex[stable] {
+                    if !library.bookmarks[i].deleted {
+                        let before = library.bookmarks[i]
+                        library.bookmarks[i].trashedAt = nil
+                        library.bookmarks[i].stampChanges(from: before, at: Date())
+                        library.bookmarks[i].modifiedAt = Date()
+                        b = library.bookmarks[i]
+                    } else {
+                        library.bookmarks.append(b)
+                    }
+                } else {
+                    b.id = stable
+                    library.bookmarks.append(b)
+                }
+                id = b.id
+                byKey[urlKey(b.url)] = id
+                bookmarkIndex[id] = bookmarkIndex[id] ?? (library.bookmarks.count - 1)
+                summary.newBookmarks += 1
+                if !b.isBook { needMetadata.append(id) }
+            }
+            var added = 0
+            for h in s.highlights {
+                let squashed = HighlightImport.squash(h.text)
+                let hid = StableHash.uuid("highlight|" + s.key + "|" + squashed)
+                if known[id]?.contains(squashed) == true || usedIDs.contains(hid) { summary.skipped += 1; continue }
+                var new = Highlight(bookmarkID: id, text: h.text, prefix: "", suffix: "", color: h.color, note: h.note)
+                new.id = hid
+                new.location = h.location.isEmpty ? nil : h.location
+                if let d = h.createdAt { new.createdAt = d }
+                library.highlights.append(new)
+                known[id, default: []].insert(squashed)
+                usedIDs.insert(hid)
+                added += 1
+            }
+            summary.highlights += added
+            if added > 0 { summary.sources += 1 }
+        }
+        commit()
+        if !needMetadata.isEmpty { onNeedsMetadata?(needMetadata) }
+        return summary
+    }
+
+    struct RestoredExtras: Equatable {
+        var highlights = 0
+        var sessions = 0
+        var rules = 0
+    }
+
+    /// v1.2: the parts of a Dogear JSON backup that `importItems` doesn't cover. Call it after `importItems`, which
+    /// gives the backup's bookmarks new IDs: highlights find theirs again through the link.
+    func restoreExtras(from backup: Library) -> RestoredExtras {
+        var out = RestoredExtras()
+        var target: [UUID: UUID] = [:]
+        var byKey: [String: UUID] = [:]
+        for b in live { byKey[urlKey(b.url)] = b.id }
+        for b in backup.bookmarks where b.isLive { target[b.id] = byKey[urlKey(b.url)] }
+
+        var known: [UUID: Set<String>] = [:]
+        for h in library.highlights where !h.deleted { known[h.bookmarkID, default: []].insert(HighlightImport.squash(h.text)) }
+        var usedIDs = Set(library.highlights.map { $0.id })
+        let now = Date()
+        for h in backup.highlights where !h.deleted {
+            guard let id = target[h.bookmarkID] else { continue }
+            let squashed = HighlightImport.squash(h.text)
+            if known[id]?.contains(squashed) == true { continue }
+            var new = h
+            // A deleted highlight can't be revived under its old ID (deletions are final), so it gets a new one.
+            if usedIDs.contains(new.id) { new.id = UUID() }
+            new.bookmarkID = id
+            new.modifiedAt = now
+            library.highlights.append(new)
+            usedIDs.insert(new.id)
+            known[id, default: []].insert(squashed)
+            out.highlights += 1
+        }
+
+        for s in backup.sessions where !s.deleted {
+            if sessions.contains(where: { $0.id == s.id || ($0.name == s.name && $0.windows == s.windows) }) { continue }
+            var new = s
+            if library.sessions.contains(where: { $0.id == s.id }) { new.id = UUID() }
+            new.modifiedAt = now
+            library.sessions.append(new)
+            out.sessions += 1
+        }
+
+        var names: [UUID: BookmarkCollection] = [:]
+        for c in backup.collections where !c.deleted { names[c.id] = c }
+        for r in backup.rules where !r.deleted {
+            var new = r
+            if let c = r.collectionID, collectionByID[c] == nil {
+                var path: [String] = []
+                var current = names[c]
+                while let x = current, path.count < 32 {
+                    path.insert(x.name, at: 0)
+                    current = x.parentID.flatMap { names[$0] }
+                }
+                let wanted = path.joined(separator: " › ")
+                new.collectionID = flatCollections.first { e in
+                    let p = collectionPath(e.collection.id)
+                    return !wanted.isEmpty && (p == wanted || p.hasSuffix(" › " + wanted))
+                }?.collection.id
+            }
+            if !new.hasAction { continue }
+            if rules.contains(where: { $0.id == r.id || ($0.conditions.map { [$0.field.rawValue, $0.op.rawValue, $0.value] } == new.conditions.map { [$0.field.rawValue, $0.op.rawValue, $0.value] }
+                && $0.collectionID == new.collectionID && $0.tags == new.tags && $0.markReadLater == new.markReadLater) }) { continue }
+            if library.rules.contains(where: { $0.id == r.id }) { new.id = UUID() }
+            new.modifiedAt = now
+            library.rules.append(new)
+            out.rules += 1
+        }
+        if out != RestoredExtras() { commit() }
+        return out
     }
 
     // MARK: Highlights (v1.1)

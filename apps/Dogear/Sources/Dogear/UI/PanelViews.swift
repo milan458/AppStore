@@ -295,6 +295,9 @@ struct MenuBarView: View {
             }
 
             currentTabCard
+            Button { app.saveSession() } label: { Label("Save All Tabs as Session…", systemImage: "macwindow.on.rectangle") }
+                .buttonStyle(.borderless)
+                .font(.callout)
 
             TextField("Search", text: $query)
                 .textFieldStyle(.roundedBorder)

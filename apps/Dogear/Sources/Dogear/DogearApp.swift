@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) {
         MainActor.assumeIsolated {
             AppState.shared.sync.poll(force: false)
+            AppState.shared.refreshWeekly()
         }
     }
 
@@ -94,7 +95,10 @@ struct DogearCommands: Commands {
                 .keyboardShortcut("v", modifiers: [.command, .shift])
             Button("New Collection…") { AppState.shared.ui.collectionEditor = CollectionEditorRequest(id: nil, parentID: nil) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+            Button("Add PDF…") { AppState.shared.choosePDFs() }
             Divider()
+            Button("Save Browser Tabs as Session…") { AppState.shared.saveSession() }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
             Button("Save Current Browser Tab") { AppState.shared.quickSaveFromBrowser() }
             Button("Open Launcher") { AppState.shared.toggleLauncher() }
                 .keyboardShortcut("k", modifiers: .command)
@@ -117,6 +121,8 @@ struct DogearCommands: Commands {
                 .keyboardShortcut("l", modifiers: [.command, .shift])
             Button("Open in Reader") { AppState.shared.openReaderSelection() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
+            Button("Listen") { AppState.shared.listenSelection() }
+                .keyboardShortcut("l", modifiers: [.command, .option])
             Button("Refresh Preview") { AppState.shared.refreshMetadataSelection() }
                 .keyboardShortcut("r", modifiers: .command)
             Divider()

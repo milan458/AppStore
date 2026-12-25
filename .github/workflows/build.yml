@@ -75,6 +75,8 @@ jobs:
         id: test
         if: steps.build.outcome == 'success' && hashFiles(format('apps/{0}/Tests/**', matrix.app)) != ''
         working-directory: apps/${{ matrix.app }}
+        env: # "[shots]" in the commit message: tests may put UI pictures in $SHOTS; they go to ci-results too.
+          SHOTS: ${{ contains(github.event.head_commit.message, '[shots]') && format('{0}/shots', github.workspace) || '' }}
         run: |
           set -o pipefail
           swift test 2>&1 | tee -a ../../build.log
@@ -126,6 +128,7 @@ jobs:
               || { mkdir -p /tmp/res && cd /tmp/res && git init -q -b ci-results && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" && cd -; }
             mkdir -p /tmp/res/results
             cp report.md "/tmp/res/results/${{ matrix.app }}${{ needs.plan.outputs.suffix }}.md"
+            [ -d shots ] && mkdir -p "/tmp/res/shots/${{ matrix.app }}" && cp shots/*.png "/tmp/res/shots/${{ matrix.app }}/" || true
             cd /tmp/res
             git add -A && git commit -qm "ci: ${{ matrix.app }}${{ needs.plan.outputs.suffix }} $status ${GITHUB_SHA::7}" || true
             if git push -q origin ci-results; then cd - >/dev/null; break; fi

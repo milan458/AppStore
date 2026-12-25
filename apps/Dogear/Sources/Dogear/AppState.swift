@@ -10,7 +10,12 @@ struct CollectionEditorRequest: Identifiable {
 extension CollectionEditorRequest: Equatable {}
 
 enum SettingsTab: String, Hashable {
-    case general, shortcuts, sync, reading, importExport, library
+    case general, shortcuts, automation, sync, reading, importExport, library
+}
+
+/// v1.2: the "What changed" sheet for a watched page.
+struct ChangesRequest: Identifiable {
+    var id: UUID
 }
 
 /// UI state of the main window.
@@ -34,6 +39,10 @@ final class UIState: ObservableObject {
     @Published var filterEditor: SavedFilter?
     @Published var renamingTag: String?
     @Published var showSearchHelp = false
+    /// v1.2
+    @Published var showSaveSession = false
+    @Published var ruleEditor: FilingRule?
+    @Published var showingChanges: ChangesRequest?
     @Published var settingsTab: SettingsTab = .general
     /// v1.1: set when the window has no SwiftUI-bridged toolbar; the content header then shows its own controls.
     @Published var toolbarMissing = false
@@ -90,6 +99,16 @@ final class AppState: ObservableObject {
         store.onChanged = {
             SpotlightIndexer.shared.scheduleUpdate()
         }
+        // v1.2
+        Notifier.shared.start()
+        PageWatcher.shared.start(store: store)
+        refreshWeekly()
+        let hourly = Timer(timeInterval: 3600, repeats: true) { _ in
+            Task { @MainActor in AppState.shared.refreshWeekly() }
+        }
+        hourly.tolerance = 300
+        RunLoop.main.add(hourly, forMode: .common)
+
         sync.restart()
         metadata.enqueue(store.bookmarksNeedingMetadata())
         let keepArchives = Set(store.library.bookmarks.filter { !$0.deleted }.map { $0.id })
@@ -114,11 +133,25 @@ final class AppState: ObservableObject {
         registerHotKeys()
         applyDockPolicy()
 
-        if UserDefaults.standard.bool(forKey: Prefs.didOnboard) {
-            showMain()
-        } else {
-            showOnboarding()
+        // v1.2: links that started Dogear arrive before it is ready; a silent save shouldn't open the window.
+        let waiting = pendingURLs
+        pendingURLs = []
+        let onlySaves = !waiting.isEmpty && waiting.allSatisfy {
+            if case .save(let s)? = DeepLink($0) { return s.silent }
+            return false
         }
+        if !UserDefaults.standard.bool(forKey: Prefs.didOnboard) {
+            showOnboarding()
+        } else if !onlySaves {
+            showMain()
+        }
+        for u in waiting { handleURLScheme(u) }
+    }
+
+    private var pendingURLs: [URL] = []
+
+    func refreshWeekly() {
+        Rediscover.shared.refresh(store: store)
     }
 
     func registerHotKeys() {
@@ -195,11 +228,19 @@ final class AppState: ObservableObject {
 
     /// v1.1 reader window.
     func openReader(_ id: UUID, mode: ReaderModel.Mode = .reader, highlight: UUID? = nil) {
+        guard let b = store.bookmark(id) else { return }
+        if b.isBook { showHighlights(of: b); return }
+        // v1.2: reading it here counts as opening it (Rediscover looks for links that never were).
+        store.markOpened([id])
         ReaderWindows.shared.open(id, mode: mode, highlight: highlight)
     }
 
     func openReaderSelection() {
         if let id = ui.selection.first, ui.selection.count == 1 { openReader(id) }
+    }
+
+    func listenSelection() {
+        if let id = ui.selection.first, ui.selection.count == 1, let b = store.bookmark(id) { Listener.shared.listen(to: b) }
     }
 
     func showSettings(tab: SettingsTab? = nil) {
@@ -293,27 +334,109 @@ final class AppState: ObservableObject {
     }
 
     func handleURLScheme(_ url: URL) {
-        guard url.scheme?.lowercased() == "dogear" else { return }
-        let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        var params: [String: String] = [:]
-        for item in comps?.queryItems ?? [] { params[item.name.lowercased()] = item.value ?? "" }
-        let action = (url.host ?? "").lowercased()
-        switch action {
-        case "add", "save":
-            let link = params["url"] ?? ""
-            let title = params["title"] ?? ""
-            if params["silent"] == "1", let u = URLNormalizer.normalizedInput(link) {
-                let tags = (params["tags"] ?? "").split(separator: ",").map { String($0) }
-                let r = store.add(url: u, title: title, tags: tags, readLater: params["later"] == "1")
-                Toast.show(r.isNew ? "Saved to Dogear" : "Already in Dogear")
+        if !started { pendingURLs.append(url); return }
+        guard let link = DeepLink(url) else { return }
+        switch link {
+        case .save(let s):
+            if s.silent, let u = URLNormalizer.normalizedInput(s.url) {
+                let r = store.add(url: u, title: s.title, tags: s.tags, readLater: s.readLater)
+                Toast.show(savedMessage(r.bookmark, isNew: r.isNew))
             } else {
-                quickSave.show(url: link, title: title, source: "Link", problem: nil)
+                quickSave.show(url: s.url, title: s.title, source: "Link", problem: nil)
             }
-        case "search", "find":
-            launcher.show(query: params["q"] ?? "")
-        default:
+        case .search(let q):
+            launcher.show(query: q)
+        case .showCollection(let id):
+            guard store.collection(id) != nil else { missingCollection(); return }
+            ui.searchText = ""
+            ui.sidebar = .collection(id)
+            showMain()
+        case .openCollection(let id):
+            guard let c = store.collection(id) else { missingCollection(); return }
+            let items = store.items(for: .collection(id))
+            if items.isEmpty { Toast.show("“\(c.name)” has no links", symbol: "tray"); return }
+            openAll(items, from: c.name)
+        case .book(let key):
+            if let b = store.live.first(where: { $0.url == "dogear://book/" + key }) { showHighlights(of: b) } else { showMain() }
+        case .unknown:
             showMain()
         }
+    }
+
+    private func missingCollection() {
+        showMain()
+        Toast.show("That collection no longer exists", symbol: "questionmark.folder.fill")
+    }
+
+    func savedMessage(_ b: Bookmark, isNew: Bool) -> String {
+        if !isNew { return "Already in Dogear" }
+        guard let c = store.collection(b.collectionID) else { return "Saved to Dogear" }
+        return "Saved to \(c.name)"
+    }
+
+    // MARK: v1.2 actions
+
+    /// Opens several links with the usual browser rules, asking first when there are many.
+    func openAll(_ items: [Bookmark], from name: String) {
+        if items.isEmpty || !confirmOpening(items.count, from: name) { return }
+        open(items)
+    }
+
+    func confirmOpening(_ count: Int, from name: String) -> Bool {
+        if count <= DeepLink.confirmOpenAbove { return true }
+        let alert = NSAlert()
+        alert.messageText = "Open \(count) links from “\(name)”?"
+        alert.informativeText = "Each one opens in its own browser tab."
+        alert.addButton(withTitle: "Open \(count) Links")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Imported books have no page: their highlights are what there is to see.
+    func showHighlights(of b: Bookmark) {
+        ui.sidebar = .highlights
+        ui.searchText = b.displayTitle
+        showMain()
+    }
+
+    func saveSession() {
+        showMain()
+        ui.showSaveSession = true
+    }
+
+    func reopen(_ s: TabSession) {
+        let urls = s.tabs.compactMap { URL(string: $0.url) }
+        guard !urls.isEmpty, confirmOpening(urls.count, from: s.name) else { return }
+        // Back in the browser it came from; if that one is gone, the usual browser.
+        BrowserBridge.open(urls, with: NSWorkspace.shared.urlForApplication(withBundleIdentifier: s.browserID))
+    }
+
+    func choosePDFs() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        panel.message = "Dogear keeps its own copy, so it can still be read when the file moves."
+        if panel.runModal() == .OK { addPDFs(panel.urls) }
+    }
+
+    /// PDF files dropped or chosen. Returns how many were PDFs.
+    @discardableResult
+    func addPDFs(_ urls: [URL], collectionID: UUID? = nil, tags: [String] = []) -> Int {
+        let files = urls.filter { $0.isFileURL && PDFText.looksLikePDF($0) }
+        var added: [UUID] = []
+        for f in files {
+            let r = store.add(url: f.absoluteString, title: f.deletingPathExtension().lastPathComponent, tags: tags,
+                              collectionID: collectionID ?? currentCollectionID())
+            if r.isNew { added.append(r.bookmark.id) }
+        }
+        // A file can disappear, so its copy is kept even when web pages aren't archived.
+        PageArchive.shared.enqueue(added, force: true)
+        if !files.isEmpty {
+            Toast.show(added.isEmpty ? "Already in Dogear" : (added.count == 1 ? "Added 1 PDF" : "Added \(added.count) PDFs"))
+        }
+        return files.count
     }
 
     // MARK: Main-window actions
@@ -352,7 +475,24 @@ final class AppState: ObservableObject {
     }
 
     /// Opens links. Without an explicit app, v1.1 browser rules (collection, then tag) pick the browser.
-    func open(_ bookmarks: [Bookmark], with app: URL? = nil, inBackground: Bool = false) {
+    func open(_ all: [Bookmark], with app: URL? = nil, inBackground: Bool = false) {
+        // v1.2: books and files on this Mac aren't web pages.
+        var bookmarks: [Bookmark] = []
+        for b in all {
+            if b.isBook {
+                if all.count == 1 { showHighlights(of: b) }
+            } else if b.isFile, let u = b.urlValue {
+                if FileManager.default.fileExists(atPath: u.path) {
+                    NSWorkspace.shared.open(u)
+                    store.markOpened([b.id])
+                } else {
+                    openReader(b.id)
+                }
+            } else {
+                bookmarks.append(b)
+            }
+        }
+        if bookmarks.isEmpty { return }
         if let app = app {
             BrowserBridge.open(bookmarks.compactMap { $0.urlValue }, with: app, inBackground: inBackground)
         } else {

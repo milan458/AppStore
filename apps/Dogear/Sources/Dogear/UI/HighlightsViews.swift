@@ -70,8 +70,10 @@ struct HighlightGroupView: View {
                     Text(bookmark.host).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Open in Reader") { app.openReader(bookmark.id) }
-                    .buttonStyle(.borderless)
+                if !bookmark.isBook {
+                    Button("Open in Reader") { app.openReader(bookmark.id) }
+                        .buttonStyle(.borderless)
+                }
                 Menu {
                     Button("Copy as Markdown") {
                         BrowserBridge.copyToPasteboard(HighlightExport.markdown(for: [(bookmark, highlights)]))
@@ -103,14 +105,14 @@ struct HighlightGroupView: View {
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(h.createdAt.relativeDescription).font(.caption2).foregroundStyle(.tertiary)
+                        Text([h.placeDescription, h.createdAt.relativeDescription].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.tertiary)
                     }
                 }
                 .padding(.vertical, 2)
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { app.openReader(bookmark.id, highlight: h.id) }
                 .contextMenu {
-                    Button("Show in Reader") { app.openReader(bookmark.id, highlight: h.id) }
+                    if !bookmark.isBook { Button("Show in Reader") { app.openReader(bookmark.id, highlight: h.id) } }
                     Button("Copy Text") { BrowserBridge.copyToPasteboard(h.text) }
                     Menu("Color") {
                         ForEach(HighlightColor.allCases) { c in
@@ -126,6 +128,11 @@ struct HighlightGroupView: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
     }
+}
+
+extension Highlight {
+    /// "Page 3" for PDFs, or where it was in an imported book.
+    var placeDescription: String? { location ?? page.map { "Page \($0 + 1)" } }
 }
 
 enum HighlightRowColor {

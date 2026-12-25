@@ -13,6 +13,9 @@ struct SettingsView: View {
             ShortcutSettings()
                 .tabItem { Label("Capture", systemImage: "keyboard") }
                 .tag(SettingsTab.shortcuts)
+            AutomationSettings()
+                .tabItem { Label("Automation", systemImage: "wand.and.stars") }
+                .tag(SettingsTab.automation)
             SyncSettings()
                 .tabItem { Label("Sync", systemImage: "icloud") }
                 .tag(SettingsTab.sync)
@@ -343,13 +346,16 @@ struct ImportExportSettings: View {
             Section("Import") {
                 ImportPanel()
             }
+            Section("Highlights") {
+                HighlightImportPanel()
+            }
             Section("Export") {
                 ForEach(ExportFormat.allCases) { f in
                     LabeledContent(f.title) {
                         Button("Export…") { export(f) }
                     }
                 }
-                Text("HTML exports keep collections as folders and can be imported by Safari, Chrome, Firefox, Arc, Raindrop and Pinboard. JSON is a full backup that Dogear can re-import.")
+                Text("HTML exports keep collections as folders and can be imported by Safari, Chrome, Firefox, Arc, Raindrop and Pinboard. JSON is a full backup that Dogear can re-import, with highlights, sessions and rules.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -381,6 +387,8 @@ struct ImportPanel: View {
     @State private var result: String?
     @State private var needsFullDiskAccess = false
     @State private var intoNewCollection = true
+    /// The Dogear backup being imported, if the file is one.
+    @State private var backup: Library?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -453,6 +461,15 @@ struct ImportPanel: View {
     }
 
     private func importFile(_ url: URL) {
+        // v1.2: highlight files, and the parts of a Dogear backup besides its bookmarks.
+        let data = try? Data(contentsOf: url)
+        if url.pathExtension.lowercased() != "json", let d = data, let sources = Importer.highlightSources(d) {
+            needsFullDiskAccess = false
+            result = HighlightImportPanel.finish(sources, store: store)
+            return
+        }
+        backup = data.flatMap { Importer.dogearBackup($0) }
+        defer { backup = nil }
         switch Importer.importFile(url) {
         case .success(let items):
             needsFullDiskAccess = false
@@ -469,9 +486,55 @@ struct ImportPanel: View {
             return
         }
         let s = store.importItems(items, into: nil, folderName: intoNewCollection ? "Imported from \(name)" : nil)
+        let extras = backup.map { store.restoreExtras(from: $0) } ?? LibraryStore.RestoredExtras()
         var text = "Imported \(s.added) bookmark\(s.added == 1 ? "" : "s") from \(name)"
         if s.skipped > 0 { text += ", skipped \(s.skipped) already saved or invalid" }
-        result = text + "."
+        text += "."
+        var more: [String] = []
+        if extras.highlights > 0 { more.append("\(extras.highlights) highlight\(extras.highlights == 1 ? "" : "s")") }
+        if extras.sessions > 0 { more.append("\(extras.sessions) session\(extras.sessions == 1 ? "" : "s")") }
+        if extras.rules > 0 { more.append("\(extras.rules) rule\(extras.rules == 1 ? "" : "s")") }
+        if !more.isEmpty { text += " Restored " + more.joined(separator: ", ") + "." }
+        result = text
+    }
+}
+
+/// v1.2: highlights from Kindle and Readwise.
+struct HighlightImportPanel: View {
+    @EnvironmentObject var store: LibraryStore
+    @State private var result: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button("From Kindle or Readwise…") { choose() }
+            Text("Kindle: connect it with a cable and choose “My Clippings.txt” in its documents folder. Readwise: choose the CSV file from its export page. Importing again only adds what is new.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let r = result { Text(r).font(.callout.weight(.medium)) }
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.plainText, .commaSeparatedText]
+        let kindle = URL(fileURLWithPath: "/Volumes/Kindle/documents", isDirectory: true)
+        if FileManager.default.fileExists(atPath: kindle.path) { panel.directoryURL = kindle }
+        panel.message = "Choose “My Clippings.txt” or a Readwise CSV file"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url) else { result = "Couldn’t read \(url.lastPathComponent)."; return }
+        guard let sources = Importer.highlightSources(data) else {
+            result = "\(url.lastPathComponent) is neither a Kindle clippings file nor a Readwise export."
+            return
+        }
+        result = HighlightImportPanel.finish(sources, store: store)
+    }
+
+    static func finish(_ sources: [HighlightSource], store: LibraryStore) -> String {
+        let s = store.importHighlights(sources, collectionName: "Books")
+        if s.highlights == 0 { return s.skipped > 0 ? "All \(s.skipped) highlights are already in Dogear." : "No highlights found in this file." }
+        var t = "Imported \(s.highlights) highlight\(s.highlights == 1 ? "" : "s") from \(s.sources) book\(s.sources == 1 ? "" : "s") or articles"
+        if s.skipped > 0 { t += ", skipped \(s.skipped) already imported" }
+        return t + "."
     }
 }
 
