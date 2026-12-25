@@ -185,7 +185,7 @@ final class PageArchive: ObservableObject {
 
     // MARK: PDFs (v1.2)
 
-    static let maxPDFSize = 200_000_000
+    nonisolated static let maxPDFSize = 200_000_000
 
     private func savePDF(_ item: (id: UUID, url: URL, keepWebArchive: Bool)) {
         let target = pdfURL(item.id)
@@ -365,9 +365,11 @@ final class PageCapturer: NSObject, WKNavigationDelegate {
 
     nonisolated func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                              decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        let isPDF = navigationResponse.isForMainFrame && navigationResponse.response.mimeType?.lowercased() == "application/pdf"
-        decisionHandler(isPDF ? .cancel : .allow)
-        if isPDF { MainActor.assumeIsolated { self.stopForPDF() } }
+        MainActor.assumeIsolated {
+            let isPDF = navigationResponse.isForMainFrame && navigationResponse.response.mimeType?.lowercased() == "application/pdf"
+            decisionHandler(isPDF ? .cancel : .allow)
+            if isPDF { self.stopForPDF() }
+        }
     }
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
