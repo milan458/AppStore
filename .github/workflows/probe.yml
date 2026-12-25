@@ -12,5 +12,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swiftc .github/probe/main.swift -o probe && ./probe
-      - run: base64 -i probe.png | head -c 10 ; sips -Z 900 probe.png --out small.png -s format jpeg -s formatOptions 40 && echo IMG && base64 -i small.png
+      - run: "[ -f probe.png ] || screencapture -x probe.png; sips -Z 900 probe.png --out small.jpg -s format jpeg -s formatOptions 40 > /dev/null; echo IMG; base64 -i small.jpg; echo ENDIMG"
         if: always()
