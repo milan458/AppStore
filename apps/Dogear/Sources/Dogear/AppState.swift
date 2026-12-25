@@ -102,6 +102,9 @@ final class AppState: ObservableObject {
         // v1.2
         Notifier.shared.start()
         PageWatcher.shared.start(store: store)
+        // v1.3
+        BridgeServer.shared.start(store: store)
+        BrowserConnection.refresh()
         refreshWeekly()
         let hourly = Timer(timeInterval: 3600, repeats: true) { _ in
             Task { @MainActor in AppState.shared.refreshWeekly() }
@@ -137,8 +140,11 @@ final class AppState: ObservableObject {
         let waiting = pendingURLs
         pendingURLs = []
         let onlySaves = !waiting.isEmpty && waiting.allSatisfy {
-            if case .save(let s)? = DeepLink($0) { return s.silent }
-            return false
+            switch DeepLink($0) {
+            case .save(let s)?: return s.silent
+            case .wake?: return true
+            default: return false
+            }
         }
         if !UserDefaults.standard.bool(forKey: Prefs.didOnboard) {
             showOnboarding()
@@ -358,6 +364,10 @@ final class AppState: ObservableObject {
             openAll(items, from: c.name)
         case .book(let key):
             if let b = store.live.first(where: { $0.url == "dogear://book/" + key }) { showHighlights(of: b) } else { showMain() }
+        case .wake:
+            BridgeServer.shared.process()
+        case .browserSettings:
+            showSettings(tab: .shortcuts)
         case .unknown:
             showMain()
         }

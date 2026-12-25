@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Called by scripts/bundle-app.sh before the app is signed. Adds what plain SwiftPM can't produce:
 #  1. Contents/PlugIns/DogearShare.appex, the Share menu extension (own sandbox entitlement, signed here).
+#     DogearSafari.appex, the Safari extension, and Contents/Helpers/DogearBridge, the helper for Chrome and its relatives.
 #  2. Contents/Resources/Metadata.appintents, which Shortcuts reads to find Dogear's actions.
 # Usage: bundle-extras.sh <path to Dogear.app>. Honours SIGN_IDENTITY like bundle-app.sh does.
 set -euo pipefail
@@ -11,22 +12,40 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 plist() { /usr/libexec/PlistBuddy -c "$1" "$2"; }
 
-# --- 1. Share extension
-APPEX="$OUT/Contents/PlugIns/DogearShare.appex"
-mkdir -p "$APPEX/Contents/MacOS"
-for arch in arm64 x86_64; do
-  xcrun swiftc -swift-version 5 -O -parse-as-library -application-extension -module-name DogearShare \
-    -target "$arch-apple-macos14.0" -sdk "$SDK" "$HERE"/ShareExtension/*.swift \
-    -Xlinker -e -Xlinker _NSExtensionMain -o "$WORK/DogearShare-$arch"
-done
-lipo -create "$WORK/DogearShare-arm64" "$WORK/DogearShare-x86_64" -output "$APPEX/Contents/MacOS/DogearShare"
-cp "$HERE/ShareExtension/Info.plist" "$APPEX/Contents/Info.plist"
-plist "Set :CFBundleShortVersionString $(plist 'Print :CFBundleShortVersionString' "$OUT/Contents/Info.plist")" "$APPEX/Contents/Info.plist"
-plist "Set :CFBundleVersion $(plist 'Print :CFBundleVersion' "$OUT/Contents/Info.plist")" "$APPEX/Contents/Info.plist"
 RUNTIME=()
 [ -n "${SIGN_IDENTITY:-}" ] && RUNTIME=(--options runtime --timestamp)
-codesign --force ${RUNTIME[@]+"${RUNTIME[@]}"} --sign "${SIGN_IDENTITY:--}" \
-  --entitlements "$HERE/ShareExtension/DogearShare.entitlements" "$APPEX"
+sign() { codesign --force ${RUNTIME[@]+"${RUNTIME[@]}"} --sign "${SIGN_IDENTITY:--}" "$@"; }
+
+# universal <output> <module> <swiftc arguments…>: compiles for both processor types.
+universal() {
+  local out="$1" module="$2"; shift 2
+  for arch in arm64 x86_64; do
+    xcrun swiftc -swift-version 5 -O -module-name "$module" -target "$arch-apple-macos14.0" -sdk "$SDK" "$@" -o "$WORK/$module-$arch"
+  done
+  mkdir -p "$(dirname "$out")"
+  lipo -create "$WORK/$module-arm64" "$WORK/$module-x86_64" -output "$out"
+}
+
+# appex <name> <source folder> <more sources…>: an app extension with the app's version number. Signed by the caller.
+appex() {
+  local name="$1" src="$2" a="$OUT/Contents/PlugIns/$1.appex"; shift 2
+  universal "$a/Contents/MacOS/$name" "$name" -parse-as-library -application-extension "$src"/*.swift "$@" -Xlinker -e -Xlinker _NSExtensionMain
+  cp "$src/Info.plist" "$a/Contents/Info.plist"
+  for k in CFBundleShortVersionString CFBundleVersion; do plist "Set :$k $(plist "Print :$k" "$OUT/Contents/Info.plist")" "$a/Contents/Info.plist"; done
+}
+
+# --- 1. Extensions and the browser helper
+MAILBOX="$HERE/Sources/Dogear/Logic/BridgeMailbox.swift"
+appex DogearShare "$HERE/ShareExtension"
+sign --entitlements "$HERE/ShareExtension/DogearShare.entitlements" "$OUT/Contents/PlugIns/DogearShare.appex"
+
+appex DogearSafari "$HERE/SafariExtension" "$MAILBOX"
+"$HERE/Extension/build.sh" safari "$OUT/Contents/PlugIns/DogearSafari.appex/Contents/Resources"
+sign --entitlements "$HERE/SafariExtension/DogearSafari.entitlements" "$OUT/Contents/PlugIns/DogearSafari.appex"
+
+universal "$OUT/Contents/Helpers/DogearBridge" DogearBridge "$HERE/BrowserHelper/main.swift" "$MAILBOX"
+sign --identifier com.inertiaprojects.dogear.bridge "$OUT/Contents/Helpers/DogearBridge"
+"$HERE/Extension/build.sh" unpacked "$OUT/Contents/Resources/BrowserExtension"
 
 # --- 2. Shortcuts metadata: the step Xcode runs after compiling. The compiler side is a list of constant
 #        values per source file, limited to the App Intents protocols.

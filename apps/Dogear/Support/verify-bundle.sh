@@ -22,8 +22,33 @@ echo "Share extension as macOS sees it:"
 pluginkit -m -v -i com.inertiaprojects.dogear.share | tee /tmp/pk.txt
 grep -q com.inertiaprojects.dogear.share /tmp/pk.txt || { echo "error: macOS did not register the share extension"; exit 1; }
 
+pluginkit -a "$APPDIR/Dogear.app/Contents/PlugIns/DogearSafari.appex" || true
+sleep 2
+echo "Safari extension as macOS sees it:"
+pluginkit -m -v -p com.apple.Safari.web-extension | tee /tmp/pk.txt
+grep -q com.inertiaprojects.dogear.safari /tmp/pk.txt || { echo "error: macOS did not register the Safari extension"; exit 1; }
+
+# Apple's own checker for web extensions, only for its opinion on the manifest.
+CONV="$(mktemp -d)"
+xcrun safari-web-extension-converter "$OUT/Contents/PlugIns/DogearSafari.appex/Contents/Resources" --project-location "$CONV" --app-name Check \
+  --bundle-identifier com.inertiaprojects.check --macos-only --copy-resources --no-open --no-prompt 2>&1 | head -30 || echo "(converter not available)"
+
 open "$APPDIR/Dogear.app"
 sleep 12
 pgrep -x Dogear >/dev/null || { echo "error: Dogear did not stay open"; cat ~/Library/Logs/DiagnosticReports/Dogear* 2>/dev/null | head -60; exit 1; }
 echo "launch check ok"
+
+# The browser helper with the real app, then with the app closed: the helper has to start it.
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+python3 "$HERE/Support/verify-bridge.py" "$APPDIR/Dogear.app"
+
+# Safari's handler can't be run without Safari. A small app with exactly its entitlements and mailbox code can: it shows
+# whether the sandbox lets it reach Dogear, and that it can't read the library itself.
+P="$(mktemp -d)/Probe.app"; mkdir -p "$P/Contents/MacOS"
+cp "$HERE/Support/probe.plist" "$P/Contents/Info.plist"
+mkdir -p "$P/src" && cp "$HERE/Support/probe.swift" "$P/src/main.swift"
+xcrun swiftc -swift-version 5 "$P/src/main.swift" "$HERE/Sources/Dogear/Logic/BridgeMailbox.swift" -o "$P/Contents/MacOS/Probe"
+rm -r "$P/src"
+codesign --force --sign - --entitlements "$HERE/SafariExtension/DogearSafari.entitlements" "$P"
+"$P/Contents/MacOS/Probe" || { echo "error: a sandboxed process can't reach Dogear's mailbox"; exit 1; }
 pkill -x Dogear || true

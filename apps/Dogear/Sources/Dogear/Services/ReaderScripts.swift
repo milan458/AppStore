@@ -224,6 +224,20 @@ window.dogear = (function () {
     while (n < a.length && n < b.length && a.charAt(n) === b.charAt(n)) n++;
     return n;
   }
+  // Text without white space, and where each character was.
+  function squash(t) {
+    var s = '', at = [];
+    for (var i = 0; i < t.length; i++) { var c = t.charAt(i); if (!/\s/.test(c)) { s += c; at.push(i); } }
+    return { s: s, at: at };
+  }
+  // {start, end} of a highlight. Highlights made in a browser or imported can be spaced differently from this text.
+  function locateRange(text, h) {
+    var i = locate(text, h);
+    if (i >= 0) return { start: i, end: i + h.text.length };
+    var hay = squash(text), needle = squash(h.text || '').s;
+    var j = locate(hay.s, { text: needle, prefix: squash(h.prefix || '').s, suffix: squash(h.suffix || '').s });
+    return j < 0 ? null : { start: hay.at[j], end: hay.at[j + needle.length - 1] + 1 };
+  }
   function locate(text, h) {
     if (!h.text) return -1;
     var best = -1, bestScore = -1, i = text.indexOf(h.text);
@@ -263,9 +277,9 @@ window.dogear = (function () {
   }
   function add(h) {
     var text = full(nodes());
-    var at = locate(text, h);
-    if (at < 0) return false;
-    wrap(at, at + h.text.length, h.id, h.color);
+    var at = locateRange(text, h);
+    if (!at) return false;
+    wrap(at.start, at.end, h.id, h.color);
     return true;
   }
   function remove(id) {

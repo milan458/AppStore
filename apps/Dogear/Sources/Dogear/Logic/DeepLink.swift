@@ -18,6 +18,10 @@ enum DeepLink: Equatable {
     case openCollection(UUID)
     /// A book created by a highlight import: `dogear://book/<key>`.
     case book(String)
+    /// v1.3: sent by the browser helper to start Dogear without opening its window.
+    case wake
+    /// v1.3: the browser extension settings.
+    case browserSettings
     case unknown
 
     init?(_ url: URL) {
@@ -42,6 +46,10 @@ enum DeepLink: Equatable {
             } else {
                 self = .unknown
             }
+        case "wake":
+            self = .wake
+        case "browser-settings":
+            self = .browserSettings
         case "book":
             self = path.first.map { .book($0) } ?? .unknown
         default:

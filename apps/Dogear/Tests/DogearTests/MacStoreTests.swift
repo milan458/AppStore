@@ -243,6 +243,69 @@ final class MacStoreTests: XCTestCase {
     }
 }
 
+/// Browser extensions: what the app does with their messages, and the file that lets a browser find the helper.
+@MainActor
+final class MacBridgeTests: XCTestCase {
+    private func ask(_ m: [String: Any], _ s: LibraryStore) throws -> [String: Any] {
+        BridgeServer.handle(try XCTUnwrap(BridgeRequest(m.merging(["v": 1]) { a, _ in a })), store: s)
+    }
+
+    func testSaveUpdateAndHighlight() throws {
+        let s = LibraryStore(folder: TestData.newFolder())
+        let c = s.addCollection(name: "Code")
+        let url = "https://a.com/x"
+        var r = try ask(["action": "save", "url": url, "title": "T", "tags": ["a"], "note": "n", "collectionID": c.id.uuidString], s)
+        XCTAssertEqual(r["isNew"] as? Bool, true)
+        XCTAssertEqual((r["bookmark"] as? [String: Any])?["collection"] as? String, "Code")
+        // The sender didn't know it was saved: nothing may be lost.
+        r = try ask(["action": "save", "url": "http://www.a.com/x/", "title": "Other", "tags": ["b"], "note": "more"], s)
+        XCTAssertEqual(r["isNew"] as? Bool, false)
+        XCTAssertEqual([s.live[0].title, s.live[0].note], ["T", "n\n\nmore"])
+        XCTAssertEqual(s.live[0].tags, ["a", "b"])
+        XCTAssertEqual(s.live[0].collectionID, c.id)
+        _ = try ask(["action": "save", "url": url, "title": "New", "tags": [String](), "note": "", "update": true], s)
+        XCTAssertEqual([s.live[0].title, s.live[0].note], ["New", ""])
+        XCTAssertEqual(s.live[0].tags, [])
+        XCTAssertNil(s.live[0].collectionID)
+        for expected in [true, false] {
+            r = try ask(["action": "highlight", "url": url, "text": "some  words"], s)
+            XCTAssertEqual(r["isNew"] as? Bool, expected)
+        }
+        XCTAssertEqual(s.liveHighlights.count, 1)
+        XCTAssertEqual(s.live.count, 1)
+        _ = try ask(["action": "save", "url": "https://b.com", "collectionID": UUID().uuidString], s)
+        XCTAssertEqual(s.live.count, 2)
+        XCTAssertEqual(((try ask(["action": "status", "url": url], s))["collections"] as? [[String: Any]])?.count, 1)
+    }
+
+    func testServerAnswersFromAnotherThread() async throws {
+        let box = BridgeMailbox(folder: TestData.newFolder().appendingPathComponent("Bridge"))
+        let s = LibraryStore(folder: TestData.newFolder())
+        let server = BridgeServer(mailbox: box)
+        server.start(store: s)
+        let r = await Task.detached { box.send(["v": 1, "action": "save", "url": "https://a.com"], timeout: 10) {}["isNew"] as? Bool }.value
+        server.stop()
+        XCTAssertEqual(r, true)
+        XCTAssertTrue(try String(contentsOf: s.storageURL, encoding: .utf8).contains("a.com"), "on disk before the browser hears it is saved")
+    }
+
+    func testConnectingWritesOneFileAndDisconnectingRemovesIt() throws {
+        let support = TestData.newFolder()
+        let b = ConnectableBrowser.all[0]
+        let helper = URL(fileURLWithPath: "/bin/echo")
+        try BrowserConnection.connect(b, helper: helper, support: support)
+        let f = support.appendingPathComponent("Google/Chrome/NativeMessagingHosts/com.inertiaprojects.dogear.json")
+        let m = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: f)) as? [String: Any])
+        XCTAssertEqual(m["path"] as? String, "/bin/echo")
+        XCTAssertEqual(m["allowed_origins"] as? [String], Bridge.allowedOrigins)
+        XCTAssertTrue(BrowserConnection.connected.contains(b.id))
+        try BrowserConnection.disconnect(b, support: support)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: f.path))
+        XCTAssertFalse(BrowserConnection.connected.contains(b.id))
+        XCTAssertThrowsError(try BrowserConnection.connect(b, helper: URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/1/d/Dogear.app/x"), support: support))
+    }
+}
+
 /// The watcher against a real (local) web server.
 @MainActor
 final class MacWatcherTests: XCTestCase {

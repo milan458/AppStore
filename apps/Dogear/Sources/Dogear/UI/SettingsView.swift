@@ -128,6 +128,7 @@ struct ShortcutSettings: View {
                     Text(r).font(.caption).foregroundStyle(.secondary)
                 }
             }
+            BrowserExtensionSettings()
             Section("Bookmarklet (Firefox and any other browser)") {
                 Text("Drag this into your browser’s bookmarks bar, or create a bookmark with this address. Clicking it sends the current page to Dogear.")
                     .font(.callout)

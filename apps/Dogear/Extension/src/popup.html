@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Save to Dogear</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <p id="saved" class="banner good" hidden><span id="saved-text"></span> <button type="button" class="link" id="reveal">Show in Dogear</button></p>
+    <div id="setup" class="banner warn" hidden>
+      <strong>Dogear isn’t connected</strong>
+      <span id="setup-text"></span>
+      <button type="button" class="link" id="open-app">Open Dogear’s settings</button>
+    </div>
+    <p id="waiting" class="banner warn" hidden></p>
+    <p id="failure" class="banner bad" role="alert" hidden></p>
+    <form id="form">
+      <label for="title">Title</label>
+      <input id="title" type="text" maxlength="500" autocomplete="off">
+      <label for="collection">Collection</label>
+      <select id="collection"><option value="">Unsorted</option></select>
+      <label for="tags">Tags</label>
+      <div>
+        <input id="tags" type="text" maxlength="1800" placeholder="Separated by commas" autocomplete="off">
+        <div id="suggestions" aria-label="Matching tags"></div>
+      </div>
+      <label for="note">Note</label>
+      <textarea id="note" rows="2" maxlength="10000"></textarea>
+      <span></span>
+      <label class="check"><input id="later" type="checkbox"> Read later</label>
+      <span></span>
+      <div class="buttons"><button id="save" type="submit" disabled>Save</button></div>
+    </form>
+    <p id="result" role="status" hidden></p>
+    <p id="unsupported" hidden>Only web pages can be saved to Dogear.</p>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

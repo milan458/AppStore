@@ -45,6 +45,8 @@ final class MacScreenTests: XCTestCase {
         let settings = SettingsView().environmentObject(app).environmentObject(store).environmentObject(app.ui)
             .environmentObject(app.sync).environmentObject(app.checker)
         try await shoot(window(settings, NSSize(width: 640, height: 520)), out.appendingPathComponent("settings.png"))
+        app.ui.settingsTab = .shortcuts
+        try await shoot(window(settings, NSSize(width: 640, height: 900)), out.appendingPathComponent("settings-capture.png"))
         try await shoot(window(RuleEditorSheet(rule: store.rules[0]).environmentObject(store), NSSize(width: 560, height: 540)), out.appendingPathComponent("rule.png"))
         try await shoot(window(RunRulesSheet().environmentObject(store), NSSize(width: 600, height: 500)), out.appendingPathComponent("run-rules.png"))
         try await shoot(window(ListenBar(), NSSize(width: 700, height: 44)), out.appendingPathComponent("listen.png"))

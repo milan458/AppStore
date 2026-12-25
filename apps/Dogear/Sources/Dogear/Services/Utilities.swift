@@ -33,6 +33,8 @@ enum Prefs {
     static let rediscoverNotify = "rediscover.notify"
     static let watchNotify = "watch.notify"
     static let listenSpeed = "listen.speed"
+    /// v1.3: bundle IDs of the browsers whose extension may talk to Dogear.
+    static let connectedBrowsers = "bridge.browsers"
     static let listenVoicePrefix = "listen.voice."
 
     static func registerDefaults() {
