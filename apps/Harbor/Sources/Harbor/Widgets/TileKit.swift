@@ -45,7 +45,7 @@ struct TileContext {
     }
 
     /// What the content is drawn on, for keeping it readable.
-    private var surface: [String] {
+    var surface: [String] {
         guard framed else { return look.backdrop }
         let own = look.plate.surface
         guard look.plate.opacity < 0.98, let behind = look.backdrop.first else { return own }

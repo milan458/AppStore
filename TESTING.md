@@ -36,6 +36,14 @@ All four are at **v1.1.0** and compile and bundle on CI (Xcode 26.6, universal a
 3. On Islands, add separators to the dock: each group gets its own surface. Point at a widget: its panel still grows out of the dock.
 4. Settings › Docks › Appearance: change the tile colour. Text and accent change with it and stay readable.
 
+## LagoonDock 1.20
+1. Settings › Style Maker. Pick a widget, describe a style ("A candle that burns down while I work") and press **Make It**. It takes a minute or two with your own Claude Code.
+2. The three sizes show at the top. **Use It** puts it on every widget of that kind. It is also in the widget's right-click menu under Style, and in Settings › Widgets.
+3. Type a change ("Make the numbers bigger, and use my dock's colours") and press **Change It**. **Undo Change** brings the last one back.
+4. Change the dock's look: styles that use the dock's colours change with it, and words stay readable on all of them.
+5. **Copy, to Share** in a style's ••• menu, then **Paste a Style**, makes a second copy. **Copy the Question** works in any Claude chat, without Claude Code.
+6. Made styles only show: buttons that some widgets have on the tile (play, pause) are in the panel you get by clicking it.
+
 ## LagoonDock 1.19
 1. The Agents widget is now a spider asleep in an air bubble. Give it a task and press Run: the panel closes, the spider wakes, pops out with a splash and walks along the dock while the agent works.
 2. Click icons under and beside it: every click reaches the icon, and the spider makes way for the pointer.

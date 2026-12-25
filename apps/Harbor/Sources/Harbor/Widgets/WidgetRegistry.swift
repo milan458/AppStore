@@ -15,6 +15,7 @@ struct WidgetTile: View {
     var framed = true
     var themeOverride: HarborThemeID? = nil
     @ObservedObject private var store = HarborStore.shared
+    @ObservedObject private var made = MadeStyles.shared
     @Environment(\.dockLook) private var look
 
     init(kind: WidgetKind, size: WidgetSize, style: String = "", tile: CGFloat, vertical: Bool = false,
@@ -50,7 +51,11 @@ struct WidgetTile: View {
                               theme: themeOverride ?? store.state.widgets.theme, slot: slot, framed: framed,
                               itemID: itemID, isPreview: isPreview, look: look)
         TileChrome(ctx: ctx) {
-            content(ctx)
+            if let drawing = made.drawing(ctx.style, kind, ctx.size) {
+                MadeTile(ctx: ctx, drawing: drawing) { content(ctx) }
+            } else {
+                content(ctx)
+            }
         }
     }
 
@@ -162,6 +167,7 @@ struct GenericDetail: View {
 @MainActor
 enum WidgetServices {
     static func startAll() {
+        _ = MadeStyles.shared
         _ = SystemStats.shared
         _ = PomodoroTimer.shared
         _ = ShelfStore.shared

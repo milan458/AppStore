@@ -5,12 +5,12 @@ import SwiftUI
 enum SettingsSection: String, CaseIterable, Identifiable {
     case looks, material, widgets, docks, items
     case general, displays, panels, presets, automation, permissions
-    case license, about
+    case maker, license, about
 
     static let groups: [(String, [SettingsSection])] = [
         ("Your Docks", [.looks, .material, .widgets, .docks, .items]),
         ("Setup", [.general, .displays, .panels, .presets, .automation, .permissions]),
-        ("Extras", [.license, .about])
+        ("Extras", [.maker, .license, .about])
     ]
 
     var id: String { rawValue }
@@ -28,6 +28,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .presets: return "macOS Dock Presets"
         case .automation: return "Automation"
         case .permissions: return "Permissions"
+        case .maker: return "Style Maker"
         case .license: return "Licence"
         case .about: return "About"
         }
@@ -46,6 +47,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .presets: return "Saved versions of the macOS Dock."
         case .automation: return "Rules, dock profiles and the Shortcuts app."
         case .permissions: return "What LagoonDock may use on this Mac."
+        case .maker: return "Describe a widget style. Claude designs it, LagoonDock draws it."
         case .license: return "Your key and your Macs."
         case .about: return ""
         }
@@ -64,6 +66,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .presets: return "rectangle.stack"
         case .automation: return "wand.and.stars"
         case .permissions: return "hand.raised"
+        case .maker: return "paintbrush.pointed"
         case .license: return "key"
         case .about: return "info.circle"
         }
@@ -159,6 +162,7 @@ struct SettingsHit: Identifiable {
                       ("Window previews", "thumbnail width layout order"), ("Never preview an app", "exclude")])
         add(.automation, [("Rules", "app launch time wi-fi display"), ("Dock profiles", "work focus"), ("Shortcuts app and Focus", "url link")])
         add(.permissions, [("GitHub access", "token account"), ("Accessibility", ""), ("Screen Recording", "")])
+        add(.maker, [("Make a widget style", "claude ai describe design generate custom prompt"), ("Styles you made", "rename delete copy share paste")])
         add(.license, [("Licence key", "activate buy macs deactivate")])
         let words: [WidgetKind: String] = [
             .clock: "24-hour time seconds world clocks", .pomodoro: "focus short long break sound sessions", .clipboard: "items passwords paste",
@@ -417,6 +421,7 @@ private struct SettingsPage: View {
         case .panels: PanelsSettingsView()
         case .presets: PresetsSettingsView(model: model)
         case .automation: AutomationSettingsView()
+        case .maker: StyleMakerPage(model: model)
         case .permissions: PermissionsSettingsView()
         case .license: LicenseSettingsView()
         case .about: AboutView()

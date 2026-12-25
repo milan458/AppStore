@@ -343,7 +343,7 @@ struct WidgetQuickSettings: View {
 
     static func height(for kind: WidgetKind) -> CGFloat {
         let base: CGFloat = 162
-        let rows = (kind.styleOptions.count + ChipRow.perRow - 1) / ChipRow.perRow
+        let rows = (kind.allStyleOptions.count + ChipRow.perRow - 1) / ChipRow.perRow
         var extra: CGFloat = rows == 0 ? 0 : 52 + CGFloat(rows - 1) * 28
         switch kind {
         case .water: extra += 220

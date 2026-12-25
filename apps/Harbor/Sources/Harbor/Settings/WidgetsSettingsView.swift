@@ -19,7 +19,10 @@ struct WidgetsSettingsView: View {
             chooser
             Divider()
             Form {
-                WidgetStyleSection(kind: model.widget, dockID: model.dockID)
+                WidgetStyleSection(kind: model.widget, dockID: model.dockID) {
+                    StyleMaker.shared.choose(model.widget)
+                    model.section = .maker
+                }
                 WidgetPlacesSection(kind: model.widget)
                 WidgetKindSettings(kind: model.widget)
                 Section("All widgets") {
@@ -92,7 +95,9 @@ struct WidgetsSettingsView: View {
 private struct WidgetStyleSection: View {
     let kind: WidgetKind
     let dockID: UUID?
+    let make: () -> Void
     @ObservedObject private var store = HarborStore.shared
+    @ObservedObject private var made = MadeStyles.shared
 
     private var places: [DockItem] {
         (store.state.docks.flatMap { $0.items } + store.state.floating.map { $0.item }).filter { $0.kind == .widget && $0.widget == kind }
@@ -109,7 +114,7 @@ private struct WidgetStyleSection: View {
 
     var body: some View {
         Section {
-            let options = kind.styleOptions
+            let options = kind.allStyleOptions
             if options.isEmpty {
                 HStack {
                     Spacer()
@@ -127,6 +132,13 @@ private struct WidgetStyleSection: View {
                 Text(places.isEmpty ? "Not in a dock yet. Add it below, then pick a style."
                      : "A click changes it in every dock and on the desktop. For one place only, use the list below.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if MadeCatalog.shelf(kind.rawValue) != nil {
+                HStack {
+                    Text("Want something else? Describe it and Claude designs it.").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Make a New Style…", action: make)
+                }
             }
         } header: {
             VStack(alignment: .leading, spacing: 2) {

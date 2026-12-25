@@ -198,6 +198,16 @@ extension WidgetKind {
 
     /// v1.12: the styles that change the widget at this size. Sizes with a single drawing offer none.
     func styleOptions(for size: WidgetSize) -> [WidgetStyleOption] {
+        let own = ownStyles(for: size), made = MadeStyles.options(self, size)
+        guard !made.isEmpty else { return own }
+        // Something to go back to, where the widget has a single drawing of its own.
+        return (own.isEmpty ? [WidgetStyleOption(id: "standard", title: "Standard")] : own) + made
+    }
+
+    /// v1.20: every style, with the ones made to order.
+    var allStyleOptions: [WidgetStyleOption] { styleOptions + MadeStyles.options(self, nil) }
+
+    private func ownStyles(for size: WidgetSize) -> [WidgetStyleOption] {
         func only(_ ids: String...) -> [WidgetStyleOption] { styleOptions.filter { ids.contains($0.id) } }
         switch (self, size) {
         case (.clock, .wide), (.calendar, .wide), (.pomodoro, .wide), (.progress, .wide), (.systemStats, .wide): return []
