@@ -58,8 +58,8 @@ enum MadeCatalog {
         MadeValue("secondTurn", "once round per minute", "0.6"), MadeValue("dayPart", "how much of the day has gone: 0 at midnight, 0.5 at noon", "0.403")
     ])
 
-    private static func gauge(_ what: String, detail: String = "", history: Bool = true) -> MadeShelf {
-        MadeShelf(texts: [MadeValue("percent", "", "42%", long: "100%")] + (detail.isEmpty ? [] : [MadeValue("detail", "", detail, long: "128.4 GB used")]),
+    private static func gauge(_ what: String, label: String, detail: String, history: Bool = true) -> MadeShelf {
+        MadeShelf(texts: [MadeValue("percent", "", "42%", long: "100%"), MadeValue("detail", "", detail, long: "128.4 GB used"), MadeValue("label", "short name", label)],
                   parts: [MadeValue("level", what, "0.42")],
                   series: history ? [MadeValue("history", "the last minute or so", "")] : [])
     }
@@ -77,7 +77,7 @@ enum MadeCatalog {
                 MadeValue("temp", "now", "21°", long: "-12°"), MadeValue("high", "today", "24°", long: "-10°"), MadeValue("low", "tonight", "15°", long: "-18°"),
                 MadeValue("city", "", "Lisbon", long: "San Francisco"), MadeValue("condition", "", "Partly cloudy", long: "Thunderstorm"),
                 MadeValue("icon", "SF Symbols name, for an icon layer only", "cloud.sun.fill"), MadeValue("rain", "chance of rain", "20%", long: "100%"),
-                MadeValue("sunrise", "", "7:48"), MadeValue("sunset", "", "17:20")
+                MadeValue("sunrise", "", "7:48 AM", long: "10:48 AM"), MadeValue("sunset", "", "5:20 PM", long: "10:20 PM")
             ], parts: [
                 MadeValue("tempPart", "where it is between today's low and high", "0.66"), MadeValue("sunPart", "0 at sunrise, 1 at sunset", "0.35"),
                 MadeValue("daylight", "1 by day, 0 at night", "1"), MadeValue("rainPart", "chance of rain", "0.2")
@@ -121,9 +121,9 @@ enum MadeCatalog {
         case "battery":
             return MadeShelf(texts: [MadeValue("percent", "", "76%", long: "100%"), MadeValue("state", "", "On battery", long: "Charging")],
                              parts: [MadeValue("level", "charge", "0.76"), MadeValue("charging", "1 while charging", "0")])
-        case "cpu": return gauge("processor load")
-        case "memory": return gauge("memory in use", detail: "11.2 GB used")
-        case "disk": return gauge("disk space in use", detail: "218 GB free", history: false)
+        case "cpu": return gauge("processor load", label: "CPU", detail: "10 cores")
+        case "memory": return gauge("memory in use", label: "Memory", detail: "11.2 GB used")
+        case "disk": return gauge("disk space in use", label: "Disk", detail: "218 GB free", history: false)
         case "network":
             return MadeShelf(texts: [MadeValue("down", "download speed", "2.4 MB/s", long: "128.4 MB/s"), MadeValue("up", "upload speed", "180 KB/s", long: "128.4 MB/s")],
                              series: [MadeValue("downHistory", "", ""), MadeValue("upHistory", "", "")])

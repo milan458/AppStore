@@ -51,6 +51,11 @@ extension SnapshotRenderer {
             }
             let missing = shelf.texts.filter { live.texts[$0.name] == nil }.map(\.name) + shelf.parts.filter { live.parts[$0.name] == nil }.map(\.name)
                 + shelf.series.filter { live.series[$0.name] == nil }.map(\.name)
+            // Claude lays words out by the examples, so real ones must not be much longer.
+            for value in shelf.texts {
+                let real = live.texts[value.name] ?? ""
+                if real.count > value.long.count { print("made-check info \(kind.rawValue).\(value.name) is longer than its example: \(real)") }
+            }
             check("\(kind.rawValue): gives every value it offers \(missing)", missing.isEmpty)
         }
         var ids: [WidgetKind: String] = [:]

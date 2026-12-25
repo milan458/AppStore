@@ -129,7 +129,12 @@ struct StyleMakerPage: View {
             .disabled(maker.isWorking)
             .accessibilityLabel(maker.shown == nil ? "What should it look like?" : "What should change?")
         if let problem = maker.problem {
-            Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.orange).font(.callout)
+            Label {
+                Text(problem)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orange)
+            }
+            .font(.callout)
         }
         HStack {
             Text("Takes a minute or two and counts towards your own Claude plan.").font(.caption).foregroundStyle(.secondary)
@@ -268,6 +273,9 @@ private struct MakerProgress: View {
                 Text(Format.duration(Int(max(0, timeline.date.timeIntervalSince(since))))).font(.system(size: 12)).monospacedDigit().opacity(0.8)
             }
             .foregroundStyle(Color.white)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.82)))
         }
     }
 }

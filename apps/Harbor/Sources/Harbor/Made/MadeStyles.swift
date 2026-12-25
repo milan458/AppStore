@@ -232,18 +232,22 @@ extension MadeValues {
         case .cpu:
             let stats = SystemStats.shared
             v.texts["percent"] = percent(stats.cpu)
+            v.texts["detail"] = "\(ProcessInfo.processInfo.activeProcessorCount) cores"
+            v.texts["label"] = "CPU"
             v.parts["level"] = stats.cpu
             v.series["history"] = stats.cpuHistory
         case .memory:
             let stats = SystemStats.shared
             v.texts["percent"] = percent(stats.memoryFraction)
             v.texts["detail"] = Format.bytes(stats.memoryUsed) + " used"
+            v.texts["label"] = "Memory"
             v.parts["level"] = stats.memoryFraction
             v.series["history"] = stats.memoryHistory
         case .disk:
             let stats = SystemStats.shared
             v.texts["percent"] = percent(stats.diskUsedFraction)
             v.texts["detail"] = Format.bytes(stats.diskFree) + " free"
+            v.texts["label"] = "Disk"
             v.parts["level"] = stats.diskUsedFraction
         case .network:
             let stats = SystemStats.shared
