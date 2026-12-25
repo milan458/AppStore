@@ -472,13 +472,9 @@ struct AboutView: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer()
-            ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.45, blue: 0.95), Color(red: 0.1, green: 0.22, blue: 0.6)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 96, height: 96)
-                Image(systemName: "dock.rectangle").font(.system(size: 46, weight: .semibold)).foregroundStyle(.white)
-            }
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 120, height: 120)
             Text("LagoonDock").font(.system(size: 28, weight: .bold))
             Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                 .foregroundStyle(.secondary)
