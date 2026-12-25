@@ -109,7 +109,9 @@ struct TagEditor: View {
                     }
                 }
             }
-            TextField(placeholder, text: $draft)
+            TextField("", text: $draft, prompt: Text(placeholder))
+                .labelsHidden()
+                .accessibilityLabel(placeholder)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit { commitDraft() }

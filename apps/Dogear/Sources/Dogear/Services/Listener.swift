@@ -42,7 +42,7 @@ final class Listener: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     /// The synthesizer's own scale isn't linear: 0.5 is normal, and most of the useful range lies just above it.
     static func rate(for speed: Double) -> Float {
-        let table: [(Double, Double)] = [(0.5, 0.35), (0.75, 0.43), (1, 0.5), (1.25, 0.54), (1.5, 0.57), (1.75, 0.6), (2, 0.625)]
+        let table: [(Double, Double)] = [(0.5, 0.2), (0.75, 0.33), (1, 0.5), (1.25, 0.542), (1.5, 0.583), (1.75, 0.63), (2, 0.68)]
         let s = min(max(speed, 0.5), 2)
         for i in 1..<table.count where s <= table[i].0 {
             let (a, b) = (table[i - 1], table[i])

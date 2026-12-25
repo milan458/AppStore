@@ -48,8 +48,8 @@ final class AskModel: ObservableObject {
             self.sources = found
             if found.isEmpty {
                 self.outcome = .nothing("Nothing in your library is about this.")
-            } else if let problem = AIAssistant.availabilityProblem {
-                self.outcome = .matches("Written answers need Apple Intelligence. \(problem)")
+            } else if !AIAssistant.isSupported {
+                self.outcome = .matches("Written answers need Apple Intelligence on macOS 26 or later, which isn’t available on this Mac. These bookmarks fit your question.")
             } else {
                 let raw = await AIAssistant.generate(LibraryQuestion.prompt(q, sources: found), instructions: LibraryQuestion.instructions)
                 guard current == self.run else { return }
@@ -133,7 +133,7 @@ struct AskView: View {
                 if !s.excerpt.isEmpty { Text(verbatim: s.excerpt).font(.callout).foregroundStyle(.secondary).lineLimit(3) }
             }
             Spacer(minLength: 8)
-            Button("Read") { app.openReader(b.id) }
+            if !b.isBook { Button("Read") { app.openReader(b.id) } }
             Button("Open") { app.open([b]) }
         }
         .padding(10)
