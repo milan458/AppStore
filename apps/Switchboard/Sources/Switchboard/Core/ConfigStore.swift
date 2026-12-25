@@ -14,6 +14,8 @@ final class ConfigStore: ObservableObject {
     }
 
     private var saveWorkItem: DispatchWorkItem?
+    /// v1.2: called on the main thread after each save (folder sync).
+    var onSave: (() -> Void)?
 
     static var supportDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -59,7 +61,7 @@ final class ConfigStore: ObservableObject {
             if !FileManager.default.fileExists(atPath: backup.path) {
                 try? original.write(to: backup, options: .atomic)
             }
-            // v1 → v2 only adds fields (profiles, triggers, display modes); their defaults keep v1 behavior.
+            // Every version so far only adds fields, whose defaults keep the older behavior.
             config.version = Config.currentVersion
         } else if config.version > Config.currentVersion {
             let backup = dir.appendingPathComponent("config-from-v\(config.version)-\(Int(Date().timeIntervalSince1970)).json")
@@ -103,6 +105,7 @@ final class ConfigStore: ObservableObject {
         } catch {
             NSLog("Switchboard: could not save the configuration: %@", error.localizedDescription)
         }
+        onSave?()
     }
 
     // MARK: Lookup
@@ -215,6 +218,26 @@ final class ConfigStore: ObservableObject {
         copy.name = copy.name + " Copy"
         config.bars.insert(copy, at: idx + 1)
         return copy.id
+    }
+
+    /// Gives items that share an identifier (hand-edited files) their own, so each can be tracked.
+    func repairDuplicateIDs() {
+        var seen = Set<UUID>()
+        func fix(_ list: [MenuNode]) -> [MenuNode] {
+            list.map { n in
+                var m = n
+                if !seen.insert(m.id).inserted { m.id = UUID(); seen.insert(m.id) }
+                m.children = fix(m.children)
+                return m
+            }
+        }
+        let bars = config.bars.map { b -> BarItem in
+            var c = b
+            if !seen.insert(c.id).inserted { c.id = UUID(); seen.insert(c.id) }
+            c.nodes = fix(c.nodes)
+            return c
+        }
+        if bars != config.bars { config.bars = bars }
     }
 
     // MARK: Bindings for SwiftUI

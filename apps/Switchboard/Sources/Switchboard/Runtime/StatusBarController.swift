@@ -85,6 +85,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         // Triggers first: the leader-key hotkey depends on which sequences exist.
         TriggerCenter.shared.sync(config)
         HotkeyCenter.shared.sync(config)
+        MeetingService.shared.sync(config)
+        ClipboardHistory.shared.sync(config)
+        AssistantServer.shared.sync(config)
+        SyncEngine.shared.sync(config)
     }
 
     private func configure(_ item: NSStatusItem, for bar: BarItem) {
@@ -276,6 +280,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             hasContent = true
             if !bar.nodes.filter({ !$0.isHidden }).isEmpty || bar.live.enabled { menu.addItem(.separator()) }
         }
+        if bar.live.enabled && SyncEngine.shared.isHeld(id) {
+            let wait = NSMenuItem(title: "From another Mac: allow its script in Settings…", action: #selector(openSyncSettings(_:)), keyEquivalent: "")
+            wait.target = self
+            menu.addItem(wait)
+            hasContent = true
+        }
         if bar.live.enabled {
             let liveHas = LiveScriptManager.shared.appendMenuItems(for: id, to: menu)
             if liveHas && !bar.nodes.isEmpty { menu.addItem(.separator()) }
@@ -318,7 +328,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func addNodes(_ nodes: [MenuNode], to menu: NSMenu) {
-        for n in nodes where !n.isHidden {
+        for n in nodes where !n.isHidden && n.isAvailableHere {
             switch n.kind {
             case .separator:
                 menu.addItem(.separator())
@@ -543,6 +553,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc func togglePause(_ sender: Any?) {
         HotkeyCenter.shared.isSuspended.toggle()
+    }
+
+    @objc func openSyncSettings(_ sender: Any?) {
+        EditorWindowController.shared.state.selection = .sync
+        EditorWindowController.shared.show(selecting: nil)
     }
 
     @objc func openLauncher(_ sender: Any?) {

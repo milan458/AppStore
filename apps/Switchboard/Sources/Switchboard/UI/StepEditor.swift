@@ -149,6 +149,67 @@ struct StepEditor: View {
                 Slider(value: $step.delaySeconds, in: 0.1...10, step: 0.1)
                 Text(String(format: "%.1f s", step.delaySeconds)).monospacedDigit().frame(width: 50, alignment: .trailing)
             }
+
+        case .joinMeeting:
+            HelpText("Opens the call link of the current or next meeting in your calendar. Needs “Next Meeting” (sidebar) to be on.")
+
+        case .clipboardHistory:
+            HelpText("Opens the search panel with what you copied. Needs “Clipboard History” (sidebar) to be on.")
+
+        case .dogearCollection:
+            DogearCollectionPicker(collectionID: $step.target)
+            Picker("Do", selection: $step.openAll) {
+                Text("Open all its bookmarks").tag(true)
+                Text("Show it in Dogear").tag(false)
+            }
+            HelpText("Needs Dogear 1.2 or later.")
+
+        case .switchProfile:
+            Picker("Profile", selection: $step.target) {
+                Text("All Items").tag("")
+                ForEach(ConfigStore.shared.config.profiles) { p in Text(p.name).tag(p.id.uuidString) }
+            }
+
+        case .saveLayout, .restoreLayout:
+            HStack {
+                TextField("Layout name", text: $step.target, prompt: Text("Work"))
+                Menu("Saved") {
+                    ForEach(WindowLayouts.shared.layouts) { l in Button(l.name) { step.target = l.name } }
+                    if WindowLayouts.shared.layouts.isEmpty { Text("None yet") }
+                }
+                .fixedSize()
+            }
+            if step.type == .restoreLayout {
+                Toggle("Also open apps that aren’t running", isOn: $step.opensApps)
+            } else {
+                HelpText("Replaces the layout with this name by the windows as they are when the action runs.")
+            }
+            AccessibilityHint()
+
+        case .aiText:
+            if let p = AITextService.availabilityProblem {
+                Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            Picker("Do", selection: $step.aiTask) {
+                ForEach(AITextTask.allCases) { t in Text(t.label).tag(t) }
+            }
+            if step.aiTask == .translate {
+                Picker("Into", selection: $step.aiLanguage) {
+                    ForEach(AITextService.languages, id: \.self) { l in Text(l).tag(l) }
+                    if !AITextService.languages.contains(step.aiLanguage) { Text(step.aiLanguage).tag(step.aiLanguage) }
+                }
+            }
+            if step.aiTask == .custom {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Instruction").font(.caption).foregroundStyle(.secondary)
+                    CodeEditor(text: $step.text, monospaced: false).frame(height: 60)
+                }
+            }
+            Picker("Then", selection: $step.aiResult) {
+                ForEach(AITextResult.allCases) { r in Text(r.label).tag(r) }
+            }
+            HelpText("Works on the text selected in the app in front, with Apple’s on-device model. Nothing leaves this Mac. The model can make mistakes, so check the result; ⌘Z undoes a replacement in most apps.")
+            AccessibilityHint()
         }
     }
 

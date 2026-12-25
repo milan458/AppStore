@@ -123,6 +123,8 @@ enum AppActionKind: String, Codable, CaseIterable, Identifiable {
 
 enum TriggerKind: String, Codable, CaseIterable, Identifiable {
     case leader, doubleTap, schedule, interval, wake, appLaunch, appQuit
+    // v1.2
+    case wifiJoined, wifiLeft, fileChanged, displayConnected, displayDisconnected
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -133,6 +135,11 @@ enum TriggerKind: String, Codable, CaseIterable, Identifiable {
         case .wake: return "When the Mac wakes"
         case .appLaunch: return "When an app launches"
         case .appQuit: return "When an app quits"
+        case .wifiJoined: return "When joining a Wi-Fi network"
+        case .wifiLeft: return "When leaving a Wi-Fi network"
+        case .fileChanged: return "When a file or folder changes"
+        case .displayConnected: return "When a display is connected"
+        case .displayDisconnected: return "When a display is disconnected"
         }
     }
     var symbol: String {
@@ -144,6 +151,11 @@ enum TriggerKind: String, Codable, CaseIterable, Identifiable {
         case .wake: return "sunrise"
         case .appLaunch: return "app.badge.checkmark"
         case .appQuit: return "xmark.app"
+        case .wifiJoined: return "wifi"
+        case .wifiLeft: return "wifi.slash"
+        case .fileChanged: return "doc.badge.clock"
+        case .displayConnected: return "display"
+        case .displayDisconnected: return "display.trianglebadge.exclamationmark"
         }
     }
     /// Keyboard triggers follow the same rules as hotkeys (active profile, Pause Hotkeys).
@@ -196,20 +208,24 @@ struct Trigger: Codable, Identifiable, Equatable {
     /// App launch / quit.
     var bundleID: String = ""
     var appName: String = ""
+    /// v1.2: Wi-Fi network or display name (empty = any), or the watched file or folder.
+    var value: String = ""
 
     init(kind: TriggerKind) {
         self.kind = kind
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, enabled, leaderKeyCode, modifier, hour, minute, weekdays, intervalMinutes, bundleID, appName
+        case id, kind, enabled, leaderKeyCode, modifier, hour, minute, weekdays, intervalMinutes, bundleID, appName, value
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
-        kind = (try? c.decodeIfPresent(TriggerKind.self, forKey: .kind)) ?? .schedule
-        enabled = (try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? true
+        let known = (try? c.decodeIfPresent(TriggerKind.self, forKey: .kind)) ?? nil
+        kind = known ?? .schedule
+        // v1.2: a kind from a newer version must not turn into a schedule that runs.
+        enabled = ((try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? true) && (known != nil || !c.contains(.kind))
         leaderKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .leaderKeyCode)) ?? 0
         modifier = (try? c.decodeIfPresent(ModifierKey.self, forKey: .modifier)) ?? .option
         hour = (try? c.decodeIfPresent(Int.self, forKey: .hour)) ?? 9
@@ -218,6 +234,7 @@ struct Trigger: Codable, Identifiable, Equatable {
         intervalMinutes = (try? c.decodeIfPresent(Double.self, forKey: .intervalMinutes)) ?? 60
         bundleID = (try? c.decodeIfPresent(String.self, forKey: .bundleID)) ?? ""
         appName = (try? c.decodeIfPresent(String.self, forKey: .appName)) ?? ""
+        value = (try? c.decodeIfPresent(String.self, forKey: .value)) ?? ""
     }
 
     static let weekdaySymbols = ["S", "M", "T", "W", "T", "F", "S"]
@@ -250,6 +267,11 @@ struct Trigger: Codable, Identifiable, Equatable {
             return "When \(appName.isEmpty ? (bundleID.isEmpty ? "an app" : bundleID) : appName) launches"
         case .appQuit:
             return "When \(appName.isEmpty ? (bundleID.isEmpty ? "an app" : bundleID) : appName) quits"
+        case .wifiJoined: return "On joining \(value.isEmpty ? "any Wi-Fi network" : "“\(value)”")"
+        case .wifiLeft: return "On leaving \(value.isEmpty ? "any Wi-Fi network" : "“\(value)”")"
+        case .fileChanged: return value.isEmpty ? "No file or folder chosen" : "When \((value as NSString).lastPathComponent) changes"
+        case .displayConnected: return "When \(value.isEmpty ? "a display" : "“\(value)”") is connected"
+        case .displayDisconnected: return "When \(value.isEmpty ? "a display" : "“\(value)”") is disconnected"
         }
     }
 }

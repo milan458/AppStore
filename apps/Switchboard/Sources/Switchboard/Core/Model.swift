@@ -108,11 +108,20 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
     case quitApp, forceQuitApp, hideApp, hideOthers, appAction
     case systemToggle
     case notify, delay
+    // v1.2
+    case joinMeeting, dogearCollection, clipboardHistory, aiText, saveLayout, restoreLayout, switchProfile
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
+        case .joinMeeting: return "Join Next Meeting"
+        case .dogearCollection: return "Open Dogear Collection"
+        case .clipboardHistory: return "Show Clipboard History"
+        case .aiText: return "AI: Change Selected Text"
+        case .saveLayout: return "Save Window Layout"
+        case .restoreLayout: return "Restore Window Layout"
+        case .switchProfile: return "Switch Profile"
         case .openURL: return "Open URL / Deep Link"
         case .openApp: return "Open App"
         case .openFile: return "Open File or Folder"
@@ -140,6 +149,13 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .joinMeeting: return "video"
+        case .dogearCollection: return "bookmark"
+        case .clipboardHistory: return "clock.arrow.circlepath"
+        case .aiText: return "wand.and.stars"
+        case .saveLayout: return "rectangle.3.group.bubble"
+        case .restoreLayout: return "rectangle.3.group"
+        case .switchProfile: return "square.stack.3d.up"
         case .openURL: return "link"
         case .openApp: return "app.badge"
         case .openFile: return "doc"
@@ -167,11 +183,11 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
 
     var category: StepCategory {
         switch self {
-        case .openURL, .openApp, .openFile, .openWith, .revealInFinder, .openInTerminal: return .open
+        case .openURL, .openApp, .openFile, .openWith, .revealInFinder, .openInTerminal, .joinMeeting, .dogearCollection: return .open
         case .shellScript, .appleScript, .jxa, .shortcut, .httpRequest: return .script
-        case .keystroke, .typeText, .copyText: return .keyboard
-        case .quitApp, .forceQuitApp, .hideApp, .hideOthers, .appAction: return .apps
-        case .systemToggle: return .system
+        case .keystroke, .typeText, .copyText, .clipboardHistory, .aiText: return .keyboard
+        case .quitApp, .forceQuitApp, .hideApp, .hideOthers, .appAction, .saveLayout, .restoreLayout: return .apps
+        case .systemToggle, .switchProfile: return .system
         case .notify, .delay: return .flow
         }
     }
@@ -186,10 +202,14 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
 
     var needsAccessibility: Bool {
         switch self {
-        case .keystroke, .typeText: return true
+        case .keystroke, .typeText, .aiText, .saveLayout, .restoreLayout: return true
         default: return false
         }
     }
+
+    /// False for steps this Mac can't run (AI text without Apple Intelligence); they are not offered.
+    var isAvailableHere: Bool { self != .aiText || AITextService.isSupported }
+    static var offered: [StepType] { allCases.filter { $0.isAvailableHere } }
 }
 
 enum ScriptInterpreter: String, Codable, CaseIterable, Identifiable {
@@ -330,6 +350,14 @@ struct Step: Codable, Identifiable, Equatable {
     var restoreFocus: Bool = false
     /// v1.1: what an `.appAction` step does to `appPath`.
     var appAction: AppActionKind = .open
+    // v1.2. Layout steps keep the layout's name in `target`; Dogear and profile steps keep an id there.
+    var aiTask: AITextTask = .rewrite
+    var aiLanguage: String = "English"
+    var aiResult: AITextResult = .replace
+    /// `.restoreLayout`: also open apps that aren't running.
+    var opensApps: Bool = false
+    /// `.dogearCollection`: open every bookmark instead of showing the collection.
+    var openAll: Bool = true
 
     init(type: StepType) {
         self.type = type
@@ -341,6 +369,7 @@ struct Step: Codable, Identifiable, Equatable {
         case id, type, target, appPath, text, scriptFile, interpreter, shellEnvironment, arguments
         case output, keyCombo, toggle, toggleMode, method, headers, delaySeconds, restoreFocus
         case appAction
+        case aiTask, aiLanguage, aiResult, opensApps, openAll
     }
 
     init(from decoder: Decoder) throws {
@@ -363,6 +392,11 @@ struct Step: Codable, Identifiable, Equatable {
         delaySeconds = (try? c.decodeIfPresent(Double.self, forKey: .delaySeconds)) ?? 0.5
         restoreFocus = (try? c.decodeIfPresent(Bool.self, forKey: .restoreFocus)) ?? false
         appAction = (try? c.decodeIfPresent(AppActionKind.self, forKey: .appAction)) ?? .open
+        aiTask = (try? c.decodeIfPresent(AITextTask.self, forKey: .aiTask)) ?? .rewrite
+        aiLanguage = (try? c.decodeIfPresent(String.self, forKey: .aiLanguage)) ?? "English"
+        aiResult = (try? c.decodeIfPresent(AITextResult.self, forKey: .aiResult)) ?? .replace
+        opensApps = (try? c.decodeIfPresent(Bool.self, forKey: .opensApps)) ?? false
+        openAll = (try? c.decodeIfPresent(Bool.self, forKey: .openAll)) ?? true
     }
 
     /// Short human summary used in lists.
@@ -395,6 +429,18 @@ struct Step: Codable, Identifiable, Equatable {
         case .systemToggle:
             return toggle.isStateful ? "\(toggleMode.label): \(toggle.label)" : toggle.label
         case .delay: return String(format: "%.1f s", delaySeconds)
+        case .joinMeeting: return "From your calendar"
+        case .clipboardHistory: return "Search what you copied"
+        case .saveLayout, .restoreLayout: return target.isEmpty ? "No layout name" : target
+        case .aiText:
+            let what = aiTask == .translate ? "Translate to \(aiLanguage)" : (aiTask == .custom ? (text.isEmpty ? "No instruction" : text) : aiTask.label)
+            return "\(what) → \(aiResult.label.lowercased())"
+        case .dogearCollection:
+            let name = UUID(uuidString: target).flatMap { DogearBridge.shared.library?.collectionName($0) }
+            return target.isEmpty ? "No collection chosen" : (name ?? "Collection") + (openAll ? " (open all)" : "")
+        case .switchProfile:
+            if target.isEmpty { return "All Items" }
+            return ConfigStore.shared.config.profiles.first(where: { $0.id.uuidString == target })?.name ?? "Missing profile"
         }
     }
 }
@@ -428,6 +474,10 @@ struct MenuNode: Codable, Identifiable, Equatable {
         self.steps = steps
         self.children = children
     }
+
+    /// Has triggers that run it without anyone pressing anything.
+    var isAutomatic: Bool { triggers.contains { $0.enabled && !$0.kind.isKeyboard } }
+    var isAvailableHere: Bool { steps.allSatisfy { $0.type.isAvailableHere } }
 
     static func separator() -> MenuNode { MenuNode(kind: .separator, title: "") }
     static func header(_ t: String) -> MenuNode { MenuNode(kind: .header, title: t) }
@@ -631,6 +681,9 @@ struct BarItem: Codable, Identifiable, Equatable {
         return copy
     }
 
+    /// Runs without anyone pressing anything.
+    var isAutomatic: Bool { live.enabled }
+
     var firstAction: MenuNode? {
         nodes.allNodes().first(where: { $0.kind == .action && !$0.steps.isEmpty })
     }
@@ -667,6 +720,13 @@ struct AppSettings: Codable, Equatable {
     var launcherSettingsPanes: Bool = true
     var launcherCalculator: Bool = true
 
+    // v1.2
+    var launcherBookmarks: Bool = true
+    var meetings: MeetingSettings = MeetingSettings()
+    var clipboard: ClipboardSettings = ClipboardSettings()
+    var assistant: AssistantSettings = AssistantSettings()
+    var sync: SyncSettings = SyncSettings()
+
     init() {}
 
     enum CodingKeys: String, CodingKey {
@@ -674,6 +734,7 @@ struct AppSettings: Codable, Equatable {
         case displayMode, floatingSize, floatingShowTitles, floatingPositions, displayModeHotkey, collapseHotkey
         case focusBarHotkey, focusBarHotkeyUserSet, leaderKey, leaderTimeout, autoSwitchProfiles
         case launcherApps, launcherSettingsPanes, launcherCalculator
+        case launcherBookmarks, meetings, clipboard, assistant, sync
     }
 
     init(from decoder: Decoder) throws {
@@ -699,12 +760,17 @@ struct AppSettings: Codable, Equatable {
         launcherApps = (try? c.decodeIfPresent(Bool.self, forKey: .launcherApps)) ?? true
         launcherSettingsPanes = (try? c.decodeIfPresent(Bool.self, forKey: .launcherSettingsPanes)) ?? true
         launcherCalculator = (try? c.decodeIfPresent(Bool.self, forKey: .launcherCalculator)) ?? true
+        launcherBookmarks = (try? c.decodeIfPresent(Bool.self, forKey: .launcherBookmarks)) ?? true
+        meetings = (try? c.decodeIfPresent(MeetingSettings.self, forKey: .meetings)) ?? MeetingSettings()
+        clipboard = (try? c.decodeIfPresent(ClipboardSettings.self, forKey: .clipboard)) ?? ClipboardSettings()
+        assistant = (try? c.decodeIfPresent(AssistantSettings.self, forKey: .assistant)) ?? AssistantSettings()
+        sync = (try? c.decodeIfPresent(SyncSettings.self, forKey: .sync)) ?? SyncSettings()
     }
 }
 
 struct Config: Codable, Equatable {
-    /// Format version written by this build. v1 → v2 (1.1) only adds fields.
-    static let currentVersion = 2
+    /// Format version written by this build. v1 → v2 (1.1) and v2 → v3 (1.2) only add fields.
+    static let currentVersion = 3
 
     var format: String = "switchboard"
     var version: Int = Config.currentVersion

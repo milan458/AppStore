@@ -143,10 +143,25 @@ struct OnboardingView: View {
                 loginEnabled = LoginItem.isEnabled
             }))
             .toggleStyle(.switch)
-            Text("You already have **System** and **Quick Links** menus. Add more starters:")
+            Text("You already have **System** and **Quick Links** menus. Add a pack for your work, or single starters:")
                 .foregroundStyle(.secondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    ForEach(ActionPacks.all) { p in
+                        Toggle(isOn: Binding(get: { chosen.contains(p.id) }, set: { v in
+                            if v { chosen.insert(p.id) } else { chosen.remove(p.id) }
+                        })) {
+                            HStack(spacing: 10) {
+                                Image(systemName: p.symbol).frame(width: 22).foregroundStyle(Color.accentColor)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(p.name + " pack").fontWeight(.medium)
+                                    Text(p.summary).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                    Divider()
                     ForEach(Templates.all.filter { $0.id != "system" && $0.id != "links" }) { t in
                         Toggle(isOn: Binding(get: { chosen.contains(t.id) }, set: { v in
                             if v { chosen.insert(t.id) } else { chosen.remove(t.id) }
@@ -168,8 +183,11 @@ struct OnboardingView: View {
     }
 
     func addChosenTemplates() {
+        for p in ActionPacks.all where chosen.contains(p.id) { p.install(into: ConfigStore.shared) }
         for t in Templates.all where chosen.contains(t.id) {
-            ConfigStore.shared.addBar(t.make())
+            let bar = t.make()
+            // A pack may have brought it along.
+            if !ConfigStore.shared.config.bars.contains(where: { $0.name == bar.name }) { ConfigStore.shared.addBar(bar) }
         }
     }
 }

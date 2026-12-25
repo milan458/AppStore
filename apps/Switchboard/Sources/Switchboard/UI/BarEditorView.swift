@@ -63,6 +63,8 @@ struct MenuLevelView: View {
     @ObservedObject var state: EditorState
     let barID: UUID
 
+    @State private var showingWorkMode = false
+
     var parentID: UUID? { state.path.last }
     var nodes: [MenuNode] { store.nodes(bar: barID, parent: parentID) }
 
@@ -153,6 +155,7 @@ struct MenuLevelView: View {
                         }
                     }
                 }
+                Button("Work Mode…") { showingWorkMode = true }
                 Menu("App Command") {
                     ForEach(AppActionKind.allCases) { k in
                         Button(k.label) { addAppCommand(k) }
@@ -161,7 +164,7 @@ struct MenuLevelView: View {
                 Menu("Quick Add") {
                     ForEach(StepCategory.allCases, id: \.self) { cat in
                         Section(cat.rawValue) {
-                            ForEach(StepType.allCases.filter { $0.category == cat }) { t in
+                            ForEach(StepType.offered.filter { $0.category == cat }) { t in
                                 Button(t.label) { quickAdd(t) }
                             }
                         }
@@ -171,6 +174,7 @@ struct MenuLevelView: View {
                 Label("Add", systemImage: "plus")
             }
             .fixedSize()
+            .sheet(isPresented: $showingWorkMode) { WorkModeSheet(store: store) { add($0) } }
             Button {
                 if let id = state.selectedNode, let newID = store.duplicateNode(id) { state.selectedNode = newID }
             } label: {
