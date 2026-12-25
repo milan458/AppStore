@@ -41,6 +41,9 @@ final class CloudWatch: ObservableObject {
     /// Called every few seconds while an Agents widget is on screen.
     func tick() {
         idleSince = nil
+        #if DEBUG
+        if isSample { return }
+        #endif
         guard wanted else {
             if state != .off { stop() }
             return
@@ -71,7 +74,7 @@ final class CloudWatch: ObservableObject {
         looks = 0
         blanks = 0
         // It needs a moment to connect.
-        next = Date().addingTimeInterval(6)
+        next = Date().addingTimeInterval(3)
         do {
             try session.start()
             self.session = session
@@ -168,7 +171,11 @@ final class CloudWatch: ObservableObject {
     }
 
     #if DEBUG
+    /// Pictures of a list nobody looked up.
+    private var isSample = false
+
     func showSample(_ list: [CloudChat], _ state: State) {
+        isSample = state != .off
         chats = list
         self.state = state
     }

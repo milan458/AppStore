@@ -17,10 +17,16 @@ extension SnapshotRenderer {
         out([{"pid": 1, "cwd": "/tmp/site", "kind": "interactive", "startedAt": 1, "sessionId": "other-1", "name": "site-b3", "status": status, "waitingFor": "permission prompt"}])
         sys.exit(0)
     if "--remote-control" in a:
+        import termios
         here = os.path.dirname(os.path.abspath(a[0]))
+        time.sleep(9)
         if not sys.stdin.isatty() or a[a.index("--tools") + 1] != "": sys.exit(4)
         print("Trust this folder?\n > No, exit\n   Yes, I trust this folder", flush=True)
         if "[B" not in sys.stdin.readline(): sys.exit(5)
+        mode = termios.tcgetattr(0)
+        if mode[3] & termios.ECHO: sys.exit(6)
+        mode[3] |= termios.ECHO
+        termios.tcsetattr(0, termios.TCSANOW, mode)
         print("\x1b[2J> ", flush=True)
         place = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "projects", "x-cloud-chats")
         os.makedirs(place, exist_ok=True)
@@ -282,8 +288,10 @@ extension SnapshotRenderer {
         cloudList("running")
         cloudWatch.turnOn()
         check("cloud list: says it is looking", cloudWatch.state == .connecting)
+        let cloudBegan = Date()
         check("cloud list: names the ones at work", await cloudLooked(45) { cloudWatch.state == .on } && cloudWatch.working.map(\.name) == ["Fix the login test"]
               && cloudWatch.chats.count == 2 && chats.news.isEmpty)
+        print("agent-check info cloud list: \(cloudWatch.state), \(cloudWatch.chats.count) chats, \(chats.news.count) news after \(Int(-cloudBegan.timeIntervalSinceNow)) s")
         cloudList("needs input")
         check("cloud list: one that asks counts", await cloudLooked(30) { cloudWatch.waiting.count == 1 } && center.waitingCount == 1)
         cloudList("idle")

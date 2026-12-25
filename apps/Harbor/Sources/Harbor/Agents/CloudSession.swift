@@ -88,6 +88,9 @@ final class CloudSession {
     /// What the screen showed since the last thing typed.
     private var screen = Data()
     private var trusted = false
+    /// When the first thing showed on screen.
+    private var awake: Date?
+    private var asleep = 0
     private var tries = 0
     private var looking = false
     private var over = false
@@ -113,6 +116,13 @@ final class CloudSession {
         _ = fcntl(master, F_SETFD, FD_CLOEXEC)
         var size = winsize(ws_row: 40, ws_col: 160, ws_xpixel: 0, ws_ypixel: 0)
         _ = ioctl(master, UInt(TIOCSWINSZ), &size)
+
+        // What is typed must only show once Claude Code itself shows it: that is how it is known to listen.
+        var mode = termios()
+        if tcgetattr(slave, &mode) == 0 {
+            mode.c_lflag &= ~tcflag_t(ECHO)
+            _ = tcsetattr(slave, TCSANOW, &mode)
+        }
 
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = ["--session-id", id, "--strict-mcp-config", "--tools", ""] + (remote ? ["--remote-control", "LagoonDock"] : [])
@@ -169,6 +179,11 @@ final class CloudSession {
 
     private func type() {
         guard !over else { return }
+        // It can take a while to start.
+        guard let awake = awake, awake.timeIntervalSinceNow < -3 else {
+            asleep += 1
+            return asleep < 60 ? after(1) { self.type() } : stuck()
+        }
         let shown = text()
         if !trusted, shown.contains("trustthisfolder") {
             // The folder is LagoonDock's own and empty. The answer that is marked first differs by version.
@@ -286,6 +301,7 @@ final class CloudSession {
             master = -1
             return
         }
+        if awake == nil { awake = Date() }
         screen.append(contentsOf: buffer[0..<count])
         if screen.count > 65536 { screen.removeFirst(screen.count - 65536) }
     }
