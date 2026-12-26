@@ -343,11 +343,7 @@ final class MenuSpider {
     }
 
     var image: NSImage? {
-        guard icon != .dock else {
-            let image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: nil)
-            image?.isTemplate = true
-            return image
-        }
+        guard icon != .dock else { return DockMark.image }
         return SpiderArt.image(mood, step: step, color: look.color(mood))
     }
 
