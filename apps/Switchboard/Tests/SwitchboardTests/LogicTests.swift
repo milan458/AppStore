@@ -209,7 +209,7 @@ final class DogearTests: XCTestCase {
 
     func testLinks() throws {
         let id = try XCTUnwrap(UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"))
-        XCTAssertEqual(DogearLinks.collection(id, openAll: false)?.absoluteString, "savelark://collection/E621E1F8-C36C-495A-93FC-0C247A3E6E5F")
-        XCTAssertEqual(DogearLinks.collection(id, openAll: true, scheme: "dogear")?.absoluteString, "dogear://collection/E621E1F8-C36C-495A-93FC-0C247A3E6E5F/open")
+        XCTAssertEqual(DogearLinks.collection(id, openAll: false)?.absoluteString, "dogear://collection/E621E1F8-C36C-495A-93FC-0C247A3E6E5F")
+        XCTAssertEqual(DogearLinks.collection(id, openAll: true)?.absoluteString, "dogear://collection/E621E1F8-C36C-495A-93FC-0C247A3E6E5F/open")
     }
 }

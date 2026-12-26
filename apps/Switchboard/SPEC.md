@@ -179,7 +179,7 @@ Everything that reads personal data or lets something in is off until the user t
 - **Name:** Switchboard is LagoonBar, because another Mac menu bar app is called Switchboard. Bundle ID `com.inertiaprojects.lagoonbar`; the first launch copies the old folder and leaves it in place. `switchboard://` links keep working. Sync files are named `lagoonbar-<deviceID>.json` in `iCloud Drive/LagoonBar`.
 - **Look:** app icon (one button on a lagoon, a sibling of LagoonDock's) and a menu bar logo (a bar with a menu under it).
 - **Licence:** one-time, no trial. `LicenseCenter.gate` hands every service an empty configuration while there is no licence, so nothing is shown, registered or watched and the saved setup stays as it is.
-- **Savelark** is Dogear's new name; whichever of the two is installed is used.
+- **Savelark** is Dogear's new name. It kept Dogear's bundle ID, data folder and `dogear://` links, so both work.
 
 ## 8. Later
 

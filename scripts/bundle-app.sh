@@ -3,10 +3,10 @@
 # Usage: scripts/bundle-app.sh <AppDir>   (run from repo root, after swift build -c release)
 # Expects apps/<AppDir>/Support/Info.plist; optional Support/AppIcon.icns,
 # Support/<AppDir>.entitlements, and SwiftPM resource bundles.
+# Optional hooks, called with the .app path: Support/bundle-extras.sh (before signing; may add and sign
+# app extensions in Contents/PlugIns) and Support/verify-bundle.sh (after an ad-hoc signing, only when CI is set).
 # SIGN_IDENTITY="Developer ID Application" signs for release instead: hardened runtime and
 # Apple's timestamp, which notarization requires.
-# Optional hooks, called with the .app path: Support/bundle-extras.sh (before signing; may add and sign
-# app extensions in Contents/PlugIns) and Support/verify-bundle.sh (after signing, only when CI is set).
 set -euo pipefail
 
 APP="$1"
@@ -39,21 +39,22 @@ fi
 
 ENT=()
 [ -f "Support/$APP.entitlements" ] && ENT=(--entitlements "Support/$APP.entitlements")
-if [ -n "${SIGN_IDENTITY:-}" ]; then
-  # Inside out: Sparkle's helpers, the framework, then the app.
+if [ -n "${SIGN_IDENTITY:-}" ] || [ -d "$OUT/Contents/PlugIns" ]; then
+  # Inside out: Sparkle's helpers, the framework, then the app. Bundles with extensions are never signed
+  # with --deep, which would give the extensions the app's entitlements; bundle-extras.sh has signed those.
+  RUNTIME=()
+  [ -n "${SIGN_IDENTITY:-}" ] && RUNTIME=(--options runtime --timestamp)
+  sign() { codesign --force ${RUNTIME[@]+"${RUNTIME[@]}"} --sign "${SIGN_IDENTITY:--}" "$@"; }
   S="$OUT/Contents/Frameworks/Sparkle.framework"
   if [ -d "$S" ]; then
     for part in "$S"/Versions/B/XPCServices/*.xpc "$S/Versions/B/Autoupdate" "$S/Versions/B/Updater.app" "$S"; do
       [ -e "$part" ] || continue
-      codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$SIGN_IDENTITY" "$part"
+      sign --preserve-metadata=entitlements "$part"
     done
   fi
-  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" ${ENT[@]+"${ENT[@]}"} "$OUT"
+  sign ${ENT[@]+"${ENT[@]}"} "$OUT"
 else
-  # --deep would re-sign extensions with the app's entitlements, so bundles that contain any are signed without it.
-  DEEP=(--deep)
-  [ -d "$OUT/Contents/PlugIns" ] && DEEP=()
-  codesign --force ${DEEP[@]+"${DEEP[@]}"} --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
+  codesign --force --deep --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
 fi
 codesign --verify --deep --strict --verbose=2 "$OUT"
 if [ -n "${SIGN_IDENTITY:-}" ]; then
@@ -62,9 +63,10 @@ if [ -n "${SIGN_IDENTITY:-}" ]; then
   want="$(team "$OUT")"
   while IFS= read -r part; do
     [ "$(team "$part")" = "$want" ] || { echo "error: $part is signed by another team"; exit 1; }
-  done < <(find "$OUT/Contents" \( -name "*.framework" -o -name "*.xpc" -o -name "*.app" -o -name Autoupdate \) -not -type l)
+  done < <(find "$OUT/Contents" \( -name "*.framework" -o -name "*.xpc" -o -name "*.app" -o -name "*.appex" -o -name Autoupdate -o -path "*/Contents/Helpers/*" \) -not -type l)
 fi
-[ -n "${CI:-}" ] && [ -f Support/verify-bundle.sh ] && bash Support/verify-bundle.sh "$OUT"
+
+if [ -n "${CI:-}" ] && [ -z "${SIGN_IDENTITY:-}" ] && [ -f Support/verify-bundle.sh ]; then bash Support/verify-bundle.sh "$OUT"; fi
 
 cd "$ROOT/dist"
 rm -f "$NAME.zip"
