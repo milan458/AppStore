@@ -109,7 +109,8 @@ final class HotkeyCenter {
 
     /// Re-registers everything from the configuration. Skips the work when the set of hotkeys is unchanged,
     /// because the config changes on every keystroke in the editor.
-    func sync(_ config: Config, force: Bool = false) {
+    func sync(_ saved: Config, force: Bool = false) {
+        let config = LicenseCenter.gate(saved)
         var entries: [Entry] = []
         if !(isSuspended || isRecording) {
             if let combo = config.settings.launcherHotkey {

@@ -1,8 +1,10 @@
 import AppKit
 
 @main
-enum SwitchboardMain {
+enum LagoonBarMain {
     static func main() {
+        // Started by an AI assistant as a stdio server: only passes messages to the running app.
+        if CommandLine.arguments.contains("--mcp-stdio") { AssistantBridge.run() }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -13,7 +15,7 @@ enum SwitchboardMain {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // A script that exits before reading its stdin must not kill Switchboard with SIGPIPE.
+        // A script that exits before reading its stdin must not kill LagoonBar with SIGPIPE.
         signal(SIGPIPE, SIG_IGN)
         AppTracker.shared.start()
         Notifier.shared.setUp()
@@ -25,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ]
         ProfileManager.shared.start()
         TriggerCenter.shared.start()
+        LicenseCenter.shared.start()
         StatusBarController.shared.start()
         MainMenu.install()
 
@@ -32,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                 OnboardingWindowController.shared.show()
             }
+        } else if !LicenseCenter.shared.isUnlocked {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { LicenseCenter.showPage() }
         }
     }
 
@@ -42,10 +47,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         ConfigStore.shared.saveNow()
+        ClipboardHistory.shared.saveNow()
         KeepAwake.shared.set(false)
     }
 
-    /// switchboard://run/<uuid>, switchboard://run?name=Title, switchboard://open, switchboard://search
+    /// lagoonbar://run/<uuid>, lagoonbar://run?name=Title, lagoonbar://open, lagoonbar://search
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls { URLRouter.handle(url) }
     }
@@ -53,7 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 enum URLRouter {
     static func handle(_ url: URL) {
-        guard url.scheme?.lowercased() == "switchboard" else { return }
+        // Links made before the app was renamed keep working.
+        guard ["lagoonbar", "switchboard"].contains(url.scheme?.lowercased() ?? "") else { return }
         let host = (url.host ?? "").lowercased()
         let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let query = comps?.queryItems ?? []
@@ -65,8 +72,12 @@ enum URLRouter {
             } else if let name = query.first(where: { $0.name == "name" })?.value, let node = ConfigStore.shared.node(named: name) {
                 ActionRunner.shared.run(node: node)
             } else {
-                Notifier.shared.show(title: "Switchboard", body: "No action matches \(url.absoluteString)")
+                Notifier.shared.show(title: "LagoonBar", body: "No action matches \(url.absoluteString)")
             }
+        case "activate":
+            // Fills the key in; the person still presses Activate.
+            LicenseCenter.shared.draftKey = query.first(where: { $0.name == "key" })?.value ?? ""
+            LicenseCenter.showPage()
         case "search", "launcher":
             LauncherController.shared.show()
         case "refresh":
@@ -77,22 +88,22 @@ enum URLRouter {
     }
 
     static func link(for node: MenuNode) -> String {
-        "switchboard://run/\(node.id.uuidString)"
+        "lagoonbar://run/\(node.id.uuidString)"
     }
 }
 
-/// A minimal main menu so ⌘C/⌘V/⌘A/⌘W/⌘Q work in Switchboard's windows.
+/// A minimal main menu so ⌘C/⌘V/⌘A/⌘W/⌘Q work in LagoonBar's windows.
 enum MainMenu {
     static func install() {
         let main = NSMenu()
 
         let appItem = NSMenuItem()
-        let appMenu = NSMenu(title: "Switchboard")
-        appMenu.addItem(withTitle: "About Switchboard", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let appMenu = NSMenu(title: "LagoonBar")
+        appMenu.addItem(withTitle: "About LagoonBar", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Switchboard", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide LagoonBar", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Switchboard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit LagoonBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 

@@ -6,8 +6,8 @@ import UserNotifications
 
 // MARK: - Frontmost app tracking
 
-/// Remembers the last app that was active other than Switchboard, so "frontmost app" actions
-/// still target the right app when triggered from Switchboard's own windows.
+/// Remembers the last app that was active other than LagoonBar, so "frontmost app" actions
+/// still target the right app when triggered from LagoonBar's own windows.
 final class AppTracker {
     static let shared = AppTracker()
     private(set) var lastExternalApp: NSRunningApplication?
@@ -95,21 +95,33 @@ enum KeySender {
         up.post(tap: .cghidEventTap)
     }
 
+    static func snapshot(_ pb: NSPasteboard) -> [NSPasteboardItem] {
+        (pb.pasteboardItems ?? []).map { item in
+            let copy = NSPasteboardItem()
+            for t in item.types {
+                if let d = item.data(forType: t) { copy.setData(d, forType: t) }
+            }
+            return copy
+        }
+    }
+
+    static func restore(_ items: [NSPasteboardItem], to pb: NSPasteboard) {
+        pb.clearContents()
+        if !items.isEmpty { pb.writeObjects(items) }
+    }
+
     /// Types text by placing it on the clipboard, pressing ⌘V, then restoring the clipboard.
     static func paste(_ text: String) {
         let pb = NSPasteboard.general
-        var saved: [[(NSPasteboard.PasteboardType, Data)]] = []
+        var saved: [NSPasteboardItem] = []
         var ourChange = -1
         DispatchQueue.main.sync {
-            for item in pb.pasteboardItems ?? [] {
-                var entries: [(NSPasteboard.PasteboardType, Data)] = []
-                for t in item.types {
-                    if let d = item.data(forType: t) { entries.append((t, d)) }
-                }
-                saved.append(entries)
-            }
+            ClipboardHistory.shared.suspend()
+            saved = snapshot(pb)
             pb.clearContents()
             pb.setString(text, forType: .string)
+            // Asks clipboard managers not to keep this passing copy.
+            pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
             ourChange = pb.changeCount
         }
         usleep(40_000)
@@ -117,16 +129,8 @@ enum KeySender {
         usleep(600_000)
         DispatchQueue.main.sync {
             // Only restore if nobody else changed the clipboard meanwhile.
-            if pb.changeCount == ourChange {
-                pb.clearContents()
-                var items: [NSPasteboardItem] = []
-                for entries in saved {
-                    let it = NSPasteboardItem()
-                    for (t, d) in entries { it.setData(d, forType: t) }
-                    items.append(it)
-                }
-                if !items.isEmpty { pb.writeObjects(items) }
-            }
+            if pb.changeCount == ourChange { restore(saved, to: pb) }
+            ClipboardHistory.shared.resume()
         }
     }
 

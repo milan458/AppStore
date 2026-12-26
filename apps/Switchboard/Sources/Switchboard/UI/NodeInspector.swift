@@ -94,7 +94,7 @@ struct NodeInspectorContent: View {
                 Menu {
                     ForEach(StepCategory.allCases, id: \.self) { cat in
                         Section(cat.rawValue) {
-                            ForEach(StepType.allCases.filter { $0.category == cat }) { t in
+                            ForEach(StepType.offered.filter { $0.category == cat }) { t in
                                 Button {
                                     addStep(t)
                                 } label: {
@@ -132,7 +132,7 @@ struct NodeInspectorContent: View {
                 }
                 .buttonStyle(.link)
             }
-            HelpText("Trigger this action from Raycast, Alfred, Shortcuts, Stream Deck or a terminal (`open \"switchboard://run/…\"`).")
+            HelpText("Trigger this action from Raycast, Alfred, Shortcuts, Stream Deck or a terminal (`open \"lagoonbar://run/…\"`).")
         }
     }
 
@@ -150,7 +150,7 @@ struct NodeInspectorContent: View {
     func addStep(_ t: StepType) {
         store.updateNode(nodeID) { n in
             var s = Step(type: t)
-            if t == .shellScript && n.steps.isEmpty { s.text = "echo \"Hello from Switchboard\"" }
+            if t == .shellScript && n.steps.isEmpty { s.text = "echo \"Hello from LagoonBar\"" }
             n.steps.append(s)
             if n.symbol.isEmpty { n.symbol = t.symbol }
         }
@@ -199,7 +199,7 @@ struct StepHeader: View {
             Menu {
                 ForEach(StepCategory.allCases, id: \.self) { cat in
                     Section(cat.rawValue) {
-                        ForEach(StepType.allCases.filter { $0.category == cat }) { t in
+                        ForEach(StepType.offered.filter { $0.category == cat }) { t in
                             Button(t.label) { changeType(t) }
                         }
                     }

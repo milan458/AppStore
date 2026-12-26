@@ -4,6 +4,9 @@ import PackageDescription
 let package = Package(
     name: "Switchboard",
     platforms: [.macOS(.v14)],
+    products: [
+        .executable(name: "LagoonBar", targets: ["Switchboard"])
+    ],
     targets: [
         .executableTarget(
             name: "Switchboard",
@@ -13,6 +16,7 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("ApplicationServices")
             ]
-        )
+        ),
+        .testTarget(name: "SwitchboardTests", dependencies: ["Switchboard"], path: "Tests/SwitchboardTests")
     ]
 )

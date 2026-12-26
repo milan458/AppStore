@@ -7,7 +7,7 @@ name: Build Mac apps
 
 on:
   push:
-    branches: ["main", "app/**"]
+    branches: ["main", "app/**", "!app/*--signed"] # signed test builds: signed.yml
   workflow_dispatch:
 
 permissions:
@@ -70,6 +70,18 @@ jobs:
           swift build -c release --arch arm64 --arch x86_64 2>&1 | tee ../../build.log
         continue-on-error: true
 
+      # Only for apps that have an apps/<App>/Tests folder.
+      - name: Test
+        id: test
+        if: steps.build.outcome == 'success' && hashFiles(format('apps/{0}/Tests/**', matrix.app)) != ''
+        working-directory: apps/${{ matrix.app }}
+        env: # "[shots]" in the commit message: tests may put UI pictures in $SHOTS; they go to ci-results too.
+          SHOTS: ${{ contains(github.event.head_commit.message, '[shots]') && format('{0}/shots', github.workspace) || '' }}
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee -a ../../build.log
+        continue-on-error: true
+
       - name: Bundle .app
         id: bundle
         if: steps.build.outcome == 'success'
@@ -79,12 +91,12 @@ jobs:
         continue-on-error: true
 
       - name: Publish prerelease
-        if: steps.bundle.outcome == 'success'
+        if: steps.bundle.outcome == 'success' && steps.test.outcome != 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="nightly-${{ matrix.app }}${{ needs.plan.outputs.suffix }}"
-          zip="dist/${{ matrix.app }}.zip"
+          zip="$(ls dist/*.zip)"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" "$zip" --prerelease --target "$GITHUB_SHA" \
             --title "${{ matrix.app }}${{ needs.plan.outputs.suffix }} (nightly, ${GITHUB_SHA::7})" \
@@ -95,6 +107,7 @@ jobs:
         run: |
           status="FAILED"
           [ "${{ steps.build.outcome }}" == "success" ] && [ "${{ steps.bundle.outcome }}" == "success" ] && status="PASSED"
+          [ "${{ steps.test.outcome }}" == "failure" ] && status="FAILED"
           {
             echo "# ${{ matrix.app }}${{ needs.plan.outputs.suffix }}: $status"
             echo "branch: ${GITHUB_REF#refs/heads/}"
@@ -115,6 +128,7 @@ jobs:
               || { mkdir -p /tmp/res && cd /tmp/res && git init -q -b ci-results && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" && cd -; }
             mkdir -p /tmp/res/results
             cp report.md "/tmp/res/results/${{ matrix.app }}${{ needs.plan.outputs.suffix }}.md"
+            [ -d shots ] && mkdir -p "/tmp/res/shots/${{ matrix.app }}" && cp shots/*.png "/tmp/res/shots/${{ matrix.app }}/" || true
             cd /tmp/res
             git add -A && git commit -qm "ci: ${{ matrix.app }}${{ needs.plan.outputs.suffix }} $status ${GITHUB_SHA::7}" || true
             if git push -q origin ci-results; then cd - >/dev/null; break; fi

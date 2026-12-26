@@ -186,7 +186,7 @@ struct TriggersEditor: View {
             .fixedSize()
             Spacer()
         }
-        HelpText("Leader keys and double-taps follow the active profile like shortcuts do. Schedules, wake and app triggers always run.")
+        HelpText("Leader keys and double-taps follow the active profile like shortcuts do. All other triggers always run.")
     }
 
     func binding(_ id: UUID) -> Binding<Trigger> {
@@ -274,11 +274,49 @@ struct TriggerRow: View {
             Stepper(value: $trigger.intervalMinutes, in: 1...1440, step: trigger.intervalMinutes < 15 ? 1 : 5) {
                 Text("Every \(Int(trigger.intervalMinutes)) min")
             }
-            HelpText("Counts from when Switchboard starts.")
+            HelpText("Counts from when LagoonBar starts.")
         case .wake:
             HelpText("Runs a few seconds after the Mac wakes from sleep.")
         case .appLaunch, .appQuit:
             AppBundlePicker(bundleID: $trigger.bundleID, appName: $trigger.appName)
+        case .wifiJoined, .wifiLeft:
+            WiFiTriggerFields(name: $trigger.value)
+        case .displayConnected, .displayDisconnected:
+            HStack {
+                TextField("Display", text: $trigger.value, prompt: Text("Any display"))
+                Menu("Connected") {
+                    ForEach(NSScreen.screens.map { $0.localizedName }, id: \.self) { n in Button(n) { trigger.value = n } }
+                }
+                .fixedSize()
+            }
+        case .fileChanged:
+            PathField(label: "Watch", path: $trigger.value, placeholder: "~/Downloads")
+            HelpText("Runs about a second after changes stop, including changes in subfolders. Changes made while the action itself runs are ignored. Scripts get the path in $SB_TRIGGER_VALUE.")
+        }
+    }
+}
+
+struct WiFiTriggerFields: View {
+    @Binding var name: String
+    @ObservedObject private var access = WiFiNameAccess.shared
+
+    var body: some View {
+        HStack {
+            TextField("Network", text: $name, prompt: Text("Any network"))
+            Button("Use Current") {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let n = WiFiWatcher.current().name
+                    DispatchQueue.main.async { if let n = n { name = n } }
+                }
+            }
+            .disabled(!access.granted)
+        }
+        if !access.granted {
+            HStack(alignment: .top) {
+                HelpText("To tell networks apart, macOS wants LagoonBar to have Location permission. Without it, only “any network” works. LagoonBar never reads your location.")
+                Spacer()
+                Button("Allow…") { access.request() }.controlSize(.small)
+            }
         }
     }
 }

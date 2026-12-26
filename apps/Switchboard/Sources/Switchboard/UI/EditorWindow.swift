@@ -7,6 +7,7 @@ enum SidebarItem: Hashable {
     case profiles
     case settings
     case permissions
+    case meetings, clipboard, layouts, assistant, sync, license
 }
 
 enum BarTab: String, CaseIterable, Identifiable {
@@ -55,13 +56,13 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 700),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
-            w.title = "Switchboard"
+            w.title = "LagoonBar"
             w.isReleasedWhenClosed = false
             w.contentViewController = NSHostingController(rootView: EditorRootView(store: ConfigStore.shared, state: state))
             w.setContentSize(NSSize(width: 1120, height: 700))
             w.minSize = NSSize(width: 980, height: 560)
             w.center()
-            w.setFrameAutosaveName("SwitchboardEditor")
+            w.setFrameAutosaveName("LagoonBarEditor")
             w.delegate = self
             window = w
         }
@@ -113,6 +114,18 @@ struct EditorRootView: View {
             SettingsView(store: store)
         case .permissions:
             PermissionsView()
+        case .meetings:
+            MeetingsPage(store: store)
+        case .clipboard:
+            ClipboardPage(store: store)
+        case .layouts:
+            LayoutsPage(store: store)
+        case .assistant:
+            AssistantPage(store: store)
+        case .sync:
+            SyncPage(store: store)
+        case .license:
+            LicenseSettingsView()
         case .none:
             EmptyDetail(text: "Select a menu bar item, or start from a template.")
         }
@@ -123,7 +136,7 @@ struct EmptyDetail: View {
     let text: String
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: "switch.2").font(.system(size: 40)).foregroundStyle(.tertiary)
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
             Text(text).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -156,11 +169,17 @@ struct SidebarView: View {
                     store.config.bars.move(fromOffsets: from, toOffset: to)
                 }
             }
-            Section("Switchboard") {
-                Label("Templates", systemImage: "square.grid.2x2").tag(SidebarItem.templates)
+            Section("LagoonBar") {
+                Label("Packs & Templates", systemImage: "square.grid.2x2").tag(SidebarItem.templates)
                 Label("Profiles", systemImage: "square.stack.3d.up").tag(SidebarItem.profiles)
+                Label("Next Meeting", systemImage: "video").tag(SidebarItem.meetings)
+                Label("Clipboard History", systemImage: "clock.arrow.circlepath").tag(SidebarItem.clipboard)
+                Label("Window Layouts", systemImage: "rectangle.3.group").tag(SidebarItem.layouts)
+                Label("AI Assistants", systemImage: "sparkles").tag(SidebarItem.assistant)
+                Label("Sync", systemImage: "arrow.triangle.2.circlepath").tag(SidebarItem.sync)
                 Label("Permissions", systemImage: "hand.raised").tag(SidebarItem.permissions)
                 Label("Settings", systemImage: "gearshape").tag(SidebarItem.settings)
+                Label("Licence", systemImage: "key").tag(SidebarItem.license)
             }
         }
         .listStyle(.sidebar)

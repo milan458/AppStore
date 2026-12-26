@@ -38,7 +38,7 @@ final class ScriptRunner {
     }
 
     static func writeTemp(_ text: String, ext: String) -> URL? {
-        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("switchboard-\(UUID().uuidString).\(ext)")
+        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lagoonbar-\(UUID().uuidString).\(ext)")
         do {
             try text.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)

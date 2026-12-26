@@ -11,8 +11,10 @@ enum DisplayModes {
         case .menuBar: symbol = "menubar.rectangle"
         case .floating: symbol = "rectangle.topthird.inset.filled"
         case .collapsed: symbol = "rectangle.compress.vertical"
+        case .notch: symbol = "macbook"
         }
-        HUD.shared.show(symbol: symbol, text: mode.label)
+        let noNotch = mode == .notch && NotchBarController.notchedScreen == nil
+        HUD.shared.show(symbol: symbol, text: noNotch ? "No display with a notch: using the floating bar" : mode.label, duration: noNotch ? 2 : 1.1)
     }
 
     static func toggleFloating() {
@@ -261,16 +263,7 @@ final class FloatingBarController: NSObject, NSWindowDelegate {
         let event = NSApp.currentEvent
         let wantsMenu = event?.type == .rightMouseUp || (event?.modifierFlags.contains(.option) ?? false) || (event?.modifierFlags.contains(.control) ?? false)
         if bar.mode == .button && !wantsMenu {
-            if bar.isAppItem {
-                var step = Step(type: .appAction)
-                step.appPath = bar.appPath
-                step.appAction = .open
-                ActionRunner.shared.run(steps: [step], title: bar.name)
-            } else if let first = bar.firstAction {
-                ActionRunner.shared.run(node: first)
-            } else {
-                EditorWindowController.shared.show(selecting: id)
-            }
+            StatusBarController.runClick(bar)
             return
         }
         showMenu(for: id, from: sender)
