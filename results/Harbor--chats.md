@@ -1,7 +1,7 @@
 # Harbor--chats: PASSED
 branch: app/Harbor--chats
-commit: 5a9406c073f51da009530128800a8c58ccbfb35c
-date: 2026-12-25T15:19:49Z
+commit: bada84fdefefb6b2660b36b5d5a1d6b6cffdd5f5
+date: 2026-12-26T10:32:55Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -9,31 +9,31 @@ not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/
 
 ## Log tail
 Fetching https://github.com/sparkle-project/Sparkle
-[1/45356] Fetching sparkle
-Fetched https://github.com/sparkle-project/Sparkle from cache (2.82s)
+[1/45367] Fetching sparkle
+Fetched https://github.com/sparkle-project/Sparkle from cache (2.53s)
 Computing version for https://github.com/sparkle-project/Sparkle
-Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (8.82s)
+Computed https://github.com/sparkle-project/Sparkle at 2.11.1 (7.49s)
 Creating working copy for https://github.com/sparkle-project/Sparkle
 Working copy of https://github.com/sparkle-project/Sparkle resolved at 2.11.1
 Downloading binary artifact https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-[32768/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
-Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (1.16s)
+[16375/10225915] Downloading https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip
+Downloaded https://github.com/sparkle-project/Sparkle/releases/download/2.11.1/Sparkle-for-Swift-Package-Manager.zip (1.02s)
 0%: Compute target dependency graph
 Building targets in dependency order
 Target dependency graph (3 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: c8bb13feb0ef60c69f54d190673cc732
+Build description signature: c713670929d2d62fcab093e315619da7
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/c8bb13feb0ef60c69f54d190673cc732.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/apple/Intermediates.noindex/XCBuildData/c713670929d2d62fcab093e315619da7.xcbuilddata
 
 0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
 0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
 0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
 0%: Process Sparkle.xcframework (macOS)
 23%: Write LagoonDock_const_extract_protocols.json (x86_64)
@@ -49,8 +49,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/
 not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Autoupdatewarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updaterwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloaderwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installerwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Harbor/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Sparkle
 54%: Planning Swift module Harbor (x86_64)
 54%: Planning Swift module Harbor (arm64)
-92%: Link LagoonDock (arm64)
-95%: Link LagoonDock (x86_64)
+92%: Link LagoonDock (x86_64)
+95%: Link LagoonDock (arm64)
 98%: Create universal binary LagoonDock
 98%: Generate LagoonDock.dSYM for LagoonDock
 99%: Register execution policy exception for LagoonDock
