@@ -1,49 +1,130 @@
 # Dogear: PASSED
 branch: main
-commit: 45b96ff7a906afef6988efc01a91527ff080ab81
-date: 2026-12-26T07:22:48Z
+commit: a2d307ed18996ebede3e92281a311f6fe4930948
+date: 2026-12-26T07:49:22Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
+not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Autoupdatewarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updaterwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloaderwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installerwarning: not stripping binary because it is signed: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework/Versions/B/Sparkle
 
 ## Log tail
-0%: Compute target dependency graph
-Building targets in dependency order
-Target dependency graph (2 targets)
-0%: Gather provisioning inputs
-0%: Create build description
-Build description signature: 7b6b931171784f6e07a1f12d80c9e109
-
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Dogear/.build/apple/Intermediates.noindex/XCBuildData/7b6b931171784f6e07a1f12d80c9e109.xcbuilddata
-
-0%: Create build directory $(TARGET_BUILD_DIR)
-0%: Create build directory $(OBJROOT)
-0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
-0%: Create build directory $(TARGET_BUILD_DIR)/Release
-0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
-0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
-0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
-0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
-0%: Write Dogear_const_extract_protocols.json (x86_64)
-0%: Write Dogear.SwiftFileList (x86_64)
-0%: Write Dogear.LinkFileList (x86_64)
-0%: Write Dogear-OutputFileMap.json (x86_64)
-0%: Write Dogear_const_extract_protocols.json (arm64)
-0%: Write Dogear.SwiftFileList (arm64)
-0%: Write Dogear.LinkFileList (arm64)
-0%: Write Dogear-OutputFileMap.json (arm64)
-0%: Write Dogear.DependencyStaticMetadataFileList
-0%: Write Dogear.DependencyMetadataFileList
-51%: Planning Swift module Dogear (x86_64)
-51%: Planning Swift module Dogear (arm64)
-91%: Link Dogear (x86_64)
-94%: Link Dogear (arm64)
-98%: Create universal binary Dogear
-98%: Generate Dogear.dSYM for Dogear
-99%: Register execution policy exception for Dogear
-100%: Build succeeded
-Build complete!
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: replacing existing signature
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: valid on disk
-/Users/runner/work/AppStore/AppStore/dist/Dogear.app: satisfies its Designated Requirement
-Bundled /Users/runner/work/AppStore/AppStore/dist/Dogear.app
+Test Case '-[DogearTests.PageChangeTests testTextIgnoresMenusScriptsAndMarkup]' passed (0.001 seconds).
+Test Suite 'PageChangeTests' passed at 2026-12-26 07:46:28.361.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.006 (0.008) seconds
+Test Suite 'ResurfacingTests' started at 2026-12-26 07:46:28.361.
+Test Case '-[DogearTests.ResurfacingTests testISOWeek]' started.
+Test Case '-[DogearTests.ResurfacingTests testISOWeek]' passed (0.001 seconds).
+Test Case '-[DogearTests.ResurfacingTests testOnlyOldUnopenedLiveLinks]' started.
+Test Case '-[DogearTests.ResurfacingTests testOnlyOldUnopenedLiveLinks]' passed (0.001 seconds).
+Test Case '-[DogearTests.ResurfacingTests testStableWithinTheWeekAndNewNextWeek]' started.
+Test Case '-[DogearTests.ResurfacingTests testStableWithinTheWeekAndNewNextWeek]' passed (0.001 seconds).
+Test Suite 'ResurfacingTests' passed at 2026-12-26 07:46:28.365.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'SpeechScriptTests' started at 2026-12-26 07:46:28.365.
+Test Case '-[DogearTests.SpeechScriptTests testOneEndlessWordAndProgress]' started.
+Test Case '-[DogearTests.SpeechScriptTests testOneEndlessWordAndProgress]' passed (0.011 seconds).
+Test Case '-[DogearTests.SpeechScriptTests testSplitsKeepAllWords]' started.
+Test Case '-[DogearTests.SpeechScriptTests testSplitsKeepAllWords]' passed (0.004 seconds).
+Test Suite 'SpeechScriptTests' passed at 2026-12-26 07:46:28.380.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.014 (0.015) seconds
+Test Suite 'TabSessionTests' started at 2026-12-26 07:46:28.380.
+Test Case '-[DogearTests.TabSessionTests testAddressesCannotBreakOutOfTheScript]' started.
+Test Case '-[DogearTests.TabSessionTests testAddressesCannotBreakOutOfTheScript]' passed (0.000 seconds).
+Test Case '-[DogearTests.TabSessionTests testKeepsWebPagesOnly]' started.
+Test Case '-[DogearTests.TabSessionTests testKeepsWebPagesOnly]' passed (0.000 seconds).
+Test Case '-[DogearTests.TabSessionTests testRoundTrip]' started.
+Test Case '-[DogearTests.TabSessionTests testRoundTrip]' passed (0.000 seconds).
+Test Suite 'TabSessionTests' passed at 2026-12-26 07:46:28.381.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'TextAnchorTests' started at 2026-12-26 07:46:28.381.
+Test Case '-[DogearTests.TextAnchorTests testContextDoesNotSplitEmoji]' started.
+Test Case '-[DogearTests.TextAnchorTests testContextDoesNotSplitEmoji]' passed (0.002 seconds).
+Test Case '-[DogearTests.TextAnchorTests testLineBreaksAndContextPickTheRightPlace]' started.
+Test Case '-[DogearTests.TextAnchorTests testLineBreaksAndContextPickTheRightPlace]' passed (0.000 seconds).
+Test Suite 'TextAnchorTests' passed at 2026-12-26 07:46:28.384.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'DogearPackageTests.xctest' passed at 2026-12-26 07:46:28.384.
+	 Executed 69 tests, with 1 test skipped and 0 failures (0 unexpected) in 42.867 (42.888) seconds
+Test Suite 'All tests' passed at 2026-12-26 07:46:28.384.
+	 Executed 69 tests, with 1 test skipped and 0 failures (0 unexpected) in 42.867 (42.895) seconds
+script ok: com.apple.Safari
+script ok: com.apple.Safari
+script ok: com.google.Chrome
+script ok: com.google.Chrome
+script ok: com.microsoft.edgemac
+script ok: com.microsoft.edgemac
+speech speeds: 0.75→0.83 1.0→1.00 1.25→1.24 1.5→1.43 1.75→1.71 2.0→2.11
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearShare.appex: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearSafari.appex: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Helpers/DogearBridge: replacing existing signature
+total 23824
+drwx------   12 runner  staff       384 Dec 26 07:48 .
+drwx------@ 181 runner  staff      5792 Dec 26 07:48 ..
+-rw-r--r--    1 runner  staff  10227872 Dec 26 07:48 Dogear.o
+-rw-r--r--    1 runner  staff     90483 Dec 26 07:48 Dogear.swiftconstvalues
+-rwxr-xr-x    1 runner  staff    176736 Dec 26 07:47 DogearBridge-arm64
+-rwxr-xr-x    1 runner  staff    145656 Dec 26 07:47 DogearBridge-x86_64
+-rwxr-xr-x    1 runner  staff    180768 Dec 26 07:46 DogearSafari-arm64
+-rwxr-xr-x    1 runner  staff    145632 Dec 26 07:46 DogearSafari-x86_64
+-rwxr-xr-x    1 runner  staff     92912 Dec 26 07:46 DogearShare-arm64
+-rwxr-xr-x    1 runner  staff     60936 Dec 26 07:46 DogearShare-x86_64
+-rw-r--r--    1 runner  staff       343 Dec 26 07:47 protocols.json
+-rw-r--r--    1 runner  staff      5296 Dec 26 07:47 sources.txt
+2026-12-26 07:48:34.479 appintentsmetadataprocessor[11542:35878] Starting appintentsmetadataprocessor export
+2026-12-26 07:48:34.549 appintentsmetadataprocessor[11542:35878] Writing Metadata.appintents
+2026-12-26 07:48:34.549 appintentsmetadataprocessor[11542:35878] Metadata root: /Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Resources/Metadata.appintents
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework: replacing existing signature
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app: replacing existing signature
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearShare.appex
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearShare.appex
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearSafari.appex
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearSafari.appex
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Downloader.xpc
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/XPCServices/Installer.xpc
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+--prepared:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Helpers/DogearBridge
+--validated:/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/Helpers/DogearBridge
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app: valid on disk
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app: satisfies its Designated Requirement
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearShare.appex: valid on disk
+/Users/runner/work/AppStore/AppStore/dist/Savelark.app/Contents/PlugIns/DogearShare.appex: satisfies its Designated Requirement
+x86_64 arm64
+Shortcuts actions in the bundle:
+['FindBookmarksIntent', 'NextReadLaterIntent', 'SaveLinkIntent', 'ShowCollectionIntent']
+entities ['BookmarkEntity', 'CollectionEntity']
+Share extension as macOS sees it:
+     com.inertiaprojects.dogear.share(1.4.0)	12FA5290-633A-4AAE-9879-83787B361F30	2026-12-26 07:48:35 +0000	/Users/runner/Applications/Savelark.app/Contents/PlugIns/DogearShare.appex
+ (1 plug-in)
+Safari extension as macOS sees it:
+     com.inertiaprojects.dogear.safari(1.4.0)	08EB1168-2512-43EF-AAA6-3D392CAB7554	2026-12-26 07:48:38 +0000	/Users/runner/Applications/Savelark.app/Contents/PlugIns/DogearSafari.appex
+ (1 plug-in)
+Xcode Project Location: /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.1KMqslxLc0
+App Name: Check
+App Bundle Identifier: com.inertiaprojects.check
+Platform: macOS
+Language: Swift
+Warning: The following keys in your manifest.json are not supported by your current version of Safari. If these are critical to your extension, you should review your code to see if you need to make changes to support Safari:
+	persistent
+launch check ok
+helper: saved through the running app in 727 ms
+helper: later answers in ms: [250, 185, 166, 208, 166]
+helper: Savelark was closed; answer after 1.7 s: started it and saved
+helper check ok
+/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.xXEM6QaUoJ/Probe.app: replacing existing signature
+probe: sandboxed, library not readable; status ok: 1, knows the page: true; save new: 1
+Bundled /Users/runner/work/AppStore/AppStore/dist/Savelark.app
