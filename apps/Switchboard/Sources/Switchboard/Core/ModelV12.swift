@@ -68,7 +68,7 @@ struct AssistantSettings: Codable, Equatable {
 
 struct SyncSettings: Codable, Equatable {
     var enabled = false
-    /// Empty = the Switchboard folder in iCloud Drive.
+    /// Empty = the LagoonBar folder in iCloud Drive.
     var folder = ""
     /// Run live scripts and triggers that arrive from other Macs without asking on this Mac first.
     var trustAutomations = false

@@ -24,7 +24,7 @@ struct ProfilesView: View {
                         DispatchQueue.main.async { ProfileManager.shared.recheckFrontmost() }
                     }
                 ))
-                HelpText("A profile shows only its menu bar items (and only their shortcuts are active). With automatic switching on, a profile listed for the frontmost app takes over; other apps go back to the active profile above. Switch from the Switchboard menu or a profile's shortcut.")
+                HelpText("A profile shows only its menu bar items (and only their shortcuts are active). With automatic switching on, a profile listed for the frontmost app takes over; other apps go back to the active profile above. Switch from the LagoonBar menu or a profile's shortcut.")
             } header: {
                 Text("Profiles")
             }

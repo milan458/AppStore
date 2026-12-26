@@ -2,17 +2,20 @@
 import json, os, pathlib, subprocess, sys, time, urllib.error, urllib.request, uuid
 
 if os.environ.get("CI") != "true":
-    sys.exit("smoke.py replaces Switchboard's configuration and only runs on CI")
+    sys.exit("smoke.py replaces LagoonBar's configuration and only runs on CI")
 
 root = pathlib.Path(__file__).resolve().parents[3]
-app = root / "dist/Switchboard.app"
-binary = app / "Contents/MacOS/Switchboard"
-support = pathlib.Path.home() / "Library/Application Support/com.inertiaprojects.switchboard"
-work = pathlib.Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "switchboard-smoke"
+app = root / "dist/LagoonBar.app"
+binary = app / "Contents/MacOS/LagoonBar"
+support = pathlib.Path.home() / "Library/Application Support/com.inertiaprojects.lagoonbar"
+former = support.with_name("com.inertiaprojects.switchboard")   # the app's name up to 1.2
+work = pathlib.Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "lagoonbar-smoke"
 watched, shared, marks = work / "watched", work / "shared", work / "marks"
 if support.exists():   # left by the unit tests
-    support.rename(support.with_name(f"switchboard-before-smoke-{int(time.time())}"))
-for d in (support, watched, shared, marks):
+    support.rename(support.with_name(f"lagoonbar-before-smoke-{int(time.time())}"))
+if former.exists():
+    former.rename(former.with_name(f"switchboard-before-smoke-{int(time.time())}"))
+for d in (former, watched, shared, marks):
     d.mkdir(parents=True, exist_ok=True)
 
 failures = 0
@@ -43,7 +46,7 @@ own = {"id": ident(), "name": "Mine", "symbol": "bolt", "live": live("local-ran"
     {**node("Hello", [shell("echo from-the-app")]), "id": hello},
     {**node("On file", [shell(f'echo "$SB_TRIGGER_VALUE" > "{marks}/file"')], triggers=[{"id": ident(), "kind": "fileChanged", "enabled": True, "value": str(watched)}]), "id": onfile},
 ]}
-(support / "config.json").write_text(json.dumps({
+(former / "config.json").write_text(json.dumps({
     "format": "switchboard", "version": 2, "bars": [own], "profiles": [],
     "settings": {"onboardingDone": True, "assistant": {"enabled": True, "port": 8399}, "clipboard": {"enabled": True},
                  "meetings": {"enabled": True}, "sync": {"enabled": True, "folder": str(shared)}}}))
@@ -52,20 +55,21 @@ own = {"id": ident(), "name": "Mine", "symbol": "bolt", "live": live("local-ran"
 apple = time.time() - 978307200
 def record(payload, **k): return {"payload": json.dumps(payload), "deleted": False, "modified": apple, "moved": apple, **k}
 rbar = ident()
-(shared / "switchboard-OTHER.json").write_text(json.dumps({
-    "format": "switchboard-sync", "version": 1, "deviceID": "OTHER", "deviceName": "Other Mac", "writtenAt": apple,
+(shared / "lagoonbar-OTHER.json").write_text(json.dumps({
+    "format": "lagoonbar-sync", "version": 1, "deviceID": "OTHER", "deviceName": "Other Mac", "writtenAt": apple,
     "records": {"order:bars": record([rbar]), f"bar:{rbar}": record({"id": rbar, "name": "Remote", "symbol": "star",
         "live": live("remote-ran")})}}))
 
 log = open(work / "app.log", "w")
 p = subprocess.Popen(["open", "-W", "--stdout", str(work / "out.log"), "--stderr", str(work / "err.log"), str(app)], stdout=log, stderr=log)
-running = lambda: subprocess.run(["pgrep", "-x", "Switchboard"], capture_output=True).returncode == 0
+running = lambda: subprocess.run(["pgrep", "-x", "LagoonBar"], capture_output=True).returncode == 0
 
 try:
     check("app starts", wait(running, 30))
     config = lambda: json.loads((support / "config.json").read_text())
     check("configuration upgraded", wait(lambda: config()["version"] == 3))
     check("v1.1 backup kept", json.loads((support / "config-v2-backup.json").read_text())["version"] == 2)
+    check("Switchboard's own files stay", json.loads((former / "config.json").read_text())["version"] == 2)
     check("menus kept", wait(lambda: any(b["id"] == own["id"] and len(b["nodes"]) == 2 for b in config()["bars"])))
 
     # Assistant server
@@ -127,7 +131,7 @@ asyncio.run(main())
 
     # Sync
     check("menu from the other Mac arrives", wait(lambda: any(b["name"] == "Remote" for b in config()["bars"])))
-    mine = [f for f in shared.glob("switchboard-*.json") if "OTHER" not in f.name]
+    mine = [f for f in shared.glob("lagoonbar-*.json") if "OTHER" not in f.name]
     check("this Mac wrote its own file", len(mine) == 1)
     text = mine[0].read_text() if mine else ""
     check("synced file holds the menus, no clipboard and no key", hello in text and "ordinary text" not in text and (key not in text))
@@ -137,10 +141,10 @@ asyncio.run(main())
     check("app still running", running())
 
     # The same app the way the signed build runs: hardened runtime plus entitlements.
-    subprocess.run(["pkill", "-x", "Switchboard"])
+    subprocess.run(["pkill", "-x", "LagoonBar"])
     wait(lambda: not running())
     ent = root / "apps/Switchboard/Support/Switchboard.entitlements"
-    hard = work / "hardened/Switchboard.app"
+    hard = work / "hardened/LagoonBar.app"
     subprocess.run(["ditto", app, hard], check=True)
     subprocess.run(["codesign", "--force", "--options", "runtime", "--sign", "-", "--entitlements", ent, hard], check=True, capture_output=True)
     signed = subprocess.run(["codesign", "-d", "--entitlements", "-", "-v", hard], capture_output=True, text=True)
@@ -151,15 +155,34 @@ asyncio.run(main())
     run = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "run_action", "arguments": {"id": hello}}}
     check("hardened app runs scripts", "from-the-app" in json.dumps(post(run, auth)[1]))
     check("held script still held after a restart", not (marks / "remote-ran").exists())
+
+    # Without a licence nothing runs, and the setup is untouched.
+    subprocess.run(["pkill", "-x", "LagoonBar"])
+    wait(lambda: not running())
+    before = config()["bars"]
+    (marks / "local-ran").unlink()
+    subprocess.run(["defaults", "write", "com.inertiaprojects.lagoonbar", "testBuildNeedsLicence", "-bool", "true"], check=True)
+    subprocess.Popen(["open", str(app)])
+    check("starts without a licence", wait(running, 20))
+    time.sleep(8)
+    (watched / "locked.txt").write_text("x")
+    time.sleep(4)
+    def closed():
+        try: post(ping, auth)
+        except OSError: return True
+        return False
+    check("no licence: assistant server is off", closed())
+    check("no licence: live scripts and triggers don't run", not (marks / "local-ran").exists() and not (marks / "file").read_text().strip().endswith("locked.txt"))
+    check("no licence: menus are kept", config()["bars"] == before and running())
 except Exception as e:
     check("smoke test completed", False, repr(e))
 finally:
-    subprocess.run(["pkill", "-x", "Switchboard"])
+    subprocess.run(["pkill", "-x", "LagoonBar"])
     time.sleep(1)
     if failures:
         for f in ("out.log", "err.log"):
             if (work / f).exists(): print(f"--- {f}\n" + (work / f).read_text()[-3000:])
-        for f in sorted((pathlib.Path.home() / "Library/Logs/DiagnosticReports").glob("Switchboard*"))[-1:]:
+        for f in sorted((pathlib.Path.home() / "Library/Logs/DiagnosticReports").glob("LagoonBar*"))[-1:]:
             print(f.read_text()[:6000])
 print(f"{failures} failed")
 sys.exit(failures != 0)

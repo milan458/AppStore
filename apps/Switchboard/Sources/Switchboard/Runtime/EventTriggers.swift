@@ -5,7 +5,7 @@ import CoreWLAN
 import Network
 
 /// Location permission, which macOS requires before it tells an app the name of the Wi-Fi network.
-/// Switchboard never asks for the location itself.
+/// LagoonBar never asks for the location itself.
 final class WiFiNameAccess: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = WiFiNameAccess()
     private let manager = CLLocationManager()
@@ -43,7 +43,7 @@ final class WiFiWatcher {
     private var timer: Timer?
     private var known: WiFiState?
     private var pending: DispatchWorkItem?
-    private let queue = DispatchQueue(label: "com.inertiaprojects.switchboard.wifi", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inertiaprojects.lagoonbar.wifi", qos: .utility)
     var onChange: ((WiFiChange) -> Void)?
 
     /// May block for a moment; call off the main thread.

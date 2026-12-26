@@ -274,7 +274,7 @@ struct TriggerRow: View {
             Stepper(value: $trigger.intervalMinutes, in: 1...1440, step: trigger.intervalMinutes < 15 ? 1 : 5) {
                 Text("Every \(Int(trigger.intervalMinutes)) min")
             }
-            HelpText("Counts from when Switchboard starts.")
+            HelpText("Counts from when LagoonBar starts.")
         case .wake:
             HelpText("Runs a few seconds after the Mac wakes from sleep.")
         case .appLaunch, .appQuit:
@@ -313,7 +313,7 @@ struct WiFiTriggerFields: View {
         }
         if !access.granted {
             HStack(alignment: .top) {
-                HelpText("To tell networks apart, macOS wants Switchboard to have Location permission. Without it, only “any network” works. Switchboard never reads your location.")
+                HelpText("To tell networks apart, macOS wants LagoonBar to have Location permission. Without it, only “any network” works. LagoonBar never reads your location.")
                 Spacer()
                 Button("Allow…") { access.request() }.controlSize(.small)
             }

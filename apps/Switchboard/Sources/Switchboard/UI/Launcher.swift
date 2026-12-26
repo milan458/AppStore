@@ -26,7 +26,7 @@ enum LauncherScope {
         switch self {
         case .all: return "Search actions, apps, settings…"
         case .clipboard: return "Search what you copied…"
-        case .bookmarks: return "Search Dogear bookmarks…"
+        case .bookmarks: return "Search Savelark bookmarks…"
         }
     }
 }
@@ -110,7 +110,7 @@ final class LauncherModel: ObservableObject {
         guard ConfigStore.shared.config.settings.launcherBookmarks, let lib = DogearBridge.shared.library else { return [] }
         let names = Dictionary(lib.collections.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         return lib.bookmarks.sorted { ($0.isPinned ? 0 : 1) < ($1.isPinned ? 0 : 1) }.map { b in
-            let place = ["Dogear", b.collectionID.flatMap { names[$0] }, b.url.host].compactMap { $0 }.joined(separator: " · ")
+            let place = ["Savelark", b.collectionID.flatMap { names[$0] }, b.url.host].compactMap { $0 }.joined(separator: " · ")
             return LauncherEntry(id: b.id, title: b.title, subtitle: place, symbol: "bookmark", tintHex: "", hotkey: nil,
                                  run: { NSWorkspace.shared.open(b.url) }, isExtra: true, searchText: b.url.absoluteString + " " + b.tags.joined(separator: " "))
         }
@@ -130,11 +130,11 @@ final class LauncherModel: ObservableObject {
                                           run: { ActionRunner.shared.run(node: n) }))
             }
         }
-        list.append(LauncherEntry(id: UUID(), title: "Open Switchboard Editor", subtitle: "Switchboard", symbol: "switch.2", tintHex: "", hotkey: nil,
+        list.append(LauncherEntry(id: UUID(), title: "Open LagoonBar Editor", subtitle: "LagoonBar", symbol: "switch.2", tintHex: "", hotkey: nil,
                                   run: { EditorWindowController.shared.show(selecting: nil) }))
         let config = ConfigStore.shared.config
         if config.settings.clipboard.enabled {
-            list.append(LauncherEntry(id: UUID(), title: "Clipboard History", subtitle: "Switchboard", symbol: "clock.arrow.circlepath", tintHex: "", hotkey: nil,
+            list.append(LauncherEntry(id: UUID(), title: "Clipboard History", subtitle: "LagoonBar", symbol: "clock.arrow.circlepath", tintHex: "", hotkey: nil,
                                       run: { LauncherController.shared.show(scope: .clipboard) }))
         }
         if let m = MeetingService.shared.joinable, let link = m.link {
@@ -143,13 +143,13 @@ final class LauncherModel: ObservableObject {
         }
         let bookmarks = bookmarkEntries()
         if !bookmarks.isEmpty {
-            list.append(LauncherEntry(id: UUID(), title: "Dogear Bookmarks", subtitle: "Switchboard", symbol: "bookmark", tintHex: "", hotkey: nil,
+            list.append(LauncherEntry(id: UUID(), title: "Savelark Bookmarks", subtitle: "LagoonBar", symbol: "bookmark", tintHex: "", hotkey: nil,
                                       run: { LauncherController.shared.show(scope: .bookmarks) }))
         }
         list += bookmarks + clipboardEntries()
         for p in config.profiles {
             let id = p.id
-            list.append(LauncherEntry(id: UUID(), title: "Switch to Profile: \(p.name)", subtitle: "Switchboard · Profile", symbol: p.symbol, tintHex: "", hotkey: p.hotkey,
+            list.append(LauncherEntry(id: UUID(), title: "Switch to Profile: \(p.name)", subtitle: "LagoonBar · Profile", symbol: p.symbol, tintHex: "", hotkey: p.hotkey,
                                       run: { ProfileManager.shared.activate(id) }, isExtra: true))
         }
         if config.settings.launcherSettingsPanes {
@@ -177,7 +177,7 @@ final class LauncherModel: ObservableObject {
                 self.objectWillChange.send()
             }
         }
-        list.append(LauncherEntry(id: UUID(), title: "Refresh Live Items", subtitle: "Switchboard", symbol: "arrow.clockwise", tintHex: "", hotkey: nil,
+        list.append(LauncherEntry(id: UUID(), title: "Refresh Live Items", subtitle: "LagoonBar", symbol: "arrow.clockwise", tintHex: "", hotkey: nil,
                                   run: { LiveScriptManager.shared.refreshAll() }))
         entries = list
     }
@@ -221,6 +221,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     func show(scope: LauncherScope = .all) {
+        guard LicenseCenter.shared.isUnlocked else { LicenseCenter.showPage(); return }
         model.scope = scope
         searchField?.placeholderString = scope.placeholder
         model.rebuild()

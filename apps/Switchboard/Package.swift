@@ -4,6 +4,9 @@ import PackageDescription
 let package = Package(
     name: "Switchboard",
     platforms: [.macOS(.v14)],
+    products: [
+        .executable(name: "LagoonBar", targets: ["Switchboard"])
+    ],
     targets: [
         .executableTarget(
             name: "Switchboard",

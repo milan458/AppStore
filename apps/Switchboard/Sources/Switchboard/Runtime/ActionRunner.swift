@@ -42,9 +42,14 @@ final class ActionRunner {
             }
             return
         }
+        guard LicenseCenter.shared.isUnlocked else {
+            completion?(.notRun("LagoonBar needs a licence on this Mac."))
+            LicenseCenter.showPage()
+            return
+        }
         if steps.isEmpty {
             completion?(.notRun("This action has no steps."))
-            Notifier.shared.show(title: title, body: "This action has no steps yet. Add some in the Switchboard editor.")
+            Notifier.shared.show(title: title, body: "This action has no steps yet. Add some in the LagoonBar editor.")
             return
         }
         let ctx = Context()
@@ -71,7 +76,7 @@ final class ActionRunner {
         if steps.contains(where: { $0.type.needsAccessibility }) && !Permissions.accessibilityGranted {
             let a = NSAlert()
             a.messageText = "Accessibility permission needed"
-            a.informativeText = "“\(title)” sends keystrokes or works with other apps’ windows or text, which macOS only allows after you enable Switchboard in System Settings → Privacy & Security → Accessibility."
+            a.informativeText = "“\(title)” sends keystrokes or works with other apps’ windows or text, which macOS only allows after you enable LagoonBar in System Settings → Privacy & Security → Accessibility."
             a.addButton(withTitle: "Open System Settings")
             a.addButton(withTitle: "Cancel")
             NSApp.activate(ignoringOtherApps: true)
@@ -79,7 +84,7 @@ final class ActionRunner {
                 Permissions.promptAccessibility()
                 Permissions.openAccessibilitySettings()
             }
-            completion?(.notRun("Switchboard needs Accessibility permission for this action."))
+            completion?(.notRun("LagoonBar needs Accessibility permission for this action."))
             return
         }
 
@@ -92,7 +97,7 @@ final class ActionRunner {
                     if ConfigStore.shared.config.settings.notifyOnFailure {
                         Notifier.shared.show(title: "“\(title)” — \(label)", body: error)
                     }
-                    NSLog("Switchboard: %@ — %@: %@", title, label, error)
+                    NSLog("LagoonBar: %@ — %@: %@", title, label, error)
                     completion?(.failed("\(label): \(error)"))
                     return
                 }
@@ -285,7 +290,7 @@ final class ActionRunner {
                 args += ["--input-path", u.path]
                 cleanup.append(u)
             }
-            let outURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("switchboard-out-\(UUID().uuidString).txt")
+            let outURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lagoonbar-out-\(UUID().uuidString).txt")
             if step.output != .none {
                 args += ["--output-path", outURL.path]
             }
@@ -376,7 +381,7 @@ final class ActionRunner {
             guard let app = resolvedApp(step, ctx) else {
                 return step.appPath.isEmpty ? "No frontmost app found." : "\(AppInfo.displayName(forPath: step.appPath)) isn't running."
             }
-            if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { return "Switchboard won't quit or hide itself from an action." }
+            if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { return "LagoonBar won't quit or hide itself from an action." }
             if app.bundleIdentifier == "com.apple.finder" && step.type != .hideApp {
                 _ = ScriptRunner.shell("killall Finder")
                 return nil
@@ -419,7 +424,7 @@ final class ActionRunner {
             return DogearBridge.shared.openCollection(step.target, openAll: step.openAll)
 
         case .clipboardHistory:
-            if !ConfigStore.shared.config.settings.clipboard.enabled { return "Turn on clipboard history in Switchboard’s settings first." }
+            if !ConfigStore.shared.config.settings.clipboard.enabled { return "Turn on clipboard history in LagoonBar’s settings first." }
             DispatchQueue.main.async { LauncherController.shared.show(scope: .clipboard) }
             return nil
 

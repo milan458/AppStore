@@ -14,7 +14,7 @@ final class AssistantServer: ObservableObject {
     private var proto: MCPProtocol?
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var asking = false
-    private let queue = DispatchQueue(label: "com.inertiaprojects.switchboard.assistant")
+    private let queue = DispatchQueue(label: "com.inertiaprojects.lagoonbar.assistant")
 
     // MARK: Access key
 
@@ -138,7 +138,7 @@ final class AssistantServer: ObservableObject {
         let a = NSAlert()
         a.alertStyle = .warning
         a.messageText = question
-        let who = client.isEmpty ? "An AI assistant connected to Switchboard" : "An AI assistant (“\(ClipboardRules.preview(ActionDescription.visible(client), limit: 40))”)"
+        let who = client.isEmpty ? "An AI assistant connected to LagoonBar" : "An AI assistant (“\(ClipboardRules.preview(ActionDescription.visible(client), limit: 40))”)"
         a.informativeText = "\(who) asked for this. Actions can run scripts with your rights, so check the content below."
         let no = a.addButton(withTitle: "Don’t Allow")
         no.keyEquivalent = "\r"

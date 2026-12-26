@@ -3,31 +3,33 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleExecutable</key><string>Switchboard</string>
+    <key>CFBundleExecutable</key><string>LagoonBar</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>CFBundleIdentifier</key><string>com.inertiaprojects.switchboard</string>
+    <key>CFBundleIdentifier</key><string>com.inertiaprojects.lagoonbar</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>Switchboard</string>
-    <key>CFBundleDisplayName</key><string>Switchboard</string>
+    <key>CFBundleName</key><string>LagoonBar</string>
+    <key>CFBundleDisplayName</key><string>LagoonBar</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.2.0</string>
-    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>1.3.0</string>
+    <key>CFBundleVersion</key><string>4</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <!-- Test builds only: runs without a licence and uses Dodo's test mode. A release removes it. -->
+    <key>LicenseTesting</key><true/>
     <key>LSUIElement</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Inertia Projects</string>
-    <key>NSAppleEventsUsageDescription</key><string>Switchboard sends Apple Events when you run AppleScript actions or toggle system settings such as Dark Mode.</string>
-    <key>NSCalendarsFullAccessUsageDescription</key><string>Switchboard shows your next meeting in the menu bar and opens its call link. Events stay on this Mac.</string>
-    <key>NSLocationWhenInUseUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use your location. Switchboard uses the name to run your Wi-Fi triggers and never reads your location.</string>
-    <key>NSLocationUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use your location. Switchboard uses the name to run your Wi-Fi triggers and never reads your location.</string>
-    <key>NSDesktopFolderUsageDescription</key><string>Switchboard opens or watches files on your Desktop when one of your actions uses them.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>Switchboard opens or watches files in your Documents folder when one of your actions uses them.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Switchboard opens or watches files in your Downloads folder when one of your actions uses them.</string>
+    <key>NSAppleEventsUsageDescription</key><string>LagoonBar sends Apple Events when you run AppleScript actions or toggle system settings such as Dark Mode.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>LagoonBar shows your next meeting in the menu bar and opens its call link. Events stay on this Mac.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use your location. LagoonBar uses the name to run your Wi-Fi triggers and never reads your location.</string>
+    <key>NSLocationUsageDescription</key><string>macOS shares the name of your Wi-Fi network only with apps allowed to use your location. LagoonBar uses the name to run your Wi-Fi triggers and never reads your location.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>LagoonBar opens or watches files on your Desktop when one of your actions uses them.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>LagoonBar opens or watches files in your Documents folder when one of your actions uses them.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>LagoonBar opens or watches files in your Downloads folder when one of your actions uses them.</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
-            <key>CFBundleURLName</key><string>com.inertiaprojects.switchboard</string>
-            <key>CFBundleURLSchemes</key><array><string>switchboard</string></array>
+            <key>CFBundleURLName</key><string>com.inertiaprojects.lagoonbar</string>
+            <key>CFBundleURLSchemes</key><array><string>lagoonbar</string><string>switchboard</string></array>
         </dict>
     </array>
     <key>NSPrincipalClass</key><string>NSApplication</string>

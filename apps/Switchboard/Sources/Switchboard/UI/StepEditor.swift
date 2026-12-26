@@ -160,9 +160,9 @@ struct StepEditor: View {
             DogearCollectionPicker(collectionID: $step.target)
             Picker("Do", selection: $step.openAll) {
                 Text("Open all its bookmarks").tag(true)
-                Text("Show it in Dogear").tag(false)
+                Text("Show it in Savelark").tag(false)
             }
-            HelpText("Needs Dogear 1.2 or later.")
+            HelpText("Needs Savelark on this Mac.")
 
         case .switchProfile:
             Picker("Profile", selection: $step.target) {
@@ -227,7 +227,7 @@ struct StepEditor: View {
         case .lockScreen:
             AccessibilityHint()
         case .keepAwake:
-            HelpText("Prevents sleep until toggled off or Switchboard quits.")
+            HelpText("Prevents sleep until toggled off or LagoonBar quits.")
         case .emptyTrash:
             HelpText("Permanently deletes the Trash. Consider turning on “Ask before running”.")
         case .wifi:

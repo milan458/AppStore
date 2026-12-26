@@ -7,7 +7,7 @@ name: Build Mac apps
 
 on:
   push:
-    branches: ["main", "app/**"]
+    branches: ["main", "app/**", "!app/*--signed"] # signed builds: signed.yml
   workflow_dispatch:
 
 permissions:
@@ -96,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="nightly-${{ matrix.app }}${{ needs.plan.outputs.suffix }}"
-          zip="dist/${{ matrix.app }}.zip"
+          zip="$(ls dist/*.zip)"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" "$zip" --prerelease --target "$GITHUB_SHA" \
             --title "${{ matrix.app }}${{ needs.plan.outputs.suffix }} (nightly, ${GITHUB_SHA::7})" \

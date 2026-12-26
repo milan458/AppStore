@@ -10,9 +10,9 @@ enum ImportExport {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType.json]
         if let b = bars, b.count == 1 {
-            panel.nameFieldStringValue = "\(b[0].name).switchboard.json"
+            panel.nameFieldStringValue = "\(b[0].name).lagoonbar.json"
         } else {
-            panel.nameFieldStringValue = "Switchboard Configuration.json"
+            panel.nameFieldStringValue = "LagoonBar Configuration.json"
         }
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -140,7 +140,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("General") {
-                Toggle("Launch Switchboard at login", isOn: Binding(get: { loginEnabled }, set: { v in
+                Toggle("Launch LagoonBar at login", isOn: Binding(get: { loginEnabled }, set: { v in
                     loginError = LoginItem.set(v)
                     loginEnabled = LoginItem.isEnabled
                 }))
@@ -148,10 +148,10 @@ struct SettingsView: View {
                     Text(e).font(.caption).foregroundStyle(.red)
                 }
                 if LoginItem.needsApproval {
-                    HelpText("macOS needs you to approve Switchboard in System Settings → General → Login Items.")
+                    HelpText("macOS needs you to approve LagoonBar in System Settings → General → Login Items.")
                 }
-                Toggle("Show the Switchboard icon in the menu bar", isOn: settings.showControlItem)
-                HelpText("When hidden, open the editor from any item's “Edit…” menu entry, or by launching Switchboard again.")
+                Toggle("Show the LagoonBar icon in the menu bar", isOn: settings.showControlItem)
+                HelpText("When hidden, open the editor from any item's “Edit…” menu entry, or by launching LagoonBar again.")
                 Toggle("Notify me when an action fails", isOn: settings.notifyOnFailure)
             }
             Section("Search Actions") {
@@ -162,7 +162,7 @@ struct SettingsView: View {
                 Toggle("Also find apps", isOn: settings.launcherApps)
                 Toggle("Also find System Settings panes", isOn: settings.launcherSettingsPanes)
                 if DogearBridge.appURL != nil {
-                    Toggle("Also find Dogear bookmarks", isOn: settings.launcherBookmarks)
+                    Toggle("Also find Savelark bookmarks", isOn: settings.launcherBookmarks)
                 }
                 Toggle("Calculator (type a sum such as 12*(3+4))", isOn: settings.launcherCalculator)
             }
@@ -185,7 +185,7 @@ struct SettingsView: View {
                     HelpText("Point at the notch to open your items around it. " + (NotchBarController.notchedScreen == nil ? "No display with a notch is in use right now, so the floating bar is shown instead." : "With the lid closed or on a Mac without a notch, the floating bar is shown instead."))
                 }
                 if settings.wrappedValue.displayMode == .collapsed {
-                    HelpText("All items live in the Switchboard icon's menu — handy on crowded or notched menu bars.")
+                    HelpText("All items live in the LagoonBar icon's menu — handy on crowded or notched menu bars.")
                 }
                 LabeledContent("Toggle floating bar") { ShortcutField(combo: settings.displayModeHotkey) }
                 LabeledContent("Toggle collapsed") { ShortcutField(combo: settings.collapseHotkey) }
@@ -237,7 +237,7 @@ struct SettingsView: View {
                 LabeledContent("Version") {
                     Text((Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev")
                 }
-                HelpText("Switchboard by Inertia Projects. Your data stays on this Mac unless you turn on Sync, which uses a folder you choose. No analytics, no servers; the only network requests are the ones in your own actions and icon links.")
+                HelpText("LagoonBar by Inertia Projects. Your data stays on this Mac unless you turn on Sync, which uses a folder you choose. No analytics, no servers; the only network requests are the licence check, your own actions and icon links.")
             }
         }
         .formStyle(.grouped)
@@ -279,7 +279,7 @@ struct PermissionsView: View {
                     if MeetingService.isDenied { MeetingService.openPrivacySettings() } else { MeetingService.shared.requestAccess() }
                 }
                 PermissionRow(title: "Location", symbol: "wifi",
-                              detail: "Only for triggers that name a Wi-Fi network: macOS shares the network’s name only with apps allowed to use your location. Switchboard never reads the location.",
+                              detail: "Only for triggers that name a Wi-Fi network: macOS shares the network’s name only with apps allowed to use your location. LagoonBar never reads the location.",
                               granted: wifi.granted, actionTitle: "Allow…") {
                     wifi.request()
                 }
@@ -297,7 +297,7 @@ struct PermissionsView: View {
                     Permissions.openNotificationSettings()
                 }
                 PermissionRow(title: "Launch at Login", symbol: "power",
-                              detail: "Start Switchboard automatically so your menus and hotkeys are always there.",
+                              detail: "Start LagoonBar automatically so your menus and hotkeys are always there.",
                               granted: loginEnabled,
                               actionTitle: loginEnabled ? "Turn Off" : "Turn On") {
                     LoginItem.set(!loginEnabled)

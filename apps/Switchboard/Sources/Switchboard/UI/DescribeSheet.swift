@@ -125,7 +125,7 @@ struct DescribeSheet: View {
             }
         }
         if d.steps.isEmpty {
-            Text("None of this can be done with Switchboard’s steps.").foregroundStyle(.secondary)
+            Text("None of this can be done with LagoonBar’s steps.").foregroundStyle(.secondary)
         } else {
             Form {
                 Section("Action") {

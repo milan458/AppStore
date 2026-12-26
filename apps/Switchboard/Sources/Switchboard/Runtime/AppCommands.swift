@@ -12,7 +12,7 @@ enum AppCommands {
         let url: URL? = expanded.isEmpty ? running?.bundleURL : URL(fileURLWithPath: expanded)
         let name = running?.localizedName ?? (expanded.isEmpty ? "the app" : AppInfo.displayName(forPath: expanded))
         if let r = running, r.processIdentifier == ProcessInfo.processInfo.processIdentifier, kind != .revealInFinder {
-            return "Switchboard won't run app commands on itself."
+            return "LagoonBar won't run app commands on itself."
         }
 
         switch kind {

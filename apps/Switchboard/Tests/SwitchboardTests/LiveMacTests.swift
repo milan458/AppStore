@@ -10,7 +10,7 @@ final class LiveMacTests: XCTestCase {
     override func setUpWithError() throws {
         guard ProcessInfo.processInfo.environment["CI"] == "true" else { throw XCTSkip("only on CI") }
         guard Permissions.accessibilityGranted else { throw XCTSkip("no Accessibility permission here") }
-        file = FileManager.default.temporaryDirectory.appendingPathComponent("switchboard-live-\(UUID().uuidString.prefix(6)).txt")
+        file = FileManager.default.temporaryDirectory.appendingPathComponent("lagoonbar-live-\(UUID().uuidString.prefix(6)).txt")
         try "helo wrld".write(to: file, atomically: true, encoding: .utf8)
         let textEdit = try XCTUnwrap(NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit"))
         let opened = expectation(description: "TextEdit opens")

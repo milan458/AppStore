@@ -45,7 +45,7 @@ struct DogearLibrary: Equatable {
         switch u.scheme?.lowercased() {
         case "http", "https": return true
         case "file": return u.pathExtension.lowercased() == "pdf"
-        case "dogear": return u.host == "book"
+        case "savelark", "dogear": return u.host == "book"
         default: return false
         }
     }
@@ -57,8 +57,8 @@ struct DogearLibrary: Equatable {
 }
 
 enum DogearLinks {
-    /// `dogear://collection/<UUID>` shows a collection, `…/open` opens all its bookmarks.
-    static func collection(_ id: UUID, openAll: Bool) -> URL? {
-        URL(string: "dogear://collection/\(id.uuidString)" + (openAll ? "/open" : ""))
+    /// `savelark://collection/<UUID>` shows a collection, `…/open` opens all its bookmarks.
+    static func collection(_ id: UUID, openAll: Bool, scheme: String = "savelark") -> URL? {
+        URL(string: "\(scheme)://collection/\(id.uuidString)" + (openAll ? "/open" : ""))
     }
 }

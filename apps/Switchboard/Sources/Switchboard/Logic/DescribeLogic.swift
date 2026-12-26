@@ -1,6 +1,6 @@
 import Foundation
 
-/// "Describe it": turns the on-device model's answer into steps Switchboard really has. The model only
+/// "Describe it": turns the on-device model's answer into steps LagoonBar really has. The model only
 /// proposes; everything it names (apps, settings, shortcuts, keys, links) is checked here, and whatever
 /// can't be matched is reported instead of guessed.
 enum DescribeKind: String, CaseIterable {
@@ -105,14 +105,14 @@ enum DescribeLogic {
         func named(_ list: [String]) -> String? { list.first { $0.caseInsensitiveCompare(value) == .orderedSame } }
 
         switch kind {
-        case .unsupported: return fail("Switchboard has no step for this.")
+        case .unsupported: return fail("LagoonBar has no step for this.")
         case .hideOthers, .joinMeeting: return ok { _ in }
         case .openApp, .quitApp, .hideApp:
             let name = app.isEmpty ? value : app
             guard let path = findApp(name, catalog.apps) else { return fail(name.isEmpty ? "no app was named." : "no app called “\(name)” was found on this Mac.") }
             return ok { $0.appPath = path }
         case .openURL:
-            guard let link = link(value, schemes: catalog.schemes) else { return fail("“\(value)” isn’t a link Switchboard can open safely.") }
+            guard let link = link(value, schemes: catalog.schemes) else { return fail("“\(value)” isn’t a link LagoonBar can open safely.") }
             return ok { $0.value = link }
         case .openPath:
             guard value.hasPrefix("/") || value.hasPrefix("~") else { return fail("“\(value)” isn’t a file or folder path.") }
@@ -138,7 +138,7 @@ enum DescribeLogic {
             return value.isEmpty ? fail("the text is missing.") : ok { $0.value = value }
         case .wait:
             guard let n = Double(value.filter { $0.isNumber || $0 == "." }), n > 0 else { return fail("the waiting time is missing.") }
-            return n > 600 ? fail("Switchboard can wait at most 10 minutes in an action.") : ok { $0.seconds = max(0.1, n) }
+            return n > 600 ? fail("LagoonBar can wait at most 10 minutes in an action.") : ok { $0.seconds = max(0.1, n) }
         case .shortcut:
             guard let n = named(catalog.shortcuts) else { return fail("there is no Apple Shortcut called “\(value)”.") }
             return ok { $0.value = n }

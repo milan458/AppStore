@@ -3,6 +3,8 @@
 # Usage: scripts/bundle-app.sh <AppDir>   (run from repo root, after swift build -c release)
 # Expects apps/<AppDir>/Support/Info.plist; optional Support/AppIcon.icns,
 # Support/<AppDir>.entitlements, and SwiftPM resource bundles.
+# SIGN_IDENTITY="Developer ID Application" signs for release instead: hardened runtime and
+# Apple's timestamp, which notarization requires.
 # Optional hooks, called with the .app path: Support/bundle-extras.sh (before signing; may add and sign
 # app extensions in Contents/PlugIns) and Support/verify-bundle.sh (after signing, only when CI is set).
 set -euo pipefail
@@ -14,7 +16,9 @@ cd "$SRC"
 
 BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
 EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' Support/Info.plist)"
-OUT="$ROOT/dist/$APP.app"
+# The name people see; the folder can keep an older one (apps/Harbor is LagoonDock).
+NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' Support/Info.plist)"
+OUT="$ROOT/dist/$NAME.app"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
@@ -23,18 +27,46 @@ cp Support/Info.plist "$OUT/Contents/Info.plist"
 [ -f Support/AppIcon.icns ] && cp Support/AppIcon.icns "$OUT/Contents/Resources/"
 for b in "$BIN_DIR"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$OUT/Contents/Resources/"; done
 
+# Frameworks (Sparkle), from the build folder or the package's own download.
+FRAMEWORK="$(find "$BIN_DIR" .build/artifacts -name Sparkle.framework -type d -prune 2>/dev/null | head -1)"
+if grep -q sparkle-project Package.swift; then
+  [ -n "$FRAMEWORK" ] || { echo "error: Sparkle.framework was not found"; exit 1; }
+  mkdir -p "$OUT/Contents/Frameworks"
+  ditto "$FRAMEWORK" "$OUT/Contents/Frameworks/Sparkle.framework"
+fi
+
 [ -f Support/bundle-extras.sh ] && BIN_DIR="$BIN_DIR" bash Support/bundle-extras.sh "$OUT"
 
 ENT=()
 [ -f "Support/$APP.entitlements" ] && ENT=(--entitlements "Support/$APP.entitlements")
-# --deep would re-sign extensions with the app's entitlements, so bundles that contain any are signed without it.
-DEEP=(--deep)
-[ -d "$OUT/Contents/PlugIns" ] && DEEP=()
-codesign --force ${DEEP[@]+"${DEEP[@]}"} --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
-codesign --verify --verbose "$OUT"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  # Inside out: Sparkle's helpers, the framework, then the app.
+  S="$OUT/Contents/Frameworks/Sparkle.framework"
+  if [ -d "$S" ]; then
+    for part in "$S"/Versions/B/XPCServices/*.xpc "$S/Versions/B/Autoupdate" "$S/Versions/B/Updater.app" "$S"; do
+      [ -e "$part" ] || continue
+      codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$SIGN_IDENTITY" "$part"
+    done
+  fi
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" ${ENT[@]+"${ENT[@]}"} "$OUT"
+else
+  # --deep would re-sign extensions with the app's entitlements, so bundles that contain any are signed without it.
+  DEEP=(--deep)
+  [ -d "$OUT/Contents/PlugIns" ] && DEEP=()
+  codesign --force ${DEEP[@]+"${DEEP[@]}"} --sign - ${ENT[@]+"${ENT[@]}"} "$OUT"
+fi
+codesign --verify --deep --strict --verbose=2 "$OUT"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  # macOS stops an app at launch when a framework inside it is signed by another team.
+  team() { codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'; }
+  want="$(team "$OUT")"
+  while IFS= read -r part; do
+    [ "$(team "$part")" = "$want" ] || { echo "error: $part is signed by another team"; exit 1; }
+  done < <(find "$OUT/Contents" \( -name "*.framework" -o -name "*.xpc" -o -name "*.app" -o -name Autoupdate \) -not -type l)
+fi
 [ -n "${CI:-}" ] && [ -f Support/verify-bundle.sh ] && bash Support/verify-bundle.sh "$OUT"
 
 cd "$ROOT/dist"
-rm -f "$APP.zip"
-ditto -c -k --keepParent "$APP.app" "$APP.zip"
+rm -f "$NAME.zip"
+ditto -c -k --keepParent "$NAME.app" "$NAME.zip"
 echo "Bundled $OUT"

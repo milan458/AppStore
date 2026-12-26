@@ -32,6 +32,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             .debounce(for: .milliseconds(150), scheduler: DispatchQueue.main)
             .sink { [weak self] cfg in self?.sync(cfg) }
         sync(ConfigStore.shared.config)
+        licenseWatch = LicenseCenter.shared.$isUnlocked.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            self?.sync(ConfigStore.shared.config)
+        }
         // Notch mode moves to the floating bar and back as displays come and go.
         screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             if ConfigStore.shared.config.settings.displayMode == .notch { self?.sync(ConfigStore.shared.config) }
@@ -39,6 +42,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private var screenObserver: NSObjectProtocol?
+    private var licenseWatch: AnyCancellable?
 
     /// What a plain click does on an item set to "run the first action".
     static func runClick(_ bar: BarItem) {
@@ -57,7 +61,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// Bars currently on screen in some form (menu bar, floating bar or the collapsed menu).
     private(set) var shownBars: [UUID] = []
 
-    func sync(_ config: Config) {
+    func sync(_ saved: Config) {
+        let config = LicenseCenter.gate(saved)
         let onScreen = ProfileManager.shared.visibleBars(config)
         shownBars = onScreen.map { $0.id }
         let mode = config.settings.displayMode
@@ -85,9 +90,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         if wantControl && controlItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             item.autosaveName = "switchboard.control"
-            item.button?.image = SymbolImage.make("switch.2")
-            item.button?.toolTip = "Switchboard"
-            let menu = BarMenu(title: "Switchboard")
+            item.button?.image = BrandMark.menuBar
+            item.button?.toolTip = "LagoonBar"
+            let menu = BarMenu(title: "LagoonBar")
             menu.isControlMenu = true
             menu.delegate = self
             item.menu = menu
@@ -97,8 +102,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             controlItem = nil
         }
         if let c = controlItem {
-            c.button?.image = SymbolImage.make(mode == .collapsed ? "switch.2" : "switch.2")
-            c.button?.toolTip = mode == .collapsed ? "Switchboard — all items" : "Switchboard"
+            c.button?.toolTip = mode == .collapsed ? "LagoonBar — all items" : "LagoonBar"
         }
 
         let useNotch = mode == .notch && NotchBarController.notchedScreen != nil
@@ -233,7 +237,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         item.menu = nil
     }
 
-    /// Opens the Switchboard icon's menu (the collapsed menu in collapsed mode).
+    /// Opens the LagoonBar icon's menu (the collapsed menu in collapsed mode).
     func openControlMenu() {
         controlItem?.button?.performClick(nil)
     }
@@ -343,7 +347,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             edit.representedObject = id.uuidString
             menu.addItem(edit)
             if controlItem == nil {
-                let quit = NSMenuItem(title: "Quit Switchboard", action: #selector(quit(_:)), keyEquivalent: "q")
+                let quit = NSMenuItem(title: "Quit LagoonBar", action: #selector(quit(_:)), keyEquivalent: "q")
                 quit.target = self
                 menu.addItem(quit)
             }
@@ -449,7 +453,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         KeyNavController.shared.start()
     }
 
-    /// Collapsed mode: every visible item becomes a submenu of the Switchboard icon.
+    /// Collapsed mode: every visible item becomes a submenu of the LagoonBar icon.
     private func addCollapsedBars(to menu: NSMenu) {
         let config = ConfigStore.shared.config
         let bars = shownBars.compactMap { id in config.bars.first(where: { $0.id == id }) }
@@ -473,12 +477,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func buildControlMenu(_ menu: NSMenu) {
+        if !LicenseCenter.shared.isUnlocked {
+            for (title, action, key) in [("Enter or Buy a Licence…", #selector(openLicense(_:)), ""), ("Open Editor…", #selector(openEditor(_:)), ","), ("Quit LagoonBar", #selector(quit(_:)), "q")] {
+                let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+                i.target = self
+                menu.addItem(i)
+            }
+            return
+        }
         let config = ConfigStore.shared.config
         if config.settings.displayMode == .collapsed {
             addCollapsedBars(to: menu)
             menu.addItem(.separator())
         }
-        let header = NSMenuItem.sectionHeader(title: "Switchboard")
+        let header = NSMenuItem.sectionHeader(title: "LagoonBar")
         menu.addItem(header)
         let search = NSMenuItem(title: "Search Actions…", action: #selector(openLauncher(_:)), keyEquivalent: "")
         search.target = self
@@ -547,7 +559,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         pause.state = HotkeyCenter.shared.isSuspended ? .on : .off
         menu.addItem(pause)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Switchboard", action: #selector(quit(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit LagoonBar", action: #selector(quit(_:)), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
     }
@@ -577,6 +589,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc func togglePause(_ sender: Any?) {
         HotkeyCenter.shared.isSuspended.toggle()
     }
+
+    @objc func openLicense(_ sender: Any?) { LicenseCenter.showPage() }
 
     @objc func openSyncSettings(_ sender: Any?) {
         EditorWindowController.shared.state.selection = .sync

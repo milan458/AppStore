@@ -111,8 +111,8 @@ final class MCPProtocol {
         self.call = call
     }
 
-    private var serverInfo: [String: Any] { ["name": "switchboard", "title": "Switchboard", "version": serverVersion] }
-    private let instructions = "Switchboard is a macOS menu-bar launcher. List actions before running or changing them. Creating, changing or deleting an action, and running one marked for confirmation, waits for the user's approval on their Mac; if they decline, don't retry."
+    private var serverInfo: [String: Any] { ["name": "lagoonbar", "title": "LagoonBar", "version": serverVersion] }
+    private let instructions = "LagoonBar is a macOS menu-bar launcher. List actions before running or changing them. Creating, changing or deleting an action, and running one marked for confirmation, waits for the user's approval on their Mac; if they decline, don't retry."
 
     static func constantTimeEquals(_ a: String, _ b: String) -> Bool {
         let x = Array(a.utf8), y = Array(b.utf8)

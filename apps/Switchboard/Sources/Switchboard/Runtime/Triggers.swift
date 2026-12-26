@@ -49,7 +49,8 @@ final class TriggerCenter {
     }
 
     /// Rebuilds the trigger list from the configuration (cheap; called on every change).
-    func sync(_ config: Config) {
+    func sync(_ saved: Config) {
+        let config = LicenseCenter.gate(saved)
         var list: [Bound] = []
         let keyboardBars = Set(ProfileManager.shared.barsForHotkeys(config).map { $0.id })
         let keyboardLive = !HotkeyCenter.shared.isSuspended
@@ -162,7 +163,7 @@ final class TriggerCenter {
     }
 
     private func run(_ b: Bound, value: String = "", completion: (() -> Void)? = nil) {
-        NSLog("Switchboard: trigger %@ runs “%@”", b.trigger.kind.rawValue, b.title)
+        NSLog("LagoonBar: trigger %@ runs “%@”", b.trigger.kind.rawValue, b.title)
         guard let node = ConfigStore.shared.node(b.nodeID) else { completion?(); return }
         ActionRunner.shared.run(node: node, environment: ["SB_TRIGGER": b.trigger.kind.rawValue, "SB_TRIGGER_VALUE": value]) { _ in completion?() }
     }
@@ -255,7 +256,7 @@ final class ModifierTapMonitor {
             return
         }
         if disabledForSession {
-            status = "Turned off after repeated timeouts — relaunch Switchboard to retry"
+            status = "Turned off after repeated timeouts — relaunch LagoonBar to retry"
             return
         }
         if tap == nil { startTap() }
@@ -270,7 +271,7 @@ final class ModifierTapMonitor {
         let mask = (CGEventMask(1) << CGEventMask(CGEventType.flagsChanged.rawValue)) | (CGEventMask(1) << CGEventMask(CGEventType.keyDown.rawValue))
         guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
                                         eventsOfInterest: mask, callback: switchboardTapCallback, userInfo: nil) else {
-            status = "macOS refused the keyboard monitor — allow Switchboard under Input Monitoring"
+            status = "macOS refused the keyboard monitor — allow LagoonBar under Input Monitoring"
             scheduleRetry()
             return
         }
@@ -320,9 +321,9 @@ final class ModifierTapMonitor {
             if timeoutTimes.count > 3 {
                 disabledForSession = true
                 stop()
-                status = "Turned off after repeated timeouts — relaunch Switchboard to retry"
+                status = "Turned off after repeated timeouts — relaunch LagoonBar to retry"
                 DispatchQueue.main.async {
-                    Notifier.shared.show(title: "Switchboard", body: "Double-tap triggers were turned off because macOS kept pausing the keyboard monitor. Relaunch Switchboard to try again.")
+                    Notifier.shared.show(title: "LagoonBar", body: "Double-tap triggers were turned off because macOS kept pausing the keyboard monitor. Relaunch LagoonBar to try again.")
                 }
             } else if let t = tap {
                 CGEvent.tapEnable(tap: t, enable: true)

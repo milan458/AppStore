@@ -21,7 +21,7 @@ struct MeetingsPage: View {
                 HelpText("A countdown to your next calendar event, with one-click join for Zoom, Google Meet, Microsoft Teams, Webex and other calls. Works with every account in the Calendar app. Events stay on this Mac.")
                 if s.wrappedValue.enabled && !granted {
                     HStack {
-                        Label("Switchboard can’t read your calendars yet.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Label("LagoonBar can’t read your calendars yet.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         Spacer()
                         Button(MeetingService.isDenied ? "Open System Settings" : "Allow…") {
                             if MeetingService.isDenied { MeetingService.openPrivacySettings() } else { service.requestAccess { granted = $0 } }
@@ -82,7 +82,7 @@ struct ClipboardPage: View {
                 }))
                 HelpText("Search what you copied in the search panel. Text only. It is kept in a file on this Mac that only your user account can read (not encrypted), and is never synced, exported or shown to AI assistants. Copies marked private by password managers are skipped.")
                 if s.wrappedValue.enabled && ClipboardHistory.isBlockedBySystem {
-                    Label("macOS doesn’t let Switchboard read the clipboard. Allow it in System Settings › Privacy & Security › Paste from Other Apps.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Label("macOS doesn’t let LagoonBar read the clipboard. Allow it in System Settings › Privacy & Security › Paste from Other Apps.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
             }
             if s.wrappedValue.enabled {
@@ -216,13 +216,13 @@ struct AssistantPage: View {
     @ObservedObject var server = AssistantServer.shared
     @State private var portText = ""
 
-    private var appBinary: String { Bundle.main.executablePath ?? "/Applications/Switchboard.app/Contents/MacOS/Switchboard" }
+    private var appBinary: String { Bundle.main.executablePath ?? "/Applications/LagoonBar.app/Contents/MacOS/LagoonBar" }
 
     var body: some View {
         let s = store.settingsBinding.assistant
         Form {
             Section("AI Assistants") {
-                Toggle("Let AI assistants on this Mac use Switchboard", isOn: s.enabled)
+                Toggle("Let AI assistants on this Mac use LagoonBar", isOn: s.enabled)
                 HelpText("Runs a small MCP server that only this Mac can reach, protected by an access key. A connected assistant can read your actions, including script text, and run them. It sees HTTP headers as “(hidden)”.")
                 HelpText("Adding, changing or deleting an action always asks you first, and so does running one with “Ask before running”. Other actions run without a question, so turn that on for anything you want to decide yourself.")
                 LabeledContent("Status") {
@@ -234,9 +234,9 @@ struct AssistantPage: View {
             }
             if s.wrappedValue.enabled {
                 Section("Connect") {
-                    copyRow("Claude Code", "claude mcp add switchboard -- \"\(appBinary)\" --mcp-stdio")
+                    copyRow("Claude Code", "claude mcp add lagoonbar -- \"\(appBinary)\" --mcp-stdio")
                     copyRow("Other assistants (JSON)", config)
-                    HelpText("These start Switchboard’s connector, which reads the key by itself. An assistant that connects over HTTP needs the address and key instead:")
+                    HelpText("These start LagoonBar’s connector, which reads the key by itself. An assistant that connects over HTTP needs the address and key instead:")
                     copyRow("Address", "http://127.0.0.1:\(s.wrappedValue.port)/mcp", show: true)
                     HStack {
                         Button("Copy Key") { KeySender.copy(AssistantServer.token()) }
@@ -259,7 +259,7 @@ struct AssistantPage: View {
     }
 
     private var config: String {
-        let o: [String: Any] = ["mcpServers": ["switchboard": ["command": appBinary, "args": ["--mcp-stdio"]] as [String: Any]]]
+        let o: [String: Any] = ["mcpServers": ["lagoonbar": ["command": appBinary, "args": ["--mcp-stdio"]] as [String: Any]]]
         let d = (try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(decoding: d, as: UTF8.self)
     }
@@ -398,7 +398,7 @@ struct DogearCollectionPicker: View {
                 }
             }
         } else {
-            HelpText("Dogear isn’t installed on this Mac, or has no bookmarks yet.")
+            HelpText("Savelark isn’t installed on this Mac, or has no bookmarks yet.")
         }
     }
 }
@@ -416,7 +416,7 @@ struct WorkModeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Work Mode").font(.title3.weight(.semibold))
-            Text("One action that opens a Dogear collection and switches your menu bar profile.").foregroundStyle(.secondary)
+            Text("One action that opens a Savelark collection and switches your menu bar profile.").foregroundStyle(.secondary)
             Form {
                 TextField("Name", text: $name)
                 DogearCollectionPicker(collectionID: $collection)
@@ -426,7 +426,7 @@ struct WorkModeSheet: View {
                     ForEach(store.config.profiles) { p in Text(p.name).tag(p.id.uuidString) }
                 }
                 if store.config.profiles.isEmpty { HelpText("Make a profile first (Profiles in the sidebar) to switch menu bar items too.") }
-                HelpText("Opening collections needs Dogear 1.2 or later.")
+                HelpText("Opening collections needs Savelark on this Mac.")
             }
             HStack {
                 Spacer()
