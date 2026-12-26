@@ -57,6 +57,7 @@ struct DogearLibrary: Equatable {
 }
 
 enum DogearLinks {
+    /// Every version answers dogear://; savelark:// exists only from 1.4 on.
     /// `dogear://collection/<UUID>` shows a collection, `…/open` opens all its bookmarks.
     static func collection(_ id: UUID, openAll: Bool) -> URL? {
         URL(string: "dogear://collection/\(id.uuidString)" + (openAll ? "/open" : ""))

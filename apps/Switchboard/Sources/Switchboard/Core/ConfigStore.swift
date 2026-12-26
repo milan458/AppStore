@@ -17,13 +17,37 @@ final class ConfigStore: ObservableObject {
     /// v1.2: called on the main thread after each save (folder sync).
     var onSave: (() -> Void)?
 
-    static var supportDirectory: URL {
+    static let folderName = "com.inertiaprojects.lagoonbar"
+    static let formerFolderName = "com.inertiaprojects.switchboard"
+
+    /// LagoonBar was called Switchboard up to 1.2. The first launch copies that version's files; the
+    /// originals stay. The copy is made beside its destination and moved in one step.
+    @discardableResult
+    static func copyFormerData(in base: URL) -> Bool {
+        let fm = FileManager.default
+        let old = base.appendingPathComponent(formerFolderName), new = base.appendingPathComponent(folderName)
+        guard fm.fileExists(atPath: old.appendingPathComponent("config.json").path), !fm.fileExists(atPath: new.path) else { return false }
+        let part = base.appendingPathComponent(folderName + ".copying")
+        try? fm.removeItem(at: part)
+        do {
+            try fm.copyItem(at: old, to: part)
+            try fm.moveItem(at: part, to: new)
+            return true
+        } catch {
+            NSLog("LagoonBar: could not copy Switchboard's files: %@", error.localizedDescription)
+            try? fm.removeItem(at: part)
+            return false
+        }
+    }
+
+    static let supportDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        let dir = base.appendingPathComponent("com.inertiaprojects.switchboard", isDirectory: true)
+        copyFormerData(in: base)
+        let dir = base.appendingPathComponent(folderName, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
-    }
+    }()
 
     static var configURL: URL { supportDirectory.appendingPathComponent("config.json") }
 
@@ -53,7 +77,7 @@ final class ConfigStore: ObservableObject {
     // MARK: Migration
 
     /// Brings an older config up to the current format. Keeps a one-time backup of the file as it
-    /// was before the upgrade, and of any file written by a newer Switchboard before overwriting it.
+    /// was before the upgrade, and of any file written by a newer LagoonBar before overwriting it.
     static func migrate(_ config: inout Config, original: Data) {
         let dir = supportDirectory
         if config.version < Config.currentVersion {
@@ -66,7 +90,7 @@ final class ConfigStore: ObservableObject {
         } else if config.version > Config.currentVersion {
             let backup = dir.appendingPathComponent("config-from-v\(config.version)-\(Int(Date().timeIntervalSince1970)).json")
             try? original.write(to: backup, options: .atomic)
-            NSLog("Switchboard: config was written by a newer version (%d); a backup was kept.", config.version)
+            NSLog("LagoonBar: config was written by a newer version (%d); a backup was kept.", config.version)
             config.version = Config.currentVersion
         }
         // Early 1.1 builds stored ⌃⌥B as the keyboard-navigation default; it clashes with Dogear's
@@ -97,13 +121,13 @@ final class ConfigStore: ObservableObject {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(config) else {
-            NSLog("Switchboard: could not encode the configuration")
+            NSLog("LagoonBar: could not encode the configuration")
             return
         }
         do {
             try data.write(to: ConfigStore.configURL, options: .atomic)
         } catch {
-            NSLog("Switchboard: could not save the configuration: %@", error.localizedDescription)
+            NSLog("LagoonBar: could not save the configuration: %@", error.localizedDescription)
         }
         onSave?()
     }
@@ -281,7 +305,7 @@ final class ConfigStore: ObservableObject {
 
     /// Returns number of bar items imported.
     func importData(_ data: Data, mode: ImportMode) throws -> Int {
-        let notConfig = NSError(domain: "Switchboard", code: 1, userInfo: [NSLocalizedDescriptionKey: "This file is not a Switchboard configuration."])
+        let notConfig = NSError(domain: "LagoonBar", code: 1, userInfo: [NSLocalizedDescriptionKey: "This file is not a LagoonBar configuration."])
         guard let top = try? JSONSerialization.jsonObject(with: data, options: []) else { throw notConfig }
         var decoded = Config()
         if let dict = top as? [String: Any], dict["bars"] != nil {
@@ -294,7 +318,7 @@ final class ConfigStore: ObservableObject {
             throw notConfig
         }
         if decoded.bars.isEmpty {
-            throw NSError(domain: "Switchboard", code: 2, userInfo: [NSLocalizedDescriptionKey: "The file contains no menu bar items."])
+            throw NSError(domain: "LagoonBar", code: 2, userInfo: [NSLocalizedDescriptionKey: "The file contains no menu bar items."])
         }
         switch mode {
         case .merge:

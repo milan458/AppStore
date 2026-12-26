@@ -92,7 +92,7 @@ final class ClipboardHistory: ObservableObject {
         if next != entries { entries = next; scheduleSave() }
     }
 
-    /// Main thread. While suspended, Switchboard's own temporary clipboard use isn't recorded.
+    /// Main thread. While suspended, LagoonBar's own temporary clipboard use isn't recorded.
     func suspend() { suspended = true }
     func resume() {
         suspended = false

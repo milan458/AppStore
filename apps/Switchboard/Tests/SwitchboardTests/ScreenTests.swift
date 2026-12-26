@@ -47,10 +47,21 @@ final class ScreenTests: XCTestCase {
                                      problems: ["“mute Slack”: “Mute Sound” works for the whole Mac, not for Slack alone."])
         try await shoot(window(describe, NSSize(width: 560, height: 680)), out.appendingPathComponent("describe.png"))
         try await shoot(window(NotchPreview(bars: store.config.bars), NSSize(width: 1000, height: 120)), out.appendingPathComponent("notch.png"))
+        let locked = LicenseCenter(server: DodoLicenseServer(), store: NoLicense(), testBuild: false)
+        try await shoot(window(LicenseSettingsView(license: locked), NSSize(width: 760, height: 520)), out.appendingPathComponent("licence.png"))
+        try await shoot(window(OnboardingView(finish: {}), NSSize(width: 600, height: 520)), out.appendingPathComponent("welcome.png"))
+        let logo = Image(nsImage: BrandMark.menuBar).resizable().frame(width: 144, height: 144).padding()
+        try await shoot(window(logo, NSSize(width: 180, height: 180)), out.appendingPathComponent("logo.png"))
         let model = LauncherModel()
         model.rebuild()
         model.query = "me"
         try await shoot(window(LauncherView(model: model), NSSize(width: 640, height: 420)), out.appendingPathComponent("search.png"))
+    }
+
+    private struct NoLicense: LicenseStore {
+        func load() -> LicenseRecord? { nil }
+        func save(_ record: LicenseRecord) -> Bool { false }
+        func remove() {}
     }
 
     /// The CI Mac has no notch, so its tray is laid out around an imaginary one.

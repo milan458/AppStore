@@ -14,7 +14,7 @@ final class MeetingService: NSObject, ObservableObject, NSMenuDelegate {
     private var observer: NSObjectProtocol?
     private var lastFetch = Date.distantPast
     private var applied: MeetingSettings?
-    private let queue = DispatchQueue(label: "com.inertiaprojects.switchboard.meetings", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inertiaprojects.lagoonbar.meetings", qos: .utility)
 
     static var hasAccess: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
     static var isDenied: Bool {
@@ -50,7 +50,7 @@ final class MeetingService: NSObject, ObservableObject, NSMenuDelegate {
     func requestAccess(_ done: @escaping (Bool) -> Void = { _ in }) {
         NSApp.activate(ignoringOtherApps: true)
         store.requestFullAccessToEvents { [weak self] granted, error in
-            if let e = error { NSLog("Switchboard: calendar access: %@", e.localizedDescription) }
+            if let e = error { NSLog("LagoonBar: calendar access: %@", e.localizedDescription) }
             DispatchQueue.main.async {
                 self?.store = EKEventStore()   // a store made before access was granted stays empty
                 self?.fetch()
@@ -124,8 +124,8 @@ final class MeetingService: NSObject, ObservableObject, NSMenuDelegate {
 
     /// For the "Join Next Meeting" step. Returns an error message, or nil.
     func joinNext() -> String? {
-        if !settings.enabled { return "Turn on “Next meeting” in Switchboard’s settings first." }
-        if !MeetingService.hasAccess { return "Switchboard has no access to your calendars." }
+        if !settings.enabled { return "Turn on “Next meeting” in LagoonBar’s settings first." }
+        if !MeetingService.hasAccess { return "LagoonBar has no access to your calendars." }
         guard let m = joinable else { return "No upcoming meeting with a call link." }
         join(m)
         return nil

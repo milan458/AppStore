@@ -97,7 +97,7 @@ enum AITextService {
         return result
     }
 
-    static func problem(_ text: String) -> NSError { NSError(domain: "Switchboard", code: 3, userInfo: [NSLocalizedDescriptionKey: text]) }
+    static func problem(_ text: String) -> NSError { NSError(domain: "LagoonBar", code: 3, userInfo: [NSLocalizedDescriptionKey: text]) }
 
     // MARK: Selection
 

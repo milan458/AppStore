@@ -6,8 +6,8 @@ import UserNotifications
 
 // MARK: - Frontmost app tracking
 
-/// Remembers the last app that was active other than Switchboard, so "frontmost app" actions
-/// still target the right app when triggered from Switchboard's own windows.
+/// Remembers the last app that was active other than LagoonBar, so "frontmost app" actions
+/// still target the right app when triggered from LagoonBar's own windows.
 final class AppTracker {
     static let shared = AppTracker()
     private(set) var lastExternalApp: NSRunningApplication?

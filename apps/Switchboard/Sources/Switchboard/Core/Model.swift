@@ -116,7 +116,7 @@ enum StepType: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .joinMeeting: return "Join Next Meeting"
-        case .dogearCollection: return "Open Dogear Collection"
+        case .dogearCollection: return "Open Savelark Collection"
         case .clipboardHistory: return "Show Clipboard History"
         case .aiText: return "AI: Change Selected Text"
         case .saveLayout: return "Save Window Layout"

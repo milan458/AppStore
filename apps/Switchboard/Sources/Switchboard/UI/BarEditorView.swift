@@ -306,7 +306,7 @@ struct MenuLevelView: View {
 
     func quickAdd(_ type: StepType) {
         var step = Step(type: type)
-        if type == .shellScript { step.text = "echo \"Hello from Switchboard\"" }
+        if type == .shellScript { step.text = "echo \"Hello from LagoonBar\"" }
         let node = MenuNode(kind: .action, title: type.label, symbol: type.symbol, steps: [step])
         add(node)
     }

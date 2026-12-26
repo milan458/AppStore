@@ -20,7 +20,7 @@ final class NotchTrayView: NSView {
         layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         appearance = NSAppearance(named: .darkAqua)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
-        setAccessibilityLabel("Switchboard items around the notch")
+        setAccessibilityLabel("LagoonBar items around the notch")
     }
 
     required init?(coder: NSCoder) { nil }

@@ -36,7 +36,7 @@ enum AssistantTools {
 
     static var all: [MCPTool] {
         [
-            MCPTool(name: "list_actions", description: "Lists the user's Switchboard menus and the actions in them, with ids.", schema: schema([:]), readOnly: true),
+            MCPTool(name: "list_actions", description: "Lists the user's LagoonBar menus and the actions in them, with ids.", schema: schema([:]), readOnly: true),
             MCPTool(name: "get_action", description: "Returns one action with its steps and triggers. HTTP headers are hidden.", schema: schema(["id": string], required: ["id"]), readOnly: true),
             MCPTool(name: "run_action", description: "Runs an action and returns its output. Actions marked for confirmation, or that ask for values, wait for the user.",
                     schema: schema(["id": string], required: ["id"]), readOnly: false),
@@ -213,11 +213,11 @@ enum AssistantTools {
     }
 }
 
-/// `Switchboard --mcp-stdio`: for assistants that start their servers themselves. Reads JSON-RPC lines and
+/// `LagoonBar --mcp-stdio`: for assistants that start their servers themselves. Reads JSON-RPC lines and
 /// passes them to the running app over the same authenticated local port.
 enum AssistantBridge {
     static func run() -> Never {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/com.inertiaprojects.switchboard")
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/com.inertiaprojects.lagoonbar")
         let lock = NSLock()
         let group = DispatchGroup()
         func emit(_ d: Data) {
@@ -237,7 +237,7 @@ enum AssistantBridge {
             var port = AssistantSettings.defaultPort
             if let d = try? Data(contentsOf: dir.appendingPathComponent("config.json")), let c = try? JSONDecoder().decode(Config.self, from: d) { port = c.settings.assistant.port }
             guard let key = try? String(contentsOf: dir.appendingPathComponent("assistant-key"), encoding: .utf8), let url = URL(string: "http://127.0.0.1:\(port)/mcp") else {
-                fail("Turn on “AI assistants” in Switchboard first.")
+                fail("Turn on “AI assistants” in LagoonBar first.")
                 continue
             }
             var req = URLRequest(url: url, timeoutInterval: 130)
@@ -250,9 +250,9 @@ enum AssistantBridge {
             let done = DispatchSemaphore(value: 0)
             URLSession.shared.dataTask(with: req) { data, response, error in
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                if error != nil { fail("Switchboard isn’t running, or “AI assistants” is off.") }
+                if error != nil { fail("LagoonBar isn’t running, or “AI assistants” is off.") }
                 else if let d = data, !d.isEmpty { emit(d) }
-                else if status >= 400 { fail("Switchboard refused the request (\(status)).") }
+                else if status >= 400 { fail("LagoonBar refused the request (\(status)).") }
                 done.signal()
                 group.leave()
             }.resume()

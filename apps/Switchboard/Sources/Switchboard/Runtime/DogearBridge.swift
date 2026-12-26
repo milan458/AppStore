@@ -4,6 +4,7 @@ import AppKit
 /// the file is opened for reading and never created, changed or locked.
 final class DogearBridge {
     static let shared = DogearBridge()
+    /// Savelark was called Dogear and kept its bundle ID, data folder and dogear:// links.
     static let bundleID = "com.inertiaprojects.dogear"
 
     private var cached: DogearLibrary?
@@ -38,10 +39,10 @@ final class DogearBridge {
 
     /// Returns an error message, or nil.
     func openCollection(_ raw: String, openAll: Bool) -> String? {
-        guard let id = UUID(uuidString: raw) else { return "No Dogear collection chosen." }
-        guard DogearBridge.appURL != nil else { return "Dogear isn’t installed on this Mac." }
-        if let lib = library, lib.collectionName(id) == nil { return "That Dogear collection no longer exists." }
+        guard let id = UUID(uuidString: raw) else { return "No Savelark collection chosen." }
+        guard DogearBridge.appURL != nil else { return "Savelark isn’t installed on this Mac." }
+        if let lib = library, lib.collectionName(id) == nil { return "That Savelark collection no longer exists." }
         guard let url = DogearLinks.collection(id, openAll: openAll) else { return "Invalid collection." }
-        return NSWorkspace.shared.open(url) ? nil : "Dogear couldn’t be opened."
+        return NSWorkspace.shared.open(url) ? nil : "Savelark couldn’t be opened."
     }
 }

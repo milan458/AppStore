@@ -1,9 +1,9 @@
 import AppKit
 import IOKit
 
-/// What each Mac writes into the sync folder (`switchboard-<deviceID>.json`).
+/// What each Mac writes into the sync folder (`lagoonbar-<deviceID>.json`).
 struct SyncFile: Codable {
-    var format = "switchboard-sync"
+    var format = "lagoonbar-sync"
     var version = 1
     var deviceID: String
     var deviceName: String
@@ -49,7 +49,7 @@ final class SyncEngine: ObservableObject {
     private var seen: [String: Date] = [:]
     private var written: [String: SyncRecord]?
     private var generation = 0
-    private let queue = DispatchQueue(label: "com.inertiaprojects.switchboard.sync", qos: .utility)
+    private let queue = DispatchQueue(label: "com.inertiaprojects.lagoonbar.sync", qos: .utility)
 
     private static var stateURL: URL { ConfigStore.supportDirectory.appendingPathComponent("sync-state.json") }
     private var settings: SyncSettings { ConfigStore.shared.config.settings.sync }
@@ -83,7 +83,7 @@ final class SyncEngine: ObservableObject {
 
     static func folder(for s: SyncSettings) -> URL? {
         if !s.folder.isEmpty { return URL(fileURLWithPath: ScriptRunner.expandPath(s.folder), isDirectory: true) }
-        return AppIndex.isDirectory(iCloudRoot.path) ? iCloudRoot.appendingPathComponent("Switchboard", isDirectory: true) : nil
+        return AppIndex.isDirectory(iCloudRoot.path) ? iCloudRoot.appendingPathComponent("LagoonBar", isDirectory: true) : nil
     }
 
     static func folderName(_ s: SyncSettings) -> String {
@@ -193,7 +193,7 @@ final class SyncEngine: ObservableObject {
             return
         }
         busy = true
-        let own = "switchboard-\(stored.deviceID).json", known = seen, gen = generation
+        let own = "lagoonbar-\(stored.deviceID).json", known = seen, gen = generation
         queue.async {
             let found = SyncEngine.read(folder, own: own, seen: known)
             DispatchQueue.main.async {
@@ -209,7 +209,7 @@ final class SyncEngine: ObservableObject {
         do {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
             for name in try fm.contentsOfDirectory(atPath: folder.path) {
-                if name.hasPrefix(".switchboard-") && name.hasSuffix(".json.icloud") {
+                if name.hasPrefix(".lagoonbar-") && name.hasSuffix(".json.icloud") {
                     // Not downloaded yet: ask for it.
                     let real = String(name.dropFirst().dropLast(".icloud".count))
                     if real == own { continue }
@@ -218,7 +218,7 @@ final class SyncEngine: ObservableObject {
                     out.waiting += 1
                     continue
                 }
-                guard name.hasPrefix("switchboard-"), name.hasSuffix(".json"), !name.contains(" "), name != own else { continue }
+                guard name.hasPrefix("lagoonbar-"), name.hasSuffix(".json"), !name.contains(" "), name != own else { continue }
                 out.present.insert(name)
                 let url = folder.appendingPathComponent(name)
                 let date = ((try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date) ?? .distantPast
@@ -226,7 +226,7 @@ final class SyncEngine: ObservableObject {
                 var data: Data?
                 var coordination: NSError?
                 NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) { data = try? Data(contentsOf: $0) }
-                if let d = data, let f = try? JSONDecoder().decode(SyncFile.self, from: d), f.format == "switchboard-sync" {
+                if let d = data, let f = try? JSONDecoder().decode(SyncFile.self, from: d), f.format == "lagoonbar-sync" {
                     out.files.append((name, date, f))
                 } else {
                     out.waiting += 1   // half-written or damaged: tried again next time
@@ -249,9 +249,9 @@ final class SyncEngine: ObservableObject {
             status = "Waiting for \(found.waiting == 1 ? "a file" : "\(found.waiting) files") to download…"
             return
         }
-        problem = found.files.contains(where: { $0.file.version > 1 }) ? "Another Mac uses a newer Switchboard. Update this one to receive its changes." : nil
+        problem = found.files.contains(where: { $0.file.version > 1 }) ? "Another Mac uses a newer LagoonBar. Update this one to receive its changes." : nil
         let readable = found.files.filter { $0.file.version <= 1 }
-        var list = peers.filter { p in found.present.contains("switchboard-\(p.id).json") && !readable.contains { $0.file.deviceID == p.id } }
+        var list = peers.filter { p in found.present.contains("lagoonbar-\(p.id).json") && !readable.contains { $0.file.deviceID == p.id } }
         for f in readable {
             seen[f.name] = f.date
             list.append(SyncPeer(id: f.file.deviceID, name: f.file.deviceName, writtenAt: f.file.writtenAt))
@@ -298,7 +298,7 @@ final class SyncEngine: ObservableObject {
         if !settings.trustAutomations {
             let fresh = SyncEngine.newAutomations(before: before.bars, after: content.bars)
             if !fresh.subtracting(held).isEmpty {
-                Notifier.shared.show(title: "Automations from another Mac", body: "Scripts that would run by themselves are waiting for your OK in Switchboard › Sync.")
+                Notifier.shared.show(title: "Automations from another Mac", body: "Scripts that would run by themselves are waiting for your OK in LagoonBar › Sync.")
             }
             let existing = Set(content.bars.flatMap { b in [b.id] + b.nodes.allNodes().map { $0.id } })
             held = held.union(fresh).intersection(existing)
@@ -332,7 +332,7 @@ final class SyncEngine: ObservableObject {
         written = records
         let gen = generation
         queue.async {
-            let url = folder.appendingPathComponent("switchboard-\(file.deviceID).json")
+            let url = folder.appendingPathComponent("lagoonbar-\(file.deviceID).json")
             var failure: String?
             var coordination: NSError?
             NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &coordination) { target in
