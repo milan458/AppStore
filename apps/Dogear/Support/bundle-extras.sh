@@ -46,7 +46,8 @@ sign --entitlements "$HERE/SafariExtension/DogearSafari.entitlements" "$OUT/Cont
 universal "$OUT/Contents/Helpers/DogearBridge" DogearBridge "$HERE/BrowserHelper/main.swift" "$MAILBOX"
 sign --identifier com.inertiaprojects.dogear.bridge "$OUT/Contents/Helpers/DogearBridge"
 cp "$HERE/Support/MenuBarIcon.png" "$HERE/Support/MenuBarIcon@2x.png" "$OUT/Contents/Resources/"
-cp "$HERE/.build/checkouts/Sparkle/LICENSE" "$OUT/Contents/Resources/Sparkle-LICENSE.txt"
+# SwiftPM's checkouts are read-only, which would stop macOS from clearing the download mark.
+install -m 644 "$HERE/.build/checkouts/Sparkle/LICENSE" "$OUT/Contents/Resources/Sparkle-LICENSE.txt"
 "$HERE/Extension/build.sh" unpacked "$OUT/Contents/Resources/BrowserExtension"
 
 # --- 2. Shortcuts metadata: the step Xcode runs after compiling. The compiler side is a list of constant
