@@ -28,6 +28,9 @@ struct SettingsView: View {
             LibrarySettings()
                 .tabItem { Label("Library", systemImage: "books.vertical") }
                 .tag(SettingsTab.library)
+            LicenseSettingsView()
+                .tabItem { Label("Licence", systemImage: "key") }
+                .tag(SettingsTab.licence)
         }
         .frame(width: 640, height: 520)
     }
@@ -44,17 +47,18 @@ struct GeneralSettings: View {
     @AppStorage(Prefs.showPreviews) private var showPreviews = true
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var loginError: String?
+    @State private var automaticUpdates = Updates.shared.automatic
 
     var body: some View {
         Form {
             Section {
-                Toggle("Open Dogear at login", isOn: $launchAtLogin)
+                Toggle("Open Savelark at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, newValue in
                         loginError = LaunchAtLogin.set(newValue)
                         launchAtLogin = LaunchAtLogin.isEnabled || (newValue && LaunchAtLogin.needsApproval)
                     }
                 if LaunchAtLogin.needsApproval {
-                    Text("Approve Dogear in System Settings › General › Login Items.")
+                    Text("Approve Savelark in System Settings › General › Login Items.")
                         .font(.caption).foregroundStyle(.orange)
                 }
                 if let e = loginError {
@@ -68,7 +72,7 @@ struct GeneralSettings: View {
                         app.applyDockPolicy()
                         app.showSettings()
                     }
-                Text("Dogear keeps running in the menu bar when its window is closed, so the shortcuts keep working.")
+                Text("Savelark keeps running in the menu bar when its window is closed, so the shortcuts keep working.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -82,6 +86,13 @@ struct GeneralSettings: View {
                 Toggle("Mark new links as Read Later", isOn: $defaultReadLater)
                 Toggle("Show preview images", isOn: $showPreviews)
             }
+            if Updates.isAvailable {
+                Section {
+                    Toggle("Check for updates automatically", isOn: $automaticUpdates)
+                        .onChange(of: automaticUpdates) { _, on in Updates.shared.automatic = on }
+                    Button("Check for Updates…") { Updates.shared.check() }
+                }
+            }
         }
         .formStyle(.grouped)
         .onAppear { launchAtLogin = LaunchAtLogin.isEnabled }
@@ -94,7 +105,7 @@ struct ShortcutSettings: View {
     @EnvironmentObject var app: AppState
     @State private var testResult: String?
 
-    static let bookmarklet = "javascript:location.href='dogear://add?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)"
+    static let bookmarklet = "javascript:location.href='savelark://add?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)"
 
     var body: some View {
         Form {
@@ -106,7 +117,7 @@ struct ShortcutSettings: View {
                 }
             }
             Section("Browsers") {
-                Text("The save shortcut reads the address and title of the front tab in Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium. The first time, macOS asks whether Dogear may control that browser — click OK. Dogear only asks for the current tab’s address and title.")
+                Text("The save shortcut reads the address and title of the front tab in Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium. The first time, macOS asks whether Savelark may control that browser — click OK. Savelark only asks for the current tab’s address and title.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -130,7 +141,7 @@ struct ShortcutSettings: View {
             }
             BrowserExtensionSettings()
             Section("Bookmarklet (Firefox and any other browser)") {
-                Text("Drag this into your browser’s bookmarks bar, or create a bookmark with this address. Clicking it sends the current page to Dogear.")
+                Text("Drag this into your browser’s bookmarks bar, or create a bookmark with this address. Clicking it sends the current page to Savelark.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -185,7 +196,7 @@ struct SyncSettings: View {
                         .font(.caption).foregroundStyle(.orange)
                 }
             } footer: {
-                Text("Dogear keeps a small file per Mac in this folder and merges the others’ changes. Pick the same folder on each Mac. Works with iCloud Drive, Dropbox, Google Drive, OneDrive or Syncthing — no account needed.")
+                Text("Savelark keeps a small file per Mac in this folder and merges the others’ changes. Pick the same folder on each Mac. Works with iCloud Drive, Dropbox, Google Drive, OneDrive or Syncthing — no account needed.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -267,7 +278,7 @@ struct ReadingSettings: View {
         Form {
             Section {
                 Toggle("Save a copy of each page I bookmark", isOn: $archivePages)
-                Text("Dogear keeps the full page and its readable text on this Mac, so you can read it offline, search its text and open it after the link breaks. Copies are not synced.")
+                Text("Savelark keeps the full page and its readable text on this Mac, so you can read it offline, search its text and open it after the link breaks. Copies are not synced.")
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Saved pages") {
                     HStack {
@@ -356,7 +367,7 @@ struct ImportExportSettings: View {
                         Button("Export…") { export(f) }
                     }
                 }
-                Text("HTML exports keep collections as folders and can be imported by Safari, Chrome, Firefox, Arc, Raindrop and Pinboard. JSON is a full backup that Dogear can re-import, with highlights, sessions and rules.")
+                Text("HTML exports keep collections as folders and can be imported by Safari, Chrome, Firefox, Arc, Raindrop and Pinboard. JSON is a full backup that Savelark can re-import, with highlights, sessions and rules.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -368,7 +379,7 @@ struct ImportExportSettings: View {
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd"
         let stamp = df.string(from: Date())
-        panel.nameFieldStringValue = "Dogear Bookmarks \(stamp).\(format.fileExtension)"
+        panel.nameFieldStringValue = "Savelark Bookmarks \(stamp).\(format.fileExtension)"
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
             do {
@@ -404,12 +415,12 @@ struct ImportPanel: View {
             Toggle("Put imported bookmarks in a new collection", isOn: $intoNewCollection)
                 .toggleStyle(.checkbox)
                 .font(.callout)
-            Text("Files: browser HTML exports (Safari, Chrome, Firefox, Pocket, Raindrop, Pinboard), Pinboard or Dogear JSON, Raindrop CSV, Chrome “Bookmarks” files and Safari Bookmarks.plist. Links you already have are skipped.")
+            Text("Files: browser HTML exports (Safari, Chrome, Firefox, Pocket, Raindrop, Pinboard), Pinboard or Savelark JSON, Raindrop CSV, Chrome “Bookmarks” files and Safari Bookmarks.plist. Links you already have are skipped.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if needsFullDiskAccess {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Safari keeps its bookmarks in a protected folder. To import them directly, turn on Dogear under Full Disk Access, then quit and reopen Dogear. Alternatively, in Safari choose File › Export › Bookmarks… and import that file here.")
+                    Text("Safari keeps its bookmarks in a protected folder. To import them directly, turn on Savelark under Full Disk Access, then quit and reopen Savelark. Alternatively, in Safari choose File › Export › Bookmarks… and import that file here.")
                         .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
@@ -428,6 +439,7 @@ struct ImportPanel: View {
     }
 
     private func run(_ source: BrowserSource) {
+        guard AppState.shared.canSave() else { return }
         needsFullDiskAccess = false
         switch Importer.importBrowser(source) {
         case .success(let items):
@@ -439,6 +451,7 @@ struct ImportPanel: View {
     }
 
     private func chooseFile() {
+        guard AppState.shared.canSave() else { return }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -460,7 +473,7 @@ struct ImportPanel: View {
     }
 
     private func importFile(_ url: URL) {
-        // v1.2: highlight files, and the parts of a Dogear backup besides its bookmarks.
+        // v1.2: highlight files, and the parts of a Savelark backup besides its bookmarks.
         let data = try? Data(contentsOf: url)
         if url.pathExtension.lowercased() != "json", let d = data, let sources = Importer.highlightSources(d) {
             needsFullDiskAccess = false
@@ -478,7 +491,7 @@ struct ImportPanel: View {
         }
     }
 
-    /// `backup` is set when the file is a Dogear JSON backup.
+    /// `backup` is set when the file is a Savelark JSON backup.
     private func finish(_ items: [ImportedItem], name: String, backup: Library? = nil) {
         if items.isEmpty {
             result = "No bookmarks found in \(name)."
@@ -514,6 +527,7 @@ struct HighlightImportPanel: View {
     }
 
     private func choose() {
+        guard AppState.shared.canSave() else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.plainText, .commaSeparatedText]
         let kindle = URL(fileURLWithPath: "/Volumes/Kindle/documents", isDirectory: true)
@@ -530,7 +544,7 @@ struct HighlightImportPanel: View {
 
     static func finish(_ sources: [HighlightSource], store: LibraryStore) -> String {
         let s = store.importHighlights(sources, collectionName: "Books")
-        if s.highlights == 0 { return s.skipped > 0 ? "All \(s.skipped) highlights are already in Dogear." : "No highlights found in this file." }
+        if s.highlights == 0 { return s.skipped > 0 ? "All \(s.skipped) highlights are already in Savelark." : "No highlights found in this file." }
         var t = "Imported \(s.highlights) highlight\(s.highlights == 1 ? "" : "s") from \(s.sources) book\(s.sources == 1 ? "" : "s") or articles"
         if s.skipped > 0 { t += ", skipped \(s.skipped) already imported" }
         return t + "."

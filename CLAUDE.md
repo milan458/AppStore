@@ -6,7 +6,7 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 |---|---|---|
 | `apps/Harbor` | Extra docks, widget dock, dock presets | CoolDock + ExtraDock + DockFlow |
 | `apps/Switchboard` | Menu-bar action launcher | ExtraBar |
-| `apps/Dogear` | Bookmark manager with sync | Shiori |
+| `apps/Dogear` | Savelark: bookmark manager with sync (sold; folder keeps the old name) | Shiori |
 | `apps/Vanish` | Window-close animations | Kapoof Pro |
 
 ## Build system (no Xcode project)

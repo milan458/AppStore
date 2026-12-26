@@ -24,7 +24,7 @@ final class PageWatcher: ObservableObject {
         c.timeoutIntervalForRequest = 25
         c.timeoutIntervalForResource = 60
         c.httpAdditionalHeaders = [
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Dogear/1.2 (personal bookmark page check)",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Savelark/1.4 (personal bookmark page check)",
             "Accept-Language": "en-US,en;q=0.9",
         ]
         return URLSession(configuration: c)
@@ -254,7 +254,7 @@ final class PageWatcher: ObservableObject {
             case 304: return .unchanged
             case 200..<300: break
             case 404, 410: return .failed("The page no longer exists (\(http.statusCode)).", retryAfter: retry, gone: true)
-            case 401, 403: return .failed("The site doesn’t let Dogear read this page (\(http.statusCode)).", retryAfter: retry, gone: false)
+            case 401, 403: return .failed("The site doesn’t let Savelark read this page (\(http.statusCode)).", retryAfter: retry, gone: false)
             case 429: return .failed("The site asked for fewer visits; waiting longer.", retryAfter: retry, gone: false)
             default: return .failed("The site answered with an error (\(http.statusCode)).", retryAfter: retry, gone: false)
             }
@@ -277,7 +277,7 @@ final class PageWatcher: ObservableObject {
             if type.hasPrefix("text/") || type.contains("json") {
                 return .text(PageText.lines(text: text), etag: tag, lastModified: modified)
             }
-            return .failed("Dogear can only compare pages with text.", retryAfter: nil, gone: false)
+            return .failed("Savelark can only compare pages with text.", retryAfter: nil, gone: false)
         } catch {
             return .failed(error.localizedDescription, retryAfter: nil, gone: false)
         }

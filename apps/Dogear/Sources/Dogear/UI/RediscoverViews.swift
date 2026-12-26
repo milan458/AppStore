@@ -11,7 +11,7 @@ struct RediscoverView: View {
         let items = rediscover.current(in: store)
         if items.isEmpty {
             EmptyStateView(symbol: "clock.arrow.circlepath", title: "Nothing waiting this week",
-                           message: "Once a week, Dogear picks up to \(Resurfacing.count) links you saved more than a week ago and never opened.")
+                           message: "Once a week, Savelark picks up to \(Resurfacing.count) links you saved more than a week ago and never opened.")
         } else {
             ScrollView {
                 LazyVStack(spacing: 10) {

@@ -66,6 +66,7 @@ final class QuickSaveController {
     private var resignObserver: NSObjectProtocol?
 
     func show(url: String, title: String, source: String?, problem: String?) {
+        guard AppState.shared.canSave() else { return }
         let store = AppState.shared.store
         model.url = url
         model.title = title
@@ -159,7 +160,7 @@ final class QuickSaveController {
             }
         }
         close()
-        Toast.show(result.isNew ? AppState.shared.savedMessage(result.bookmark, isNew: true) : "Updated in Dogear")
+        Toast.show(result.isNew ? AppState.shared.savedMessage(result.bookmark, isNew: true) : "Updated in Savelark")
     }
 
     func close() {
@@ -312,7 +313,7 @@ final class LauncherController {
 
 // MARK: - Toast
 
-/// A short HUD message ("Saved to Dogear") that fades by itself.
+/// A short HUD message ("Saved to Savelark") that fades by itself.
 @MainActor
 enum Toast {
     private static var panel: NSPanel?

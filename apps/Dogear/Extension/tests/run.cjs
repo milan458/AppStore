@@ -84,17 +84,17 @@ const step = async (name, f) => { await f(); console.log('ok -', name); };
       const p = await sw.evaluate(() => chrome.permissions.getAll());
       assert.deepEqual(p.origins, []); assert.deepEqual(p.permissions.sort(), ['activeTab', 'contextMenus', 'nativeMessaging', 'scripting', 'storage']);
     });
-    await step('without Dogear: explains, and keeps the save', async () => {
+    await step('without Savelark: explains, and keeps the save', async () => {
       const p = await popup(base + '/one');
       await p.text('#setup', ''); await p.shot('not-connected');
       await p.fill('#note', 'my note'); await p.fill('#tags', 'kept, #later'); execFileSync('xdotool', ['key', 'Return']);
       await p.text('#result', 'Kept in this browser'); await p.close();
     });
 
-    // Connect, as Dogear's settings do.
+    // Connect, as Savelark's settings do.
     for (const d of [`${profile}/NativeMessagingHosts`, `${os.homedir()}/.config/chromium/NativeMessagingHosts`]) {
       fs.mkdirSync(d, { recursive: true });
-      fs.writeFileSync(`${d}/com.inertiaprojects.dogear.json`, JSON.stringify({ name: 'com.inertiaprojects.dogear', description: 'Dogear', path: helper, type: 'stdio', allowed_origins: [`chrome-extension://${ID}/`] }));
+      fs.writeFileSync(`${d}/com.inertiaprojects.dogear.json`, JSON.stringify({ name: 'com.inertiaprojects.dogear', description: 'Savelark', path: helper, type: 'stdio', allowed_origins: [`chrome-extension://${ID}/`] }));
     }
     fs.mkdirSync(bridge, { recursive: true }); startApp();
 
@@ -110,13 +110,23 @@ const step = async (name, f) => { await f(); console.log('ok -', name); };
       const s = state().bookmarks[base + '/two'];
       assert.deepEqual([s.title, s.tags, s.readLater, s.note, s.collection], ['Two <b>x</b>', ['design'], true, 'n', 'Code']);
     });
-    await step('already saved: shows it, updates it, opens it in Dogear', async () => {
+    await step('already saved: shows it, updates it, opens it in Savelark', async () => {
       const p = await popup(base + '/two');
       await p.text('#saved', 'Already saved in “Code”'); await p.shot('already-saved');
       assert.equal(await p.value('#title'), 'Two <b>x</b>'); assert.equal(await p.value('#note'), 'n');
       await p.fill('#note', 'changed'); await p.click('#save'); await p.text('#result', 'Updated in “Code”');
       assert.equal(state().bookmarks[base + '/two'].note, 'changed');
       await p.click('#result button'); await until('reveal', () => state().log.at(-1).action === 'reveal');
+    });
+    await step('without a licence: says so, keeps the save, delivers it later', async () => {
+      fs.writeFileSync(`${bridge}/locked`, '');
+      let p = await popup(base + '/locked');
+      await p.text('#setup', 'needs a licence'); await p.shot('no-licence');
+      await p.click('#save'); await p.text('#result', 'as soon as Savelark has a licence'); await p.close();
+      assert.equal(state().bookmarks[base + '/locked'], undefined);
+      fs.rmSync(`${bridge}/locked`);
+      p = await popup(base + '/two'); await p.text('#waiting', 'received the link'); await p.close();
+      assert(state().bookmarks[base + '/locked']);
     });
     await step('a page that can’t be saved', async () => {
       const p = await popup('chrome://version'); await p.text('#unsupported', '');
@@ -150,10 +160,10 @@ const step = async (name, f) => { await f(); console.log('ok -', name); };
       const good = call(ok, save); assert(good.framed && good.reply.ok);
       assert.equal(state().log.filter((m) => !/^https?:/.test(m.url || 'http:')).length, 0);
     });
-    await step('Dogear not running: the save waits in the mailbox and arrives later', async () => {
+    await step('Savelark not running: the save waits in the mailbox and arrives later', async () => {
       app.kill(); await sleep(200);
       const p = await popup(base + '/three'); await p.click('#save');
-      await p.text('#result', 'next time Dogear opens', 25000); await p.close();
+      await p.text('#result', 'next time Savelark opens', 25000); await p.close();
       assert.equal(fs.readdirSync(`${bridge}/requests`).filter((n) => !n.startsWith('.')).length, 1);
       startApp(); await until('late save', () => state().bookmarks[base + '/three']);
     });

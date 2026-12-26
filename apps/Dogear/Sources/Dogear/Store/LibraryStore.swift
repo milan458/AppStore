@@ -124,7 +124,7 @@ final class LibraryStore: ObservableObject {
                 }
                 library.formatVersion = Library.currentFormatVersion
             } else if library.schemaMinor < Library.currentSchemaMinor {
-                // v1.1 → v1.2 only adds things, but an older Dogear would drop them again: keep the old file once.
+                // v1.1 → v1.2 only adds things, but an older Savelark would drop them again: keep the old file once.
                 let backup = fileURL.deletingLastPathComponent().appendingPathComponent("library-v1.1-backup.json")
                 if !FileManager.default.fileExists(atPath: backup.path) {
                     try? FileManager.default.copyItem(at: fileURL, to: backup)
@@ -1039,7 +1039,7 @@ final class LibraryStore: ObservableObject {
 
     /// v1.2: highlights from Kindle or Readwise. A source goes to the bookmark with its link or title when there is
     /// one, otherwise it gets a bookmark in `collectionName`. Importing the same file again adds nothing, and
-    /// highlights deleted in Dogear don't come back.
+    /// highlights deleted in Savelark don't come back.
     func importHighlights(_ sources: [HighlightSource], collectionName: String) -> HighlightImportSummary {
         var summary = HighlightImportSummary()
         var byKey: [String: UUID] = [:]
@@ -1123,7 +1123,7 @@ final class LibraryStore: ObservableObject {
         var rules = 0
     }
 
-    /// v1.2: the parts of a Dogear JSON backup that `importItems` doesn't cover. Call it after `importItems`, which
+    /// v1.2: the parts of a Savelark JSON backup that `importItems` doesn't cover. Call it after `importItems`, which
     /// gives the backup's bookmarks new IDs: highlights find theirs again through the link.
     func restoreExtras(from backup: Library) -> RestoredExtras {
         var out = RestoredExtras()

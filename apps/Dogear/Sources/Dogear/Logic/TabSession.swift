@@ -68,13 +68,13 @@ struct TabSession: Codable, Identifiable, Hashable {
     }
 }
 
-/// The AppleScript Dogear sends to browsers. Kept as text here so the tests can check it.
+/// The AppleScript Savelark sends to browsers. Kept as text here so the tests can check it.
 enum TabScripts {
     static func quote(_ s: String) -> String {
         "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
-    /// True for private windows, which Dogear neither reads nor closes. Browsers name the property differently, and an
+    /// True for private windows, which Savelark neither reads nor closes. Browsers name the property differently, and an
     /// unknown one is an error that `try` swallows. Safari doesn't tell scripts which windows are private.
     private static let privateCheck = """
             set isPrivate to false

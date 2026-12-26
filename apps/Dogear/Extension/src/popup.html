@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Save to Dogear</title>
+  <title>Save to Savelark</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <main>
-    <p id="saved" class="banner good" hidden><span id="saved-text"></span> <button type="button" class="link" id="reveal">Show in Dogear</button></p>
+    <p id="saved" class="banner good" hidden><span id="saved-text"></span> <button type="button" class="link" id="reveal">Show in Savelark</button></p>
     <div id="setup" class="banner warn" hidden>
-      <strong>Dogear isn’t connected</strong>
+      <strong id="setup-title">Savelark isn’t connected</strong>
       <span id="setup-text"></span>
-      <button type="button" class="link" id="open-app">Open Dogear’s settings</button>
+      <button type="button" class="link" id="open-app">Open Savelark’s settings</button>
     </div>
     <p id="waiting" class="banner warn" hidden></p>
     <p id="failure" class="banner bad" role="alert" hidden></p>
@@ -33,7 +33,7 @@
       <div class="buttons"><button id="save" type="submit" disabled>Save</button></div>
     </form>
     <p id="result" role="status" hidden></p>
-    <p id="unsupported" hidden>Only web pages can be saved to Dogear.</p>
+    <p id="unsupported" hidden>Only web pages can be saved to Savelark.</p>
   </main>
   <script type="module" src="popup.js"></script>
 </body>

@@ -187,7 +187,7 @@ enum WatchSchedule {
     }
 }
 
-/// What Dogear remembers about a watched page. Kept on this Mac only (`Watch/`), like saved pages.
+/// What Savelark remembers about a watched page. Kept on this Mac only (`Watch/`), like saved pages.
 struct WatchState: Codable, Equatable {
     /// The address the baseline belongs to; editing the bookmark's link starts over.
     var url = ""

@@ -8,8 +8,10 @@ CODE = {"id": "6F9619FF-8B86-D011-B42D-00C04FC964FF", "name": "Code", "depth": 0
 def handle(m):
     state["log"].append(m)
     b = state["bookmarks"].get(m.get("url"))
+    locked = os.path.exists(os.path.join(root, "locked"))
+    if locked and m["action"] in ("save", "highlight"): return {"ok": False, "error": "locked", "message": "Savelark needs a licence to save new links."}
     if m["action"] == "status":
-        r = {"ok": True, "collections": [CODE], "tags": ["swift", "design"], "readLater": False}
+        r = {"ok": True, "collections": [CODE], "tags": ["swift", "design"], "readLater": False, **({"locked": "Savelark needs a licence to save new links."} if locked else {})}
         return {**r, "bookmark": b} if b else r
     if m["action"] == "save":
         new = b is None

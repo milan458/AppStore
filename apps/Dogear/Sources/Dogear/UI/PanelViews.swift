@@ -185,7 +185,7 @@ struct LauncherView: View {
             HStack(spacing: 14) {
                 hint("↩", "Open")
                 hint("⌥↩", "Open in background")
-                hint("⌘↩", "Show in Dogear")
+                hint("⌘↩", "Show in Savelark")
                 hint("⇧↩", "Reader")
                 hint("⌘C", "Copy link")
                 hint("⇧⌘C", "Copy Markdown")
@@ -276,7 +276,7 @@ struct MenuBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Dogear").font(.headline)
+                Text("Savelark").font(.headline)
                 Spacer()
                 Button {
                     app.showMain()
@@ -284,7 +284,7 @@ struct MenuBarView: View {
                     Image(systemName: "macwindow")
                 }
                 .buttonStyle(.borderless)
-                .help("Open Dogear")
+                .help("Open Savelark")
                 Button {
                     app.showSettings()
                 } label: {
@@ -370,6 +370,7 @@ struct MenuBarView: View {
                         }
                         .controlSize(.small)
                         Button("Save") {
+                            guard app.canSave() else { return }
                             UserDefaults.standard.set(collectionID?.uuidString ?? "", forKey: Prefs.lastImportFolderID)
                             let r = store.add(url: t.url, title: t.title, collectionID: collectionID,
                                               readLater: UserDefaults.standard.bool(forKey: Prefs.defaultReadLater))
@@ -417,7 +418,7 @@ struct MenuBarRow: View {
             Button("Open") { app.open([bookmark]) }
             Button("Copy Link") { BrowserBridge.copyLinks([bookmark], markdown: false) }
             Button("Copy as Markdown") { BrowserBridge.copyLinks([bookmark], markdown: true) }
-            Button("Show in Dogear") { app.reveal(bookmark.id) }
+            Button("Show in Savelark") { app.reveal(bookmark.id) }
         }
     }
 }

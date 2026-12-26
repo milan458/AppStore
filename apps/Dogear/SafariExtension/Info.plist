@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Dogear for Safari</string>
+	<string>Savelark for Safari</string>
 	<key>CFBundleExecutable</key>
 	<string>DogearSafari</string>
 	<key>CFBundleIdentifier</key>
@@ -34,6 +34,6 @@
 		<string>SafariWebExtensionHandler</string>
 	</dict>
 	<key>NSHumanReadableDescription</key>
-	<string>Saves pages, links and highlights to Dogear on this Mac.</string>
+	<string>Saves pages, links and highlights to Savelark on this Mac.</string>
 </dict>
 </plist>

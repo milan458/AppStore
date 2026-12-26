@@ -1,7 +1,7 @@
 import Foundation
 
-/// The `dogear://` addresses Dogear answers to. `collection/<UUID>` and `collection/<UUID>/open` are a contract with
-/// other apps (Switchboard): don't change their meaning.
+/// The `dogear://` addresses Savelark answers to. `collection/<UUID>` and `collection/<UUID>/open` are a contract with
+/// other apps (Switchboard): don't change their meaning. v1.4: `savelark://` works the same way.
 enum DeepLink: Equatable {
     struct Save: Equatable {
         var url: String
@@ -18,14 +18,16 @@ enum DeepLink: Equatable {
     case openCollection(UUID)
     /// A book created by a highlight import: `dogear://book/<key>`.
     case book(String)
-    /// v1.3: sent by the browser helper to start Dogear without opening its window.
+    /// v1.3: sent by the browser helper to start Savelark without opening its window.
     case wake
     /// v1.3: the browser extension settings.
     case browserSettings
+    /// v1.4: Settings › Licence, with the key filled in when there is one: `savelark://activate?key=…`.
+    case licence(String)
     case unknown
 
     init?(_ url: URL) {
-        guard url.scheme?.lowercased() == "dogear" else { return nil }
+        guard ["dogear", "savelark"].contains(url.scheme?.lowercased() ?? "") else { return nil }
         let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
         var params: [String: String] = [:]
         for item in comps?.queryItems ?? [] { params[item.name.lowercased()] = item.value ?? "" }
@@ -50,6 +52,8 @@ enum DeepLink: Equatable {
             self = .wake
         case "browser-settings":
             self = .browserSettings
+        case "activate", "licence", "license":
+            self = .licence(params["key"] ?? "")
         case "book":
             self = path.first.map { .book($0) } ?? .unknown
         default:

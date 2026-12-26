@@ -1,8 +1,10 @@
-# Dogear
+# Savelark
 
 A native macOS bookmark manager by Inertia Projects. It saves the current browser tab with one shortcut, finds anything with fuzzy search, organises links into nested collections and tags, and syncs through iCloud Drive or any other synced folder. Since v1.1 it also keeps a copy of each page, opens it in a clean reader with highlights, searches page text, and can summarise and tag links on-device. v1.2 adds filing rules, a weekly pick of forgotten links, reading aloud, tab sessions, Kindle/Readwise highlights, page change alerts, PDFs, questions to your own library, a Share menu item and Shortcuts actions. v1.3 adds extensions for Chrome (and Edge, Brave, Arc, Vivaldi) and Safari. Product decisions are in [SPEC.md](SPEC.md) (§8 for v1.2, §9 for v1.3).
 
-Version: **1.3.0 (build 4)**.
+v1.4 is the first public release: the app is now called **Savelark**, saving needs a licence, and releases update themselves (§10). The folder, module, bundle ID, data folder and `dogear://` links keep the old name.
+
+Version: **1.4.0 (build 5)**.
 
 - Bundle ID: `com.inertiaprojects.dogear`. Requires macOS 14 or later. Distributed as a direct download, not sandboxed.
 - Build: GitHub Actions (`app/Dogear` branch). The zip is attached to the `nightly-Dogear` prerelease.
@@ -13,17 +15,17 @@ Version: **1.3.0 (build 4)**.
   - Messages from browser extensions (v1.3): `Bridge/` in the same folder, normally empty.
   - Watched pages (v1.2): `Watch/` in the same folder. Not synced.
   - First v1.1 launch keeps the v1 library as `library-v1-backup.json`; first v1.2 launch keeps `library-v1.1-backup.json`.
-  - Sync files (when sync is on): `library-<device>.json` in the chosen folder. The default folder is `iCloud Drive/Dogear/`.
+  - Sync files (when sync is on): `library-<device>.json` in the chosen folder. The default folder is `iCloud Drive/Savelark/`, or `iCloud Drive/Dogear/` when that already exists.
 
 ## First run
 
-1. Download `Dogear.zip` from the `nightly-Dogear` release and unzip it. The build is ad-hoc signed, so right-click the app › **Open** the first time. If macOS still refuses, run `xattr -dr com.apple.quarantine Dogear.app`.
-2. Onboarding has five steps: welcome, shortcuts and a browser test, sync, import, and launch at login.
+1. Download `Savelark.zip` from the `nightly-Dogear` release and unzip it. The build is ad-hoc signed, so right-click the app › **Open** the first time. If macOS still refuses, run `xattr -dr com.apple.quarantine Savelark.app`.
+2. Onboarding has six steps: welcome, licence, shortcuts and a browser test, sync, import, and launch at login.
 
 ## Test checklist
 
 **Capture**
-- [ ] In Safari, open a page and press **⌃⌥D**. macOS asks once to allow Dogear to control Safari: allow it. The Quick Save panel should show the page title and a preview, and Return saves it. A "Saved to Dogear" toast appears.
+- [ ] In Safari, open a page and press **⌃⌥D**. macOS asks once to allow Savelark to control Safari: allow it. The Quick Save panel should show the page title and a preview, and Return saves it. A "Saved to Savelark" toast appears.
 - [ ] Repeat in Chrome, Arc, Brave and Edge. Each one asks for its own automation permission.
 - [ ] Press ⌃⌥D on a page that is already saved. The panel should say "Already saved — this updates it".
 - [ ] Press ⌃⌥D while Finder is frontmost with a URL on the clipboard. The clipboard URL should be prefilled.
@@ -56,7 +58,7 @@ Version: **1.3.0 (build 4)**.
   - Typing filters the results.
   - ↑/↓ moves the selection and ↩ opens the link.
   - ⌥↩ opens it in the background.
-  - ⌘↩ shows it in Dogear.
+  - ⌘↩ shows it in Savelark.
   - ⌘1–9 opens the nth result.
   - ⌘C copies the link and ⇧⌘C copies it as Markdown.
   - Esc clears the query, then closes the launcher.
@@ -67,7 +69,7 @@ Version: **1.3.0 (build 4)**.
   - Without Full Disk Access you should see the explanation and buttons.
   - Grant access, relaunch and import. Reading List items should arrive marked Read Later.
 - [ ] From Chrome, Brave, Edge and Arc. Folders should become collections. With several profiles, each profile becomes a sub-collection.
-- [ ] From a file: Safari's or Chrome's exported HTML, Pinboard JSON, Raindrop CSV, Dogear JSON. Re-importing the same file should skip duplicates.
+- [ ] From a file: Safari's or Chrome's exported HTML, Pinboard JSON, Raindrop CSV, Savelark JSON. Re-importing the same file should skip duplicates.
 - [ ] Export HTML, then import it into Safari or Chrome. Folders should be preserved.
 
 **Maintenance**
@@ -132,7 +134,7 @@ Version: **1.3.0 (build 4)**.
 **Undo, selection, Spotlight**
 - [ ] ⌘Z / ⇧⌘Z (Edit menu shows the action name) after: editing a title, moving to a collection, adding a tag, pinning, moving to Trash, restoring, adding a bookmark, deleting a collection (its bookmarks return to it).
 - [ ] Grid: click a card, ⇧-click another: the range between them is selected. ⇧→ / ⇧↓ extend from the first card; plain arrows move a single selection.
-- [ ] Spotlight (⌘Space): type a bookmark's title: it appears under Dogear; Return opens the link. Turning off "Show bookmarks in Spotlight" removes them.
+- [ ] Spotlight (⌘Space): type a bookmark's title: it appears under Savelark; Return opens the link. Turning off "Show bookmarks in Spotlight" removes them.
 
 **Sync (v1.1)**
 - [ ] On Mac A edit a bookmark's **title**, on Mac B edit the same bookmark's **note** before they sync: after syncing, both Macs have both changes (v1 kept only one).
@@ -181,42 +183,52 @@ Version: **1.3.0 (build 4)**.
 - [ ] Drop a PDF from Finder onto the window and onto a collection; also save a PDF link with ⌃⌥D (try an address without ".pdf", such as an arXiv PDF).
 - [ ] The inspector shows "PDF · n pages". ⇧⌘R shows it. Select text, ⇧⌘H: highlighted; also across two pages. Reopen: still there. Click a highlight: its card is selected.
 - [ ] A word that appears only inside the PDF is found by search. ⌥⌘L reads it aloud.
-- [ ] Move the original file away and open the bookmark: Dogear's copy opens.
+- [ ] Move the original file away and open the bookmark: Savelark's copy opens.
 
-**Share menu and Shortcuts** (move Dogear to Applications and open it once first)
-- [ ] Safari › Share: "Save to Dogear" is listed. If not, turn it on in System Settings › General › Login Items & Extensions › Sharing. Save with a tag, with Dogear running and with Dogear quit.
-- [ ] Shortcuts › new shortcut › search "Dogear": Save Link, Find Bookmarks, Get Next Read Later Link, Show Collection. Run each one.
+**Share menu and Shortcuts** (move Savelark to Applications and open it once first)
+- [ ] Safari › Share: "Save to Savelark" is listed. If not, turn it on in System Settings › General › Login Items & Extensions › Sharing. Save with a tag, with Savelark running and with Savelark quit.
+- [ ] Shortcuts › new shortcut › search "Savelark": Save Link, Find Bookmarks, Get Next Read Later Link, Show Collection. Run each one.
 
 **Ask Your Library** (⇧⌘K)
 - [ ] Ask "what did I save about …?" for a topic you have saved: on macOS 26 with Apple Intelligence you get a short answer with numbered sources that open; on other Macs the matching bookmarks.
 - [ ] Ask about something you never saved: it says so.
 
 **Links for Switchboard**
-- [ ] Right-click a collection › Copy Link to Collection, and open it from Safari's address bar: the collection is shown, also when Dogear was quit.
-- [ ] Add `/open` to the end: all its links open in the right browser. With more than 10 links, Dogear asks first.
+- [ ] Right-click a collection › Copy Link to Collection, and open it from Safari's address bar: the collection is shown, also when Savelark was quit.
+- [ ] Add `/open` to the end: all its links open in the right browser. With more than 10 links, Savelark asks first.
 - [ ] Dragging a collection onto another one still nests it.
+
+## v1.4 test checklist: licence and updates
+
+Test builds run without a licence. Settings › Licence › **Ask for a licence** makes them behave like a release, with Dodo's test mode (card 4242 4242 4242 4242).
+- [ ] Without a licence: the orange line is above the library; ⌃⌥D, ⌘N, dropping a link, importing and saving a session open Settings › Licence. Reading, search, sync and export still work.
+- [ ] Buy opens the checkout page with the right number of Macs and price. The key arrives by email. Paste it and press Activate: the line disappears.
+- [ ] Deactivate This Mac, then activate again. The third Mac of a 2-Mac key is refused with an explanation.
+- [ ] Without a licence, save from the browser extension: it says it is kept, and arrives after activating.
+- [ ] Release only: Savelark › Check for Updates… says you're up to date.
+- [ ] The bird in the menu bar is readable on light and dark wallpapers.
 
 ## v1.3 test checklist: browser extensions
 
 **Install in Chrome** (Edge, Brave, Arc and Vivaldi work the same way)
-1. Move Dogear to the Applications folder and open it from there.
-2. Dogear › Settings › Capture › Browser extension › **Save Extension Folder…** Keep the folder; the browser uses it from there.
+1. Move Savelark to the Applications folder and open it from there.
+2. Savelark › Settings › Capture › Browser extension › **Save Extension Folder…** Keep the folder; the browser uses it from there.
 3. In Chrome, open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked** and choose the folder.
-4. Back in Dogear, turn on **Connect Google Chrome**.
-5. Pin Dogear in Chrome's extensions menu (puzzle piece).
+4. Back in Savelark, turn on **Connect Google Chrome**.
+5. Pin Savelark in Chrome's extensions menu (puzzle piece).
 
 **Turn on in Safari** (test builds are not signed by Apple, so this is needed once per Safari launch)
-1. Open Dogear once. In Safari › Settings › Advanced, turn on "Show features for web developers".
+1. Open Savelark once. In Safari › Settings › Advanced, turn on "Show features for web developers".
 2. Develop menu › **Developer Settings…** › **Allow unsigned extensions**.
-3. Safari › Settings › Extensions › turn on **Dogear for Safari**.
+3. Safari › Settings › Extensions › turn on **Savelark for Safari**.
 
 **Try in Chrome and in Safari**
-- [ ] Before connecting Chrome: the popup says Dogear isn't connected; saving keeps the link. After connecting, opening the popup delivers it.
-- [ ] Click the button, or ⌥⇧D: title, collections and tags are there. Save with a collection, two tags and a note, and check it in Dogear.
-- [ ] Open the popup on the same page again: "Already saved in …". Change the note and Update. Show in Dogear brings the bookmark up.
-- [ ] Right-click a link › Save Link to Dogear: a green ✓ on the button, and the link is in Dogear.
-- [ ] Select a sentence, right-click › Save Selection as Dogear Highlight. In Dogear's reader (⇧⌘R) the sentence is highlighted in place.
-- [ ] Quit Dogear and save a page: Dogear starts in the background, without its window, and has the page.
+- [ ] Before connecting Chrome: the popup says Savelark isn't connected; saving keeps the link. After connecting, opening the popup delivers it.
+- [ ] Click the button, or ⌥⇧D: title, collections and tags are there. Save with a collection, two tags and a note, and check it in Savelark.
+- [ ] Open the popup on the same page again: "Already saved in …". Change the note and Update. Show in Savelark brings the bookmark up.
+- [ ] Right-click a link › Save Link to Savelark: a green ✓ on the button, and the link is in Savelark.
+- [ ] Select a sentence, right-click › Save Selection as Savelark Highlight. In Savelark's reader (⇧⌘R) the sentence is highlighted in place.
+- [ ] Quit Savelark and save a page: Savelark starts in the background, without its window, and has the page.
 - [ ] On `chrome://settings` the popup says that only web pages can be saved.
 - [ ] Turn off Connect Google Chrome: the popup says it isn't connected again.
 - [ ] If you use Arc, please report whether connecting works: Arc doesn't document the folder.
@@ -230,12 +242,12 @@ Version: **1.3.0 (build 4)**.
 - **Sync conflicts:**
   - Since v1.1 sync is last-writer-wins per field (v1: per bookmark). A v1 Mac in the same folder still merges whole bookmarks.
   - It depends on reasonably correct clocks.
-  - iCloud may take a while to upload or download files; Dogear only sees them once they are on disk.
+  - iCloud may take a while to upload or download files; Savelark only sees them once they are on disk.
 - **Ad-hoc signing:**
   - Launch at login through `SMAppService` should work, but it may need approval in Login Items, and it can break if the app is moved after enabling it.
   - Automation permissions are tied to the code signature, so each new nightly build may prompt again.
 - **Hotkeys:**
-  - ⌃⌥D and ⌃⌥B are global and may clash with other apps. Dogear warns about a clash it can detect.
+  - ⌃⌥D and ⌃⌥B are global and may clash with other apps. Savelark warns about a clash it can detect.
   - The Quick Save and launcher panels are non-activating floating panels. Report any focus quirks.
 - Grid view supports arrow keys and Return once it has keyboard focus (click a card first).
 - Undo (v1.1) doesn't cover permanent deletion, highlight edits or imports.
@@ -251,7 +263,7 @@ Version: **1.3.0 (build 4)**.
   - Tab reading depends on each browser's AppleScript support. Safari can't say which windows are private.
   - Text comparison of watched pages is a heuristic; report pages that raise false alarms.
   - PDF text order comes from PDFKit; multi-column papers may read out of order.
-  - Since v1.2, Dogear may load plain `http://` pages (App Transport Security is off), because bookmarks can point to them.
+  - Since v1.2, Savelark may load plain `http://` pages (App Transport Security is off), because bookmarks can point to them.
 - v1.3 risks: the Chrome extension was tested in Chromium on Linux, not yet in Chrome on a Mac; the Safari extension is packaged and registered by macOS, but has never been opened in Safari.
 - Not included: Firefox extension (use the bookmarklet), iPhone app, text recognition in scanned PDFs.
 

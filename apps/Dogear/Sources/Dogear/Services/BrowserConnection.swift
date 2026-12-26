@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-/// v1.3: lets the extension in a Chromium browser start Dogear's helper. Browsers look for a small file in their own support
+/// v1.3: lets the extension in a Chromium browser start Savelark's helper. Browsers look for a small file in their own support
 /// folder; it is written only when the user connects that browser, and removed when they disconnect it.
 struct ConnectableBrowser: Identifiable, Hashable {
     var id: String
@@ -26,8 +26,8 @@ enum BrowserConnection {
 
         var message: String {
             switch self {
-            case .notInApplications: return "Move Dogear to the Applications folder and open it from there first. Browsers need to find it in a fixed place."
-            case .noHelper: return "This copy of Dogear has no browser helper. Download it again."
+            case .notInApplications: return "Move Savelark to the Applications folder and open it from there first. Browsers need to find it in a fixed place."
+            case .noHelper: return "This copy of Savelark has no browser helper. Download it again."
             case .failed(let e): return e
             }
         }
@@ -42,7 +42,7 @@ enum BrowserConnection {
 
     static func manifest(helper: URL) throws -> Data {
         try JSONSerialization.data(withJSONObject: [
-            "name": Bridge.hostName, "description": "Dogear", "path": helper.path, "type": "stdio", "allowed_origins": Bridge.allowedOrigins,
+            "name": Bridge.hostName, "description": "Savelark", "path": helper.path, "type": "stdio", "allowed_origins": Bridge.allowedOrigins,
         ], options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 

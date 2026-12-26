@@ -39,7 +39,7 @@ struct ChangesListView: View {
     var body: some View {
         if items.isEmpty {
             EmptyStateView(symbol: "bell.badge", title: "No pages watched",
-                           message: "Right-click a bookmark and choose Watch for Changes. Dogear looks at the page at most once a day and tells you what is different.")
+                           message: "Right-click a bookmark and choose Watch for Changes. Savelark looks at the page at most once a day and tells you what is different.")
         } else {
             List(selection: $ui.selection) {
                 ForEach(sorted) { b in

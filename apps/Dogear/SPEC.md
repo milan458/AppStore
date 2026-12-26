@@ -1,6 +1,6 @@
-# Dogear — product spec
+# Savelark — product spec
 
-Dogear is a native macOS bookmark manager by Inertia Projects. It is a clean-room competitor to
+Savelark is a native macOS bookmark manager by Inertia Projects. It is a clean-room competitor to
 **Shiori** (AppitStudio, part of the Appit Bundle). Everything below comes from public web pages; no
 competitor binaries were downloaded, decompiled or copied, and no names, icons or marketing copy are reused.
 
@@ -29,13 +29,13 @@ Shiori panel), the Peerlist and PeerPush launch listings.
 | Platforms | Mac app (DMG, macOS 12.4+), a web dashboard, Chrome/Firefox/Safari extensions; iOS/Android "coming soon". |
 | Price | Lifetime licence (€49.99 list); part of the Appit Bundle. No free trial. |
 
-Notable gaps in Shiori that Dogear targets: it needs an account and their server for anything beyond one
+Notable gaps in Shiori that Savelark targets: it needs an account and their server for anything beyond one
 Mac; no automatic metadata previews are advertised; no duplicate or broken-link tools; no read-later
 state; no notes beyond the description field; no visual (card) view.
 
 ## 2. Competitor features adopted
 
-| Feature in Dogear | Borrowed from | Source |
+| Feature in Savelark | Borrowed from | Source |
 |---|---|---|
 | Three-pane native layout (sidebar · list · inspector), smart sidebar sections (All, Inbox/Unsorted, Today, Starred/Pinned) | **Anybox** — "Today, Starred, All and Inbox" smart folders, information-dense native lists, metadata sidebar | anybox.app; numericcitizen.me review |
 | Per-collection icon (SF Symbol) and colour | Anybox (SF Symbol + colour per collection); Shiori (folder colours) | numericcitizen.me; extrabar.app docs |
@@ -79,7 +79,7 @@ state; no notes beyond the description field; no visual (card) view.
 * Local store: `~/Library/Application Support/com.inertiaprojects.dogear/library.json`, written
   atomically with a 0.8 s debounce.
 * **Sync (no CloudKit).** Ad-hoc signed builds cannot use CloudKit, and Shiori-style server sync
-  needs an account backend. Dogear instead syncs through a folder:
+  needs an account backend. Savelark instead syncs through a folder:
   * Default folder: `~/Library/Mobile Documents/com~apple~CloudDocs/Dogear/` when iCloud Drive exists;
     any folder (Dropbox, Google Drive, Syncthing, a NAS) can be chosen instead; or sync off.
   * Each Mac writes **only its own file** `library-<device id>.json` (the Mac's name is stored inside). No two Macs ever write
@@ -96,7 +96,7 @@ state; no notes beyond the description field; no visual (card) view.
   `~/Library/Caches/com.inertiaprojects.dogear/images/` (not synced; each Mac fetches its own).
 * Browser capture: `NSAppleScript` asks Safari / Safari TP (`current tab`) or Chromium browsers
   — Chrome, Brave, Edge, Arc, Vivaldi, Opera, Chromium — (`active tab`) for URL + title. macOS asks the
-  user once per browser (Automation permission). Firefox has no scripting: Dogear falls back to a URL on
+  user once per browser (Automation permission). Firefox has no scripting: Savelark falls back to a URL on
   the clipboard, or the `dogear://add?url=…&title=…` bookmarklet (works in any browser).
 * Global hotkeys: Carbon `RegisterEventHotKey` (no Accessibility permission needed).
 * Launch at login: `SMAppService.mainApp`.
@@ -112,7 +112,7 @@ state; no notes beyond the description field; no visual (card) view.
 - [x] Cards / List / Compact views, sorting, multi-select, bulk move/tag/pin/trash.
 - [x] Import: Safari (Bookmarks.plist incl. Reading List → Read Later), Chrome/Brave/Edge/Arc/Vivaldi
       (`Bookmarks` JSON, all profiles), Netscape HTML (Raindrop/Pinboard/Pocket/browser exports),
-      Dogear JSON, CSV. Export: HTML, JSON, CSV.
+      Savelark JSON, CSV. Export: HTML, JSON, CSV.
 - [x] Duplicate finder, broken-link checker.
 - [x] Folder sync (iCloud Drive default), Trash, launch at login, onboarding, settings.
 
@@ -226,7 +226,7 @@ See §8.5.
 | **Page change alerts** (right-click › Watch for Changes, inspector) | Opt-in per bookmark, on this Mac only. See 8.3. |
 | **PDFs** (drop, File › Add PDF…, any link that serves a PDF) | The file is kept in the archive, its text is searchable and can be read aloud, and it opens in the reader window with highlights. PDFKit. Highlights are stored like all others (page + text + context); the file is never changed. Scanned PDFs without a text layer show but can't be searched or highlighted. |
 | **Ask Your Library** (⇧⌘K, sidebar) | A question in plain words. Keywords are matched against titles, tags, notes, highlights and saved page text, weighted by rarity; up to 6 bookmarks are kept, or none when nothing is really about it. On macOS 26 with Apple Intelligence the on-device model writes an answer from their excerpts. Page text is passed as quoted material, apart from the instructions, and can't fake source numbers. An answer is shown only if it cites bookmarks that were retrieved; otherwise, and on other Macs, the matches are shown without one. |
-| **Share menu extension** | "Save to Dogear" in the Share menu. Sandboxed, so it hands links to the app through `dogear://add`. |
+| **Share menu extension** | "Save to Savelark" in the Share menu. Sandboxed, so it hands links to the app through `dogear://add`. |
 | **Shortcuts actions** | Save Link, Find Bookmarks, Get Next Read Later Link, Show Collection. |
 | **Collection links** | See 8.4. |
 
@@ -246,7 +246,7 @@ that the app starts and stays open. It can't prove how they behave in the Share 
 ### 8.3 Page change alerts: rules of politeness
 
 At most one automatic check a day per page (or every 3 or 7 days), one page at a time, 5 s between pages and 60 s between pages of the same
-site. Conditional requests (`ETag`, `If-Modified-Since`), no cookies, and a user agent that names Dogear. After a failure the wait doubles
+site. Conditional requests (`ETag`, `If-Modified-Since`), no cookies, and a user agent that names Savelark. After a failure the wait doubles
 up to 14 days, `Retry-After` is honoured, and after 8 failures in a row checking stops until "Check Now" (possible every 5 minutes).
 
 Pages are compared as lines of visible text without menus, footers and scripts. "3 hours ago", clock times and view or comment counts are
@@ -302,8 +302,8 @@ draws the new screens into `shots/Dogear/` on `ci-results`.
 One code base (`Extension/src`, Manifest V3, plain JavaScript, no libraries) for Chrome, Edge, Brave, Arc, Vivaldi and Safari.
 
 * **Popup** (button or ⌥⇧D): title, collection, tags with suggestions, note, Read Later. Says when the page is already saved, updates it, and shows
-  it in Dogear.
-* **Right-click**: "Save Link to Dogear" and "Save Selection as Dogear Highlight" (with 40 characters of context; makes the bookmark if needed).
+  it in Savelark.
+* **Right-click**: "Save Link to Savelark" and "Save Selection as Savelark Highlight" (with 40 characters of context; makes the bookmark if needed).
 * Permissions: `activeTab`, `contextMenus`, `nativeMessaging`, `scripting`, `storage`. No access to websites, no network requests, no analytics. The
   "already saved" check happens only when the popup opens.
 
@@ -311,12 +311,12 @@ One code base (`Extension/src`, Manifest V3, plain JavaScript, no libraries) for
 
 ```
 Chromium:  extension → Contents/Helpers/DogearBridge (native messaging) ─┐
-Safari:    extension → DogearSafari.appex (sandboxed handler) ──────────┴→ Bridge/requests → Dogear → Bridge/replies
+Safari:    extension → DogearSafari.appex (sandboxed handler) ──────────┴→ Bridge/requests → Savelark → Bridge/replies
 ```
 
 * The **mailbox** (`Bridge/` next to the library, readable only by the user) holds one small JSON file per message. Files rather than a socket or
-  port: a save survives when Dogear isn't running, and no web page can reach it. Dogear writes the library before it confirms a save.
-* When no answer comes within 0.6 s, the helper starts Dogear through `dogear://wake`, without opening its window. After 15 s a save is reported as
+  port: a save survives when Savelark isn't running, and no web page can reach it. Savelark writes the library before it confirms a save.
+* When no answer comes within 0.6 s, the helper starts Savelark through `dogear://wake`, without opening its window. After 15 s a save is reported as
   waiting; it stays in the mailbox. When there is no helper at all, the extension keeps the save in the browser (up to 200) and sends it later. Every
   outcome is shown.
 * **Connecting** a browser (Settings › Capture › Browser extension) writes `NativeMessagingHosts/com.inertiaprojects.dogear.json` into that
@@ -347,3 +347,19 @@ ad-hoc signed, but the Mac App Store normally doesn't accept it.
 ### 9.5 Publishing
 
 See `Extension/store/PUBLISHING.md` (ID handling, order of steps), `LISTING.md` and `PRIVACY.md`. Nothing has been submitted.
+
+---
+
+## 10. v1.4 (version 1.4.0, build 5): Savelark, the first public release
+
+* **Name**: Savelark. Everything a person sees changed. Kept: bundle ID, data folder, library and sync format, native messaging host, module and
+  folder name, `dogear://` (contract with Switchboard; `savelark://` does the same). The default sync folder stays `Dogear` where it exists.
+* **Licence** (`Core/License.swift`, `UI/LicenseSettingsView.swift`): $19.99 for 2 Macs, $29.99 for 4, $39.99 for 6, paid once, all 1.x updates. No trial, 7-day
+  refunds. Dodo Payments sells it and checks keys through public endpoints, so no secret is in the app. Rechecked after 30 days, then 30 more days offline.
+* **What needs it**: everything that adds to the library (`AppState.canSave()`): shortcut, menu bar, New Bookmark, clipboard, drops, PDFs, sessions,
+  imports, Shortcuts, links, browser extensions. **Never blocked**: reading, search, editing, sync, export.
+* Browser extensions get `locked` instead of a save, and keep it in the browser until there is a licence.
+* **Test builds** have `LicenseTesting` in Info.plist: unlocked, Dodo's test mode, no updates. The release workflow removes it.
+* **Updates** (`Core/Updates.swift`): Sparkle, only with `SUPublicEDKey`, which the release workflow adds. Feed: `savelark-releases/…/appcast.xml`.
+* **Chrome extension**: hidden as "Coming soon" in releases until it is in the store (`BrowserExtensionSettings`); then add its ID to `Bridge.extensionIDs`.
+* **Releasing**: raise both version numbers in Info.plist, write `RELEASE_NOTES.md`, push `app/Dogear--rehearsal--signed` to try, then the tag `savelark-vX.Y.Z`.

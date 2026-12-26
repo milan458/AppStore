@@ -93,6 +93,7 @@ private struct SessionRow: View {
     }
 
     private func addAsBookmarks() {
+        guard AppState.shared.canSave() else { return }
         let r = store.importItems(session.tabs.map { ImportedItem(url: $0.url, title: $0.title) }, into: nil, folderName: session.name)
         Toast.show(r.added == 1 ? "Added 1 bookmark" : "Added \(r.added) bookmarks")
     }
@@ -168,7 +169,7 @@ struct SaveSessionSheet: View {
                 }
                 .frame(height: 200)
                 Text(browser.map { BrowserBridge.safariFamily.contains($0.id) } ?? false
-                     ? "Safari doesn’t tell Dogear which windows are private, so close private windows first if you don’t want them saved."
+                     ? "Safari doesn’t tell Savelark which windows are private, so close private windows first if you don’t want them saved."
                      : "Private windows are left out.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

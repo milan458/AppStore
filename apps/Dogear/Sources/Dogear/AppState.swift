@@ -10,7 +10,7 @@ struct CollectionEditorRequest: Identifiable {
 extension CollectionEditorRequest: Equatable {}
 
 enum SettingsTab: String, Hashable {
-    case general, shortcuts, automation, sync, reading, importExport, library
+    case general, shortcuts, automation, sync, reading, importExport, library, licence
 }
 
 /// v1.2: the "What changed" sheet for a watched page.
@@ -105,6 +105,10 @@ final class AppState: ObservableObject {
         // v1.3
         BridgeServer.shared.start(store: store)
         BrowserConnection.refresh()
+        // v1.4
+        LicenseCenter.shared.onUnlock = { BridgeServer.shared.process() }
+        LicenseCenter.shared.start()
+        Updates.shared.start()
         refreshWeekly()
         let hourly = Timer(timeInterval: 3600, repeats: true) { _ in
             Task { @MainActor in AppState.shared.refreshWeekly() }
@@ -136,7 +140,7 @@ final class AppState: ObservableObject {
         registerHotKeys()
         applyDockPolicy()
 
-        // v1.2: links that started Dogear arrive before it is ready; a silent save shouldn't open the window.
+        // v1.2: links that started Savelark arrive before it is ready; a silent save shouldn't open the window.
         let waiting = pendingURLs
         pendingURLs = []
         let onlySaves = !waiting.isEmpty && waiting.allSatisfy {
@@ -206,7 +210,7 @@ final class AppState: ObservableObject {
                 .environmentObject(sync)
                 .environmentObject(checker)
                 .environmentObject(metadata)
-            let w = makeWindow(root, title: "Dogear", size: NSSize(width: 1180, height: 740), autosave: "DogearMainWindow", resizable: true)
+            let w = makeWindow(root, title: "Savelark", size: NSSize(width: 1180, height: 740), autosave: "DogearMainWindow", resizable: true)
             w.minSize = NSSize(width: 760, height: 460)
             w.toolbarStyle = .unified
             w.titlebarSeparatorStyle = .automatic
@@ -258,7 +262,7 @@ final class AppState: ObservableObject {
                 .environmentObject(ui)
                 .environmentObject(sync)
                 .environmentObject(checker)
-            let w = makeWindow(root, title: "Dogear Settings", size: NSSize(width: 640, height: 520), autosave: "DogearSettingsWindow", resizable: false)
+            let w = makeWindow(root, title: "Savelark Settings", size: NSSize(width: 640, height: 520), autosave: "DogearSettingsWindow", resizable: false)
             w.toolbarStyle = .preference
             settingsWindow = w
         }
@@ -272,7 +276,7 @@ final class AppState: ObservableObject {
                 .environmentObject(self)
                 .environmentObject(store)
                 .environmentObject(sync)
-            let w = makeWindow(root, title: "Welcome to Dogear", size: NSSize(width: 620, height: 520), autosave: "DogearOnboardingWindow", resizable: false)
+            let w = makeWindow(root, title: "Welcome to Savelark", size: NSSize(width: 620, height: 520), autosave: "DogearOnboardingWindow", resizable: false)
             w.titlebarAppearsTransparent = true
             onboardingWindow = w
         }
@@ -287,13 +291,23 @@ final class AppState: ObservableObject {
         showMain()
     }
 
+    // MARK: Licence
+
+    /// Ask before anything that adds to the library. Without a licence it says why and opens Settings › Licence.
+    func canSave() -> Bool {
+        if LicenseCenter.shared.isUnlocked { return true }
+        showSettings(tab: .licence)
+        Toast.show("Not saved: Savelark needs a licence", symbol: "key.fill")
+        return false
+    }
+
     // MARK: Capture
 
     /// Global hotkey: grab the frontmost browser tab (or a clipboard URL) and show the Quick Save panel.
     private var capturing = false
 
     func quickSaveFromBrowser() {
-        if capturing { return }
+        if capturing || !canSave() { return }
         let ownID = Bundle.main.bundleIdentifier
         var candidate = NSWorkspace.shared.frontmostApplication
         if candidate?.bundleIdentifier == ownID { candidate = lastBrowserApp }
@@ -316,7 +330,7 @@ final class AppState: ObservableObject {
                 }
             }
         } else if app.bundleIdentifier == "org.mozilla.firefox" {
-            finish(nil, "Firefox can’t share its current tab with other apps. Copy the address (⌘L, ⌘C) and press the shortcut again, or use the Dogear bookmarklet from Settings › Capture.")
+            finish(nil, "Firefox can’t share its current tab with other apps. Copy the address (⌘L, ⌘C) and press the shortcut again, or use the Savelark bookmarklet from Settings › Capture.")
         } else {
             finish(nil, nil)
         }
@@ -344,6 +358,7 @@ final class AppState: ObservableObject {
         guard let link = DeepLink(url) else { return }
         switch link {
         case .save(let s):
+            guard canSave() else { return }
             if s.silent, let u = URLNormalizer.normalizedInput(s.url) {
                 let r = store.add(url: u, title: s.title, tags: s.tags, readLater: s.readLater)
                 Toast.show(savedMessage(r.bookmark, isNew: r.isNew))
@@ -368,6 +383,10 @@ final class AppState: ObservableObject {
             BridgeServer.shared.process()
         case .browserSettings:
             showSettings(tab: .shortcuts)
+        case .licence(let key):
+            // Filled in only; the person still presses Activate.
+            if !key.isEmpty { LicenseCenter.shared.draftKey = key }
+            showSettings(tab: .licence)
         case .unknown:
             showMain()
         }
@@ -379,8 +398,8 @@ final class AppState: ObservableObject {
     }
 
     func savedMessage(_ b: Bookmark, isNew: Bool) -> String {
-        if !isNew { return "Already in Dogear" }
-        guard let c = store.collection(b.collectionID) else { return "Saved to Dogear" }
+        if !isNew { return "Already in Savelark" }
+        guard let c = store.collection(b.collectionID) else { return "Saved to Savelark" }
         return "Saved to \(c.name)"
     }
 
@@ -411,6 +430,7 @@ final class AppState: ObservableObject {
     }
 
     func saveSession() {
+        guard canSave() else { return }
         showMain()
         ui.showSaveSession = true
     }
@@ -423,11 +443,12 @@ final class AppState: ObservableObject {
     }
 
     func choosePDFs() {
+        guard canSave() else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.pdf]
         panel.allowsMultipleSelection = true
         panel.prompt = "Add"
-        panel.message = "Dogear keeps its own copy, so it can still be read when the file moves."
+        panel.message = "Savelark keeps its own copy, so it can still be read when the file moves."
         if panel.runModal() == .OK { addPDFs(panel.urls) }
     }
 
@@ -435,6 +456,7 @@ final class AppState: ObservableObject {
     @discardableResult
     func addPDFs(_ urls: [URL], collectionID: UUID? = nil, tags: [String] = []) -> Int {
         let files = urls.filter { $0.isFileURL && PDFText.looksLikePDF($0) }
+        guard !files.isEmpty, canSave() else { return 0 }
         var added: [UUID] = []
         for f in files {
             let r = store.add(url: f.absoluteString, title: f.deletingPathExtension().lastPathComponent, tags: tags,
@@ -444,7 +466,7 @@ final class AppState: ObservableObject {
         // A file can disappear, so its copy is kept even when web pages aren't archived.
         PageArchive.shared.enqueue(added, force: true)
         if !files.isEmpty {
-            Toast.show(added.isEmpty ? "Already in Dogear" : (added.count == 1 ? "Added 1 PDF" : "Added \(added.count) PDFs"))
+            Toast.show(added.isEmpty ? "Already in Savelark" : (added.count == 1 ? "Added 1 PDF" : "Added \(added.count) PDFs"))
         }
         return files.count
     }
@@ -452,12 +474,14 @@ final class AppState: ObservableObject {
     // MARK: Main-window actions
 
     func newBookmark() {
+        guard canSave() else { return }
         ui.newBookmarkURL = BrowserBridge.clipboardURL() ?? ""
         ui.showNewBookmark = true
         showMain()
     }
 
     func addFromClipboard() {
+        guard canSave() else { return }
         let pb = NSPasteboard.general
         var urls: [String] = []
         if let objs = pb.readObjects(forClasses: [NSURL.self], options: nil) as? [URL] {
@@ -471,7 +495,7 @@ final class AppState: ObservableObject {
             return
         }
         let n = store.addURLs(urls, collectionID: currentCollectionID(), readLater: ui.sidebar == .readLater)
-        Toast.show(n == 0 ? "Already in Dogear" : (n == 1 ? "Added 1 link" : "Added \(n) links"))
+        Toast.show(n == 0 ? "Already in Savelark" : (n == 1 ? "Added 1 link" : "Added \(n) links"))
     }
 
     /// The collection to put new links in, based on the sidebar selection.

@@ -3,8 +3,8 @@ import Foundation
 import AppKit
 #endif
 
-// The native messaging helper (Contents/Helpers/DogearBridge). A Chromium browser starts it for each message of the Dogear
-// extension; it passes the message to Dogear's mailbox and the answer back. It keeps nothing and never uses the network.
+// The native messaging helper (Contents/Helpers/DogearBridge). A Chromium browser starts it for each message of the Savelark
+// extension; it passes the message to Savelark's mailbox and the answer back. It keeps nothing and never uses the network.
 // Messages are JSON after a 32-bit length in native byte order.
 
 func readExactly(_ n: Int) -> Data? {
@@ -25,7 +25,7 @@ func answer(_ m: [String: Any]) {
 
 func launchDogear() {
     #if canImport(AppKit)
-    guard let wake = URL(string: "dogear://wake") else { return }
+    guard let wake = URL(string: "savelark://wake") else { return }
     let config = NSWorkspace.OpenConfiguration()
     config.activates = false
     // Contents/Helpers/DogearBridge → the app this helper belongs to.
@@ -49,16 +49,16 @@ let allowed = Bridge.allowedOrigins.contains(origin)
 while let head = readExactly(4) {
     let length = head.enumerated().reduce(UInt32(0)) { $0 | UInt32($1.element) << (8 * UInt32($1.offset)) }
     guard allowed else {
-        answer(Bridge.failure("forbidden", "This extension isn’t allowed to use Dogear."))
+        answer(Bridge.failure("forbidden", "This extension isn’t allowed to use Savelark."))
         exit(1)
     }
     guard length > 0, length <= UInt32(Bridge.maxMessage) else {
-        answer(Bridge.failure("invalid", "The message is too large for Dogear."))
+        answer(Bridge.failure("invalid", "The message is too large for Savelark."))
         exit(1)
     }
     guard let body = readExactly(Int(length)) else { exit(1) }
     guard let message = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
-        answer(Bridge.failure("invalid", "Dogear didn’t understand the message."))
+        answer(Bridge.failure("invalid", "Savelark didn’t understand the message."))
         continue
     }
     answer(BridgeMailbox().send(message, timeout: 15, launch: launchDogear))

@@ -279,6 +279,7 @@ struct SidebarView: View {
             default: handled = app.addPDFs(files) > 0
             }
         }
+        if !newURLs.isEmpty && !app.canSave() { newURLs = [] }
         if existingIDs.isEmpty && newURLs.isEmpty { return handled }
         // If a dragged bookmark is part of the selection, act on the whole selection.
         if existingIDs.count == 1, ui.selection.contains(existingIDs[0]) {
@@ -482,6 +483,7 @@ struct ContentArea: View {
     var body: some View {
         let items = visible
         VStack(spacing: 0) {
+            LicenseBar()
             header(count: items.count)
             Divider()
             Group {
@@ -514,6 +516,7 @@ struct ContentArea: View {
             let strings = urls.filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }.map { $0.absoluteString }
             let pdfs = app.addPDFs(urls)
             if strings.isEmpty { return pdfs > 0 }
+            guard app.canSave() else { return false }
             let n = store.addURLs(strings, collectionID: app.currentCollectionID(), readLater: sidebar == .readLater)
             if n > 0 { Toast.show(n == 1 ? "Added 1 link" : "Added \(n) links") }
             return true
@@ -605,7 +608,7 @@ struct ContentArea: View {
                 Button("Pick Others") { Rediscover.shared.refresh(store: store, reshuffle: true) }
                     .help("Choose other links for this week")
             case .sessions:
-                Button("Save Browser Tabs…") { ui.showSaveSession = true }
+                Button("Save Browser Tabs…") { app.saveSession() }
             case .highlights:
                 Menu("Export") {
                     Button("Copy All as Markdown") {
@@ -613,7 +616,7 @@ struct ContentArea: View {
                         Toast.show("Highlights copied")
                     }
                     Button("Save Markdown File…") {
-                        HighlightExport.save(HighlightExport.markdown(for: allHighlightGroups()), suggestedName: "Dogear Highlights")
+                        HighlightExport.save(HighlightExport.markdown(for: allHighlightGroups()), suggestedName: "Savelark Highlights")
                     }
                 }
                 .fixedSize()

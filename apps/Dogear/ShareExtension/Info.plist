@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Save to Dogear</string>
+	<string>Save to Savelark</string>
 	<key>CFBundleExecutable</key>
 	<string>DogearShare</string>
 	<key>CFBundleIdentifier</key>

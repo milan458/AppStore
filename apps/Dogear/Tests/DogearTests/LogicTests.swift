@@ -20,6 +20,10 @@ final class DeepLinkTests: XCTestCase {
                        .save(.init(url: "https://a.com/?x=1&y=2", title: "A B", tags: ["one", "two"], readLater: true, silent: true)))
         XCTAssertEqual(link("dogear://search?q=swift"), .search("swift"))
         XCTAssertEqual(link("dogear://whatever"), .unknown)
+        XCTAssertEqual(link("savelark://collection/6F9619FF-8B86-D011-B42D-00C04FC964FF"), .showCollection(id))
+        XCTAssertEqual(link("savelark://activate?key=AB-12"), .licence("AB-12"))
+        XCTAssertEqual(link("savelark://licence"), .licence(""))
+        XCTAssertNil(link("https://collection/6F9619FF-8B86-D011-B42D-00C04FC964FF"))
     }
 }
 

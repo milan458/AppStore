@@ -15,7 +15,7 @@ final class MergeTests: XCTestCase {
         XCTAssertEqual(m.note, "Note from B")
     }
 
-    /// Exactly what Dogear 1.1 wrote (SPEC 7.3).
+    /// Exactly what Savelark 1.1 wrote (SPEC 7.3).
     static let v11JSON = """
     {"formatVersion":2,"bookmarks":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","url":"https://example.com/a","title":"A","summary":"","note":"",
     "tags":["x"],"isPinned":true,"isReadLater":false,"createdAt":700000000,"modifiedAt":700000100,"openCount":3,"deleted":false,"linkStatus":"ok",

@@ -1,9 +1,9 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// The "Save to Dogear" sheet in the macOS Share menu.
+/// The "Save to Savelark" sheet in the macOS Share menu.
 /// The extension is sandboxed (macOS requires it), so it can't touch the library itself: it hands the link to the
-/// app through Dogear's own `dogear://add` address, which also starts Dogear when it isn't running.
+/// app through Savelark's own `savelark://add` address, which also starts Savelark when it isn't running.
 @objc(ShareViewController)
 final class ShareViewController: NSViewController, NSTextFieldDelegate {
     private var links: [URL] = []
@@ -16,7 +16,7 @@ final class ShareViewController: NSViewController, NSTextFieldDelegate {
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 210))
 
-        let heading = NSTextField(labelWithString: "Save to Dogear")
+        let heading = NSTextField(labelWithString: "Save to Savelark")
         heading.font = .boldSystemFont(ofSize: 14)
         linkLabel.textColor = .secondaryLabelColor
         linkLabel.font = .systemFont(ofSize: 11)
@@ -95,7 +95,7 @@ final class ShareViewController: NSViewController, NSTextFieldDelegate {
     @objc private func save() {
         for link in links {
             var c = URLComponents()
-            c.scheme = "dogear"
+            c.scheme = "savelark"
             c.host = "add"
             var q = [URLQueryItem(name: "url", value: link.absoluteString), URLQueryItem(name: "silent", value: "1")]
             if links.count == 1, !titleField.stringValue.isEmpty { q.append(URLQueryItem(name: "title", value: titleField.stringValue)) }

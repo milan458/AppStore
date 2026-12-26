@@ -103,7 +103,7 @@ struct AskView: View {
                     Text(why).foregroundStyle(.secondary)
                 case nil:
                     if !model.busy {
-                        Text("Ask in your own words. Dogear looks in titles, tags, notes, highlights and saved pages. Everything stays on this Mac.")
+                        Text("Ask in your own words. Savelark looks in titles, tags, notes, highlights and saved pages. Everything stays on this Mac.")
                             .foregroundStyle(.secondary)
                     }
                 }

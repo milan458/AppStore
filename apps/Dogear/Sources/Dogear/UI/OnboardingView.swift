@@ -10,7 +10,8 @@ struct OnboardingView: View {
     @State private var launchAtLogin = true
     @State private var testResult: String?
 
-    private let lastStep = 4
+    private let lastStep = 5
+    @ObservedObject private var license = LicenseCenter.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,9 +19,10 @@ struct OnboardingView: View {
                 Group {
                     switch step {
                     case 0: welcome
-                    case 1: capture
-                    case 2: syncStep
-                    case 3: importStep
+                    case 1: licence
+                    case 2: capture
+                    case 3: syncStep
+                    case 4: importStep
                     default: finish
                     }
                 }
@@ -48,7 +50,7 @@ struct OnboardingView: View {
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.borderedProminent)
                 } else {
-                    Button("Start Using Dogear") { complete() }
+                    Button("Start Using Savelark") { complete() }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.borderedProminent)
                 }
@@ -74,11 +76,11 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(spacing: 18) {
-            Image(systemName: "bookmark.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.tint)
-                .padding(.top, 10)
-            Text("Welcome to Dogear")
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 96, height: 96)
+                .accessibilityHidden(true)
+            Text("Welcome to Savelark")
                 .font(.largeTitle.weight(.bold))
             Text("A fast, private home for every link worth keeping.")
                 .font(.title3)
@@ -94,6 +96,16 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private var licence: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            stepTitle("Your licence", "key")
+            LicenseSettingsView(padding: 0)
+            if !license.isUnlocked {
+                Text("You can also do this later in Settings › Licence.").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var capture: some View {
         VStack(alignment: .leading, spacing: 16) {
             stepTitle("Save from your browser", "keyboard")
@@ -106,7 +118,7 @@ struct OnboardingView: View {
                 }
                 .padding(6)
             }
-            Label("The first time you save from a browser, macOS asks whether Dogear may control it. Click OK — Dogear only reads the current tab’s address and title.", systemImage: "hand.raised")
+            Label("The first time you save from a browser, macOS asks whether Savelark may control it. Click OK — Savelark only reads the current tab’s address and title.", systemImage: "hand.raised")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -120,9 +132,12 @@ struct OnboardingView: View {
                         testResult = "Open a web page in your browser first, then click again."
                     }
                 }
-                Text("Also in the menu bar: \(Image(systemName: "bookmark.fill"))")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("Also in the menu bar:")
+                    MenuBarGlyph()
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
             if let r = testResult {
                 Text(r).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -133,7 +148,7 @@ struct OnboardingView: View {
     private var syncStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             stepTitle("Sync between your Macs", "icloud")
-            Text("Dogear can keep your library in a synced folder. Each Mac writes its own small file there and merges the others’ changes, so there are no accounts or servers involved.")
+            Text("Savelark can keep your library in a synced folder. Each Mac writes its own small file there and merges the others’ changes, so there are no accounts or servers involved.")
                 .fixedSize(horizontal: false, vertical: true)
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
@@ -176,11 +191,11 @@ struct OnboardingView: View {
     private var finish: some View {
         VStack(alignment: .leading, spacing: 16) {
             stepTitle("You’re all set", "checkmark.seal")
-            Toggle("Open Dogear at login so the shortcuts always work", isOn: $launchAtLogin)
+            Toggle("Open Savelark at login so the shortcuts always work", isOn: $launchAtLogin)
             VStack(alignment: .leading, spacing: 10) {
                 tip("\(HotKeyCenter.shared.shortcut(for: .saveTab)?.display ?? "—")", "Save the current browser tab")
                 tip("\(HotKeyCenter.shared.shortcut(for: .launcher)?.display ?? "—")", "Search and open bookmarks from anywhere")
-                tip("⇧⌘V", "Paste links into Dogear")
+                tip("⇧⌘V", "Paste links into Savelark")
                 tip("Drag", "Links onto the window, or bookmarks onto collections and tags")
                 tip("#tag site: is:later", "Search operators")
             }

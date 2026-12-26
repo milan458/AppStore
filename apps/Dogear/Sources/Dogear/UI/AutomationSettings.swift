@@ -46,14 +46,14 @@ struct AutomationSettings: View {
                 }
                 if denied {
                     HStack {
-                        Text("Notifications for Dogear are turned off in macOS.").foregroundStyle(.orange)
+                        Text("Notifications for Savelark are turned off in macOS.").foregroundStyle(.orange)
                         Button("Open Settings") { Notifier.openSystemSettings() }
                     }
                 }
             } header: {
                 Text("Page changes")
             } footer: {
-                Text("Right-click a bookmark to watch it. Dogear visits a page at most once a day, one page at a time, and waits longer when a site has problems. Pages are watched on this Mac only.")
+                Text("Right-click a bookmark to watch it. Savelark visits a page at most once a day, one page at a time, and waits longer when a site has problems. Pages are watched on this Mac only.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

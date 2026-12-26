@@ -25,7 +25,7 @@ struct HighlightSource: Equatable {
         return StableHash.uuid("book|" + k).uuidString.lowercased()
     }
 
-    /// Where the bookmark points: the source's own link, or a Dogear address that shows the highlights.
+    /// Where the bookmark points: the source's own link, or a Savelark address that shows the highlights.
     var bookmarkURL: String { url ?? "dogear://book/\(key)" }
 }
 

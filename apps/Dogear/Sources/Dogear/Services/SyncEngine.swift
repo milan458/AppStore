@@ -79,7 +79,11 @@ final class SyncEngine: ObservableObject {
     }
 
     static var defaultFolder: URL? {
-        iCloudDriveAvailable ? iCloudDriveRoot.appendingPathComponent("Dogear", isDirectory: true) : nil
+        guard iCloudDriveAvailable else { return nil }
+        // Macs that synced before the app was renamed keep meeting in the old folder.
+        let old = iCloudDriveRoot.appendingPathComponent("Dogear", isDirectory: true)
+        if FileManager.default.fileExists(atPath: old.path) { return old }
+        return iCloudDriveRoot.appendingPathComponent("Savelark", isDirectory: true)
     }
 
     var enabled: Bool {
@@ -155,7 +159,7 @@ final class SyncEngine: ObservableObject {
         let readme = folder.appendingPathComponent("README.txt")
         if FileManager.default.fileExists(atPath: readme.path) { return }
         let text = """
-        This folder is used by Dogear to sync bookmarks between your Macs.
+        This folder is used by Savelark to sync bookmarks between your Macs.
         Each Mac writes its own library-<id>.json file and merges the others.
         Don’t edit these files by hand. Deleting a file only removes that Mac's copy; it will be re-created.
         """

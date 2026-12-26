@@ -20,12 +20,12 @@ final class Rediscover: ObservableObject {
         return (picks?.ids ?? []).compactMap { store.bookmark($0) }.filter { Resurfacing.isCandidate($0, now: now) }
     }
 
-    /// Chooses again when a new week began. Called at launch, when Dogear becomes active, and every hour.
+    /// Chooses again when a new week began. Called at launch, when Savelark becomes active, and every hour.
     func refresh(store: LibraryStore, reshuffle: Bool = false) {
         let now = Date()
         let week = Resurfacing.week(of: now)
         let isNewWeek = picks?.week != week
-        // Something with highlights has clearly been read, even if it was never opened from Dogear.
+        // Something with highlights has clearly been read, even if it was never opened from Savelark.
         let candidates = store.live.filter { store.highlights(for: $0.id).isEmpty }
         let new = Resurfacing.picks(current: picks, bookmarks: candidates, now: now, week: week, reshuffle: reshuffle)
         guard new != picks else { return }

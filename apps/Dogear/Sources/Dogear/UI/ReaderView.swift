@@ -394,7 +394,7 @@ struct ReaderView: View {
         } else {
             VStack(spacing: 12) {
                 EmptyStateView(symbol: "doc.plaintext", title: "No article text found",
-                               message: "Dogear couldn’t find readable text on this page. It may need a login, be mostly video or images, or block automated access.")
+                               message: "Savelark couldn’t find readable text on this page. It may need a login, be mostly video or images, or block automated access.")
                 HStack {
                     Button("Try Again") { model.load(refresh: true) }
                     if archive.hasWebArchive(model.bookmarkID) {

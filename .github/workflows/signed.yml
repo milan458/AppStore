@@ -1,0 +1,268 @@
+name: Signed build
+
+# Builds a Developer ID signed, notarized and stapled <App>.dmg.
+# - Push to app/<App>--signed: a test build, attached to the run. Publishes nothing.
+# - Push to app/<App>--rehearsal--signed: exactly what a release does, but publishes nothing.
+# - Push the tag lagoondock-vX.Y.Z or savelark-vX.Y.Z: publishes that app in milan458/<name>-releases, where
+#   its updater finds appcast.xml. Needs SPARKLE_PUBLIC_KEY (variable), SPARKLE_ED_PRIVATE_KEY and
+#   RELEASES_TOKEN; release-keys.yml checks them.
+# Secrets: MACOS_CERTIFICATE_P12_BASE64, MACOS_CERTIFICATE_PASSWORD, APPLE_TEAM_ID,
+# NOTARY_KEY_P8_BASE64, NOTARY_KEY_ID, NOTARY_ISSUER_ID.
+
+on:
+  push:
+    branches: ["app/*--signed"]
+    tags: ["lagoondock-v*", "savelark-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Says what is wrong with the certificate secrets before a Mac is needed. Prints no secret values.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the certificate
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          umask 077
+          D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
+          echo "$P12" | base64 --decode > "$D/c.p12" 2>/dev/null || { echo "::error::The certificate secret is not valid base64"; exit 1; }
+          openssl asn1parse -inform DER -in "$D/c.p12" > /dev/null 2>&1 || { echo "::error::The certificate secret is not a complete .p12 file"; exit 1; }
+          opens() { TRY="$1" openssl pkcs12 -legacy -in "$D/c.p12" -passin env:TRY -nodes -out "$D/all.pem" 2>/dev/null; }
+          trimmed="$(printf '%s' "$P12_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          if ! opens "$P12_PASSWORD"; then
+            if [ "$trimmed" != "$P12_PASSWORD" ] && opens "$trimmed"; then
+              echo "::error::The password is right but has a space or line break around it"
+            elif opens ""; then
+              echo "::error::The .p12 was exported with an empty password"
+            else
+              echo "::error::The .p12 is complete, but the password does not open it"
+            fi
+            exit 1
+          fi
+          grep -q "PRIVATE KEY" "$D/all.pem" || { echo "::error::The .p12 has no private key in it"; exit 1; }
+          subject=$(openssl x509 -in "$D/all.pem" -noout -subject)
+          case "$subject" in *"Developer ID Application"*) ;; *) echo "::error::The certificate is not a Developer ID Application one"; exit 1;; esac
+          case "$subject" in *"$TEAM_ID"*) ;; *) echo "::error::The certificate belongs to a different team than APPLE_TEAM_ID"; exit 1;; esac
+          openssl x509 -in "$D/all.pem" -noout -checkend 0 > /dev/null || { echo "::error::The certificate has expired"; exit 1; }
+          echo "certificate ok"
+
+  dmg:
+    needs: preflight
+    runs-on: macos-latest
+    timeout-minutes: 150 # Apple's queue can be slow
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: App and version
+        run: |
+          name="${GITHUB_REF#refs/heads/app/}"; app="${name%%--*}"; mode=test
+          case "$GITHUB_REF" in
+            refs/tags/lagoondock-v*) app=Harbor; mode=release;;
+            refs/tags/savelark-v*) app=Dogear; mode=release;;
+            *--rehearsal--signed) mode=rehearsal;;
+          esac
+          echo "MODE=$mode" >> "$GITHUB_ENV"
+          [[ "$app" =~ ^[A-Za-z]+$ ]] && [ -f "apps/$app/Package.swift" ]
+          echo "APP=$app" >> "$GITHUB_ENV"
+          name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "apps/$app/Support/Info.plist")"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          slug="$(tr '[:upper:]' '[:lower:]' <<<"$name")"
+          echo "SLUG=$slug" >> "$GITHUB_ENV"
+          echo "RELEASES=milan458/$slug-releases" >> "$GITHUB_ENV" # must match SUFeedURL in Info.plist
+          echo "VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "apps/$app/Support/Info.plist")" >> "$GITHUB_ENV"
+
+      - name: Check that the secrets are there and readable
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          bad=0
+          fail() { echo "::error::$1"; bad=1; }
+          [ -n "$P12" ] || fail "MACOS_CERTIFICATE_P12_BASE64 is missing"
+          [ -n "$P12_PASSWORD" ] || fail "MACOS_CERTIFICATE_PASSWORD is missing"
+          [[ "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || fail "APPLE_TEAM_ID should be 10 capital letters and digits"
+          [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || fail "NOTARY_KEY_ID should be 10 capital letters and digits"
+          [[ "$ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || fail "NOTARY_ISSUER_ID should be a 36-character ID with dashes"
+          # -c: only whether it is there, never the content.
+          [ "$(echo "$KEY_P8" | base64 --decode 2>/dev/null | grep -c 'BEGIN PRIVATE KEY')" = 1 ] || fail "NOTARY_KEY_P8_BASE64 is not a base64 copy of the .p8 file"
+          exit $bad
+
+      - name: Turn the test build into a release
+        if: env.MODE != 'test'
+        env:
+          PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          HAS_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY != '' }}
+          HAS_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          P="apps/$APP/Support/Info.plist"; bad=0
+          fail() { echo "::error::$1"; bad=1; }
+          [ -n "$PUBLIC_KEY" ] && [ "$HAS_KEY" = true ] && [ "$HAS_TOKEN" = true ] || fail "A Sparkle key or RELEASES_TOKEN is missing"
+          # A dead feed or a token that can't publish must show before the long build, not after it.
+          grep -q "https://github.com/$RELEASES/releases/latest/download/appcast.xml" "$P" || fail "SUFeedURL doesn't point to $RELEASES"
+          if [ "$(gh api "repos/$RELEASES" --jq '(.private | not) and .permissions.push' 2>/dev/null)" != true ]; then
+            text="$RELEASES must exist, be public, and be writable with RELEASES_TOKEN"
+            if [ "$MODE" = release ]; then fail "$text"; else echo "::warning::$text"; fi
+          fi
+          if grep -q 'liveProduct: ""' "apps/$APP/Sources/$APP/Core/License.swift"; then
+            if [ "$MODE" = release ]; then fail "The live Dodo product IDs are missing in License.swift"; else echo "::warning::The live Dodo product IDs are missing: no Buy buttons"; fi
+          fi
+          [ "$MODE" != release ] || [ "$GITHUB_REF" = "refs/tags/$SLUG-v$VERSION" ] || fail "The tag doesn't match version $VERSION in Info.plist"
+          [ $bad = 0 ]
+          /usr/libexec/PlistBuddy -c "Delete :LicenseTesting" "$P"
+          /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $PUBLIC_KEY" "$P"
+          # Sparkle compares the build number to decide what is newer, so it only ever goes up.
+          BUILD=$((100 + GITHUB_RUN_NUMBER))
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$P"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+
+      - name: Import the Developer ID certificate into a temporary keychain
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          PASS="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -t cert -f pkcs12 -k "$KEYCHAIN" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PASS" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep "Developer ID Application" | grep -q "($TEAM_ID)" \
+            || { echo "::error::No valid Developer ID Application certificate for this team in the .p12"; exit 1; }
+
+      - name: Build and sign
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          (cd "apps/$APP" && set -o pipefail && swift build -c release --arch arm64 --arch x86_64 2>&1 | grep -vE "^[0-9]+%: " | tail -40)
+          SIGN_IDENTITY="Developer ID Application" ./scripts/bundle-app.sh "$APP"
+          lipo -archs "dist/$NAME.app/Contents/MacOS/"*
+          codesign -d --entitlements - "dist/$NAME.app"
+          codesign -dv "dist/$NAME.app" 2>&1 | grep -E "flags|Timestamp"
+
+      - name: Notarize, staple and package
+        env:
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          echo "$KEY_P8" | base64 --decode > "$KEY"
+          AUTH=(--key "$KEY" --key-id "$KEY_ID" --issuer "$ISSUER_ID")
+          # Submit and wait; on anything but Accepted, print Apple's log and fail.
+          notarize() {
+            local out id status
+            out=$(xcrun notarytool submit "$1" "${AUTH[@]}" --output-format json)
+            echo "$out"
+            id=$(/usr/bin/plutil -extract id raw -o - - <<<"$out")
+            xcrun notarytool wait "$id" "${AUTH[@]}" --timeout 1h || true
+            status=$(xcrun notarytool info "$id" "${AUTH[@]}" --output-format json | /usr/bin/plutil -extract status raw -o - -)
+            echo "Notarization of $1: $status"
+            [ "$status" = "Accepted" ] || { xcrun notarytool log "$id" "${AUTH[@]}" || true; return 1; }
+          }
+          cd dist
+          notarize "$NAME.zip"
+          xcrun stapler staple "$NAME.app"
+          mkdir dmg && cp -R "$NAME.app" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "$NAME" -srcfolder dmg -ov -format UDZO "$NAME.dmg"
+          codesign --sign "Developer ID Application" --timestamp "$NAME.dmg"
+          notarize "$NAME.dmg"
+          xcrun stapler staple "$NAME.dmg"
+
+      - name: Check it the way a customer's Mac does
+        timeout-minutes: 5
+        run: |
+          DMG="dist/$NAME.dmg"
+          xattr -w com.apple.quarantine "0083;00000000;Safari;" "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          hdiutil attach "$DMG" -nobrowse -mountpoint "$RUNNER_TEMP/mnt"
+          cp -R "$RUNNER_TEMP/mnt/$NAME.app" "$RUNNER_TEMP/$NAME.app"
+          hdiutil detach "$RUNNER_TEMP/mnt"
+          xcrun stapler validate "$RUNNER_TEMP/$NAME.app"
+          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/$NAME.app"
+          # It has to start and stay up with the hardened runtime on.
+          # Gatekeeper has accepted it above; without this, open waits for someone to answer its question.
+          xattr -dr com.apple.quarantine "$RUNNER_TEMP/$NAME.app"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$RUNNER_TEMP/$NAME.app/Contents/Info.plist")
+          open "$RUNNER_TEMP/$NAME.app"
+          sleep 15
+          pgrep -x "$EXEC" || { echo "::error::$NAME did not stay open"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 1; }
+          echo "launch check ok"
+
+      - name: Sign the update and write the feed
+        if: env.MODE != 'test'
+        env:
+          ED_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+          PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+        run: |
+          app="$RUNNER_TEMP/$NAME.app/Contents/Info.plist"
+          ! /usr/libexec/PlistBuddy -c "Print :LicenseTesting" "$app" 2>/dev/null || { echo "::error::This is still a test build"; exit 1; }
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app")" = "$PUBLIC_KEY" ]
+          SIGN=$(find "apps/$APP/.build/artifacts" -path "*/bin/sign_update" -type f | grep -v old_dsa | head -1)
+          [ -x "$SIGN" ] || { echo "::error::Sparkle's sign_update wasn't found"; exit 1; }
+          cd dist
+          cp "$NAME.dmg" "$NAME-$VERSION.dmg"
+          ATTRS=$(printf '%s' "$ED_KEY" | "../$SIGN" --ed-key-file - "$NAME-$VERSION.dmg")
+          grep -q 'sparkle:edSignature="[^"]*" length="[0-9]*"' <<<"$ATTRS" || { echo "::error::sign_update gave no signature"; exit 1; }
+          PAGE="https://github.com/$RELEASES/releases"
+          cat > appcast.xml <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>$NAME</title>
+              <link>$PAGE</link>
+              <language>en</language>
+              <item>
+                <title>$NAME $VERSION</title>
+                <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+                <sparkle:version>$BUILD</sparkle:version>
+                <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <sparkle:fullReleaseNotesLink>$PAGE/tag/v$VERSION</sparkle:fullReleaseNotesLink>
+                <enclosure url="$PAGE/download/v$VERSION/$NAME-$VERSION.dmg" $ATTRS type="application/octet-stream"/>
+              </item>
+            </channel>
+          </rss>
+          XML
+          xmllint --noout appcast.xml
+          cat appcast.xml
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-${{ env.VERSION }}-${{ env.MODE == 'test' && 'signed' || env.MODE }}
+          path: |
+            dist/${{ env.NAME }}.dmg
+            dist/appcast.xml
+          retention-days: 30
+
+      - name: Publish
+        if: env.MODE == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          cd dist
+          gh release create "v$VERSION" --repo "$RELEASES" --title "$NAME $VERSION" \
+            --notes-file "../apps/$APP/RELEASE_NOTES.md" "$NAME-$VERSION.dmg" "$NAME.dmg" appcast.xml
+
+      - name: Remove the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true

@@ -8,7 +8,7 @@ enum ImportError: Error {
     var message: String {
         switch self {
         case .permissionDenied(let p):
-            return "macOS blocked access to \(p). Give Dogear Full Disk Access (System Settings › Privacy & Security › Full Disk Access), then try again — or choose the file yourself."
+            return "macOS blocked access to \(p). Give Savelark Full Disk Access (System Settings › Privacy & Security › Full Disk Access), then try again — or choose the file yourself."
         case .notFound(let p):
             return "Couldn’t find \(p)."
         case .unreadable(let why):
@@ -17,7 +17,7 @@ enum ImportError: Error {
     }
 }
 
-/// A browser whose bookmarks Dogear can read directly from disk.
+/// A browser whose bookmarks Savelark can read directly from disk.
 struct BrowserSource: Identifiable, Hashable {
     enum Kind: Hashable { case safari, chromium, arc }
     var id: String { name }
@@ -138,7 +138,7 @@ enum Importer {
         return nil
     }
 
-    /// v1.2: the whole library of a Dogear JSON backup, for highlights, sessions and rules.
+    /// v1.2: the whole library of a Savelark JSON backup, for highlights, sessions and rules.
     static func dogearBackup(_ data: Data) -> Library? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if obj["formatVersion"] != nil, obj["bookmarks"] != nil { return try? JSONDecoder().decode(Library.self, from: data) }
@@ -323,7 +323,7 @@ enum Importer {
         return items
     }
 
-    // MARK: JSON (Dogear, Pinboard, Chromium, generic arrays)
+    // MARK: JSON (Savelark, Pinboard, Chromium, generic arrays)
 
     static func parseAnyJSON(_ data: Data) -> Result<[ImportedItem], ImportError> {
         if let lib = try? JSONDecoder().decode(Library.self, from: data), !lib.bookmarks.isEmpty {

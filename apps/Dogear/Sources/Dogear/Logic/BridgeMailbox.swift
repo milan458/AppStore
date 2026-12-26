@@ -1,12 +1,12 @@
 import Foundation
 
-// v1.3: how the browser extensions reach Dogear.
+// v1.3: how the browser extensions reach Savelark.
 //
-//   Chrome & co:  extension → DogearBridge (native messaging helper in the app bundle) → mailbox → Dogear
-//   Safari:       extension → DogearSafari.appex (sandboxed handler)                    → mailbox → Dogear
+//   Chrome & co:  extension → DogearBridge (native messaging helper in the app bundle) → mailbox → Savelark
+//   Safari:       extension → DogearSafari.appex (sandboxed handler)                    → mailbox → Savelark
 //
 // The mailbox is a folder only this user can read: `Bridge/requests` and `Bridge/replies` next to the library. Files
-// instead of a socket, because a save then survives when Dogear isn't running, and because nothing listens on a port
+// instead of a socket, because a save then survives when Savelark isn't running, and because nothing listens on a port
 // that a web page could try to reach. This file is compiled into the app, the helper and the Safari extension.
 
 enum Bridge {
@@ -67,7 +67,7 @@ enum BridgeRequest: Equatable {
     case highlight(NewHighlight)
     case reveal(UUID)
 
-    /// Must not be lost when Dogear can't answer in time.
+    /// Must not be lost when Savelark can't answer in time.
     var isSave: Bool {
         switch self {
         case .save, .highlight: return true
@@ -169,11 +169,11 @@ struct BridgeMailbox {
         return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
     }
 
-    /// Hands a message to Dogear and waits for the answer. `launch` starts Dogear; it is called when no answer comes
+    /// Hands a message to Savelark and waits for the answer. `launch` starts Savelark; it is called when no answer comes
     /// quickly. A save that isn't answered in time stays in the mailbox and is reported as `queued`.
     func send(_ message: [String: Any], timeout: TimeInterval, launch: () -> Void) -> [String: Any] {
         guard let request = BridgeRequest(message), let data = try? JSONSerialization.data(withJSONObject: message), data.count <= Bridge.maxMessage else {
-            return Bridge.failure("invalid", "Dogear can’t save this. It only accepts web pages.")
+            return Bridge.failure("invalid", "Savelark can’t save this. It only accepts web pages.")
         }
         let start = Date()
         var name: String?
@@ -182,8 +182,8 @@ struct BridgeMailbox {
         while true {
             if name == nil {
                 do { name = try submit(data) } catch SendError.tooMany {
-                    return Bridge.failure("unavailable", "Too many links are waiting for Dogear. Open Dogear first.")
-                } catch { problem = error.localizedDescription } // before Dogear's first launch the folder may not be ours to make
+                    return Bridge.failure("unavailable", "Too many links are waiting for Savelark. Open Savelark first.")
+                } catch { problem = error.localizedDescription } // before Savelark's first launch the folder may not be ours to make
             }
             if let n = name, let r = takeReply(n) { return r }
             let waited = Date().timeIntervalSince(start)
@@ -191,14 +191,14 @@ struct BridgeMailbox {
             if waited > timeout { break }
             usleep(waited < 2 ? 20_000 : 100_000)
         }
-        guard let n = name else { return Bridge.failure("unavailable", "Dogear couldn’t be reached. " + problem) }
+        guard let n = name else { return Bridge.failure("unavailable", "Savelark couldn’t be reached. " + problem) }
         if request.isSave {
-            // Dogear may have picked it up in this very moment.
+            // Savelark may have picked it up in this very moment.
             if let r = takeReply(n) { return r }
             return ["ok": true, "queued": true]
         }
         try? FileManager.default.removeItem(at: requests.appendingPathComponent(n))
-        return Bridge.failure("unavailable", "Dogear didn’t answer. Is it installed and open?")
+        return Bridge.failure("unavailable", "Savelark didn’t answer. Is it installed and open?")
     }
 
     // MARK: App side

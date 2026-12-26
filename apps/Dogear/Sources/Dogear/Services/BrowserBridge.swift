@@ -17,9 +17,9 @@ enum CaptureError: Error {
     var message: String {
         switch self {
         case .notABrowser(let app):
-            return "\(app) isn’t a supported browser. Dogear can read the current tab from Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium."
+            return "\(app) isn’t a supported browser. Savelark can read the current tab from Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium."
         case .notAuthorized(let app):
-            return "Dogear isn’t allowed to control \(app). Open System Settings › Privacy & Security › Automation and turn on \(app) under Dogear."
+            return "Savelark isn’t allowed to control \(app). Open System Settings › Privacy & Security › Automation and turn on \(app) under Savelark."
         case .noWindow(let app):
             return "\(app) has no open window."
         case .scriptFailed(let app, let detail):
@@ -51,7 +51,7 @@ enum BrowserBridge {
         case granted, denied, needsAsking, notRunning, unknown
     }
 
-    /// v1.1: asks macOS whether Dogear may send Apple events to the app, without a timeout.
+    /// v1.1: asks macOS whether Savelark may send Apple events to the app, without a timeout.
     /// With `ask` true this can show the system consent dialog and block until the user answers,
     /// so call it off the main thread. (Before v1.1 the dialog raced the script's 4 s timeout.)
     static func automationPermission(bundleID: String, ask: Bool) -> AutomationPermission {

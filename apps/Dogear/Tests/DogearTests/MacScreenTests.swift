@@ -45,6 +45,15 @@ final class MacScreenTests: XCTestCase {
         let settings = SettingsView().environmentObject(app).environmentObject(store).environmentObject(app.ui)
             .environmentObject(app.sync).environmentObject(app.checker)
         try await shoot(window(settings, NSSize(width: 640, height: 520)), out.appendingPathComponent("settings.png"))
+        LicenseCenter.shared.testBuildNeedsLicence = true
+        defer { LicenseCenter.shared.testBuildNeedsLicence = false }
+        app.ui.settingsTab = .licence
+        try await shoot(window(settings, NSSize(width: 640, height: 620)), out.appendingPathComponent("settings-licence.png"))
+        app.ui.sidebar = .all
+        try await shoot(w, out.appendingPathComponent("main-unlicensed.png"))
+        try await shoot(window(OnboardingView().environmentObject(app).environmentObject(store).environmentObject(app.sync), NSSize(width: 620, height: 520)), out.appendingPathComponent("welcome.png"))
+        app.ui.settingsTab = .general
+        try await shoot(window(settings, NSSize(width: 640, height: 520)), out.appendingPathComponent("settings-general.png"))
         app.ui.settingsTab = .shortcuts
         try await shoot(window(settings, NSSize(width: 640, height: 900)), out.appendingPathComponent("settings-capture.png"))
         try await shoot(window(RuleEditorSheet(rule: store.rules[0]).environmentObject(store), NSSize(width: 560, height: 540)), out.appendingPathComponent("rule.png"))

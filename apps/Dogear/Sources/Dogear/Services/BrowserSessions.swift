@@ -8,7 +8,7 @@ extension BrowserBridge {
         var name: String
     }
 
-    /// Running browsers whose tabs Dogear can read; the one used last comes first.
+    /// Running browsers whose tabs Savelark can read; the one used last comes first.
     @MainActor
     static func runningScriptableBrowsers() -> [RunningBrowser] {
         let last = AppState.shared.lastBrowserApp?.bundleIdentifier

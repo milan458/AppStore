@@ -6,17 +6,17 @@ const SELECTION = 'save-selection';
 
 api.runtime.onInstalled.addListener(async () => {
   await api.contextMenus.removeAll();
-  api.contextMenus.create({ id: LINK, title: 'Save Link to Dogear', contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
-  api.contextMenus.create({ id: SELECTION, title: 'Save Selection as Dogear Highlight', contexts: ['selection'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
+  api.contextMenus.create({ id: LINK, title: 'Save Link to Savelark', contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
+  api.contextMenus.create({ id: SELECTION, title: 'Save Selection as Savelark Highlight', contexts: ['selection'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
 });
 
 api.runtime.onStartup.addListener(() => { sendKept(); });
 
 /** The badge is the only feedback a menu command has, so a failure stays until the popup is opened. */
 async function show(result, tabId) {
-  let text = '✓', title = 'Saved to Dogear', color = '#2e7d32';
+  let text = '✓', title = 'Saved to Savelark', color = '#2e7d32';
   if (result.kept || result.queued) {
-    [text, title, color] = ['…', 'Waiting for Dogear: click for details', '#b26a00'];
+    [text, title, color] = ['…', 'Waiting for Savelark: click for details', '#b26a00'];
   } else if (!result.ok) {
     [text, title, color] = ['!', `Not saved: ${result.message}`, '#c62828'];
     await api.storage.local.set({ lastFailure: { message: result.message, date: Date.now() } }).catch(() => {});
@@ -28,7 +28,7 @@ async function show(result, tabId) {
   if (text === '✓') {
     setTimeout(() => {
       api.action.setBadgeText({ text: '', ...where }).catch(() => {});
-      api.action.setTitle({ title: 'Save to Dogear', ...where }).catch(() => {});
+      api.action.setTitle({ title: 'Save to Savelark', ...where }).catch(() => {});
     }, 2500);
   }
 }

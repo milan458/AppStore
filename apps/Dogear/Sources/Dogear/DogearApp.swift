@@ -17,7 +17,7 @@ struct DogearApp: App {
                 .environmentObject(AppState.shared)
                 .environmentObject(AppState.shared.store)
         } label: {
-            Image(systemName: "bookmark.fill")
+            MenuBarGlyph()
         }
         .menuBarExtraStyle(.window)
         .commands {
@@ -63,8 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// v1.1: a bookmark chosen in Spotlight opens its link (⌘-click in Spotlight shows it in Dogear instead is not
-    /// possible to detect, so "Show in Dogear" is in the app's own launcher).
+    /// v1.1: a bookmark chosen in Spotlight opens its link (⌘-click in Spotlight shows it in Savelark instead is not
+    /// possible to detect, so "Show in Savelark" is in the app's own launcher).
     func application(_ application: NSApplication, continue userActivity: NSUserActivity,
                      restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
         guard userActivity.activityType == CSSearchableItemActionType,
@@ -82,8 +82,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// The bird in the menu bar, drawn by macOS in the menu bar's own colour.
+struct MenuBarGlyph: View {
+    static let image: NSImage? = {
+        let i = Bundle.main.image(forResource: "MenuBarIcon")
+        i?.size = NSSize(width: 18, height: 18)
+        i?.isTemplate = true
+        return i
+    }()
+
+    var body: some View {
+        if let i = Self.image {
+            Image(nsImage: i).accessibilityLabel("Savelark")
+        } else {
+            Image(systemName: "bookmark.fill").accessibilityLabel("Savelark")
+        }
+    }
+}
+
 struct DogearCommands: Commands {
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            if Updates.isAvailable {
+                Button("Check for Updates…") { Updates.shared.check() }
+            }
+            Button("Licence…") { AppState.shared.showSettings(tab: .licence) }
+        }
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { AppState.shared.showSettings() }
                 .keyboardShortcut(",", modifiers: .command)

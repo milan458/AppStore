@@ -12,14 +12,19 @@ struct BrowserExtensionSettings: View {
 
     var body: some View {
         Section {
-            if browsers.isEmpty {
+            if !LicenseCenter.isTestBuild {
+                // The extension isn't in the Chrome Web Store yet; testers load it by hand.
+                LabeledContent("Chrome, Edge, Brave, Arc, Vivaldi") { Text("Coming soon").foregroundStyle(.secondary) }
+                Text("Until then, the shortcut above saves the current page from these browsers.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if browsers.isEmpty {
                 Text("No Chrome, Edge, Brave, Arc or Vivaldi found on this Mac.").foregroundStyle(.secondary)
             }
-            ForEach(browsers) { b in
+            ForEach(LicenseCenter.isTestBuild ? browsers : []) { b in
                 Toggle("Connect \(b.name)", isOn: Binding(get: { connected.contains(b.id) }, set: { set(b, $0) }))
             }
             if let p = problem { Text(p).font(.caption).foregroundStyle(.orange) }
-            if !browsers.isEmpty {
+            if LicenseCenter.isTestBuild && !browsers.isEmpty {
                 LabeledContent("Extension for these browsers") { Button("Save Extension Folder…") { exportExtension() } }
                 Text("Until the extension is in the Chrome Web Store: save the folder, open the browser’s Extensions page (chrome://extensions), turn on Developer mode, choose Load unpacked and pick the folder. Then connect the browser above.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -37,7 +42,7 @@ struct BrowserExtensionSettings: View {
         } header: {
             Text("Browser extension")
         } footer: {
-            Text("Connecting a browser puts one small file in its support folder, so that only Dogear’s own extension can reach Dogear. Turning it off removes the file. The extension talks to Dogear on this Mac and to nothing else.")
+            Text(LicenseCenter.isTestBuild ? "Connecting a browser puts one small file in its support folder, so that only Savelark’s own extension can reach Savelark. Turning it off removes the file. The extension talks to Savelark on this Mac and to nothing else." : "The extension talks to Savelark on this Mac and to nothing else.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onAppear(perform: refresh)
@@ -62,11 +67,11 @@ struct BrowserExtensionSettings: View {
 
     private func exportExtension() {
         guard let source = Bundle.main.url(forResource: "BrowserExtension", withExtension: nil) else {
-            problem = "This copy of Dogear doesn’t contain the extension."
+            problem = "This copy of Savelark doesn’t contain the extension."
             return
         }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Dogear Browser Extension"
+        panel.nameFieldStringValue = "Savelark Browser Extension"
         panel.message = "Keep this folder: the browser loads the extension from it."
         guard panel.runModal() == .OK, let target = panel.url else { return }
         do {

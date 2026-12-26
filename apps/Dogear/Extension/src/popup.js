@@ -6,13 +6,14 @@ const show = (id, text) => { if (text !== undefined) $(id).textContent = text; $
 let page = null;      // {url, title}
 let existing = null;  // the bookmark, when the page is already saved
 let allTags = [];
+let settings = 'savelark://browser-settings';
 
 const currentTags = () => $('tags').value.split(',').map((t) => t.trim().replace(/^#+/, '')).filter(Boolean);
 
 async function start() {
   // The popup's own messages below explain what the badge was about.
   api.action.setBadgeText({ text: '' });
-  api.action.setTitle({ title: 'Save to Dogear' });
+  api.action.setTitle({ title: 'Save to Savelark' });
   const { lastFailure } = await api.storage.local.get('lastFailure');
   if (lastFailure) {
     show('failure', `The last save from the menu didn’t work: ${lastFailure.message}`);
@@ -26,30 +27,39 @@ async function start() {
   } else {
     page = { url: tab.url, title: tab.title || '' };
     $('title').value = page.title;
-    $('save').disabled = false; // saving works while Dogear is still starting
+    $('save').disabled = false; // saving works while Savelark is still starting
     $('tags').focus();
   }
 
   const status = await send(page ? { action: 'status', url: page.url } : { action: 'status' });
   if (status.ok) {
     fill(status);
+    if (status.locked) showLocked(status.locked);
     const waiting = await keptCount();
     if (waiting) {
       const sent = await sendKept();
       const left = await keptCount();
-      show('waiting', left ? waitingText(left) : `Dogear received ${sent === 1 ? 'the link' : `the ${sent} saves`} that waited here.`);
+      show('waiting', left ? waitingText(left) : `Savelark received ${sent === 1 ? 'the link' : `the ${sent} saves`} that waited here.`);
     }
   } else {
     show('setup-text', status.error === 'no-host'
-      ? 'Open Dogear, go to Settings › Capture › Browser extension and connect this browser. You can still save: it is kept here until then.'
-      : `${status.message} You can still save: it is kept until Dogear answers.`);
+      ? 'Open Savelark, go to Settings › Capture › Browser extension and connect this browser. You can still save: it is kept here until then.'
+      : `${status.message} You can still save: it is kept until Savelark answers.`);
     $('setup').hidden = false;
     const waiting = await keptCount();
     if (waiting) show('waiting', waitingText(waiting));
   }
 }
 
-const waitingText = (n) => (n === 1 ? '1 save is waiting for Dogear.' : `${n} saves are waiting for Dogear.`);
+function showLocked(message) {
+  show('setup-text', `${message} You can still save: it is kept here until Savelark has one.`);
+  $('setup-title').textContent = 'Savelark needs a licence';
+  $('open-app').textContent = 'Open Savelark’s licence settings';
+  settings = 'savelark://licence';
+  $('setup').hidden = false;
+}
+
+const waitingText = (n) => (n === 1 ? '1 save is waiting for Savelark.' : `${n} saves are waiting for Savelark.`);
 
 function fill(status) {
   allTags = status.tags || [];
@@ -68,7 +78,7 @@ function fill(status) {
     return;
   }
   existing = b;
-  // Don't overwrite what was typed while Dogear was answering.
+  // Don't overwrite what was typed while Savelark was answering.
   if (b.title && $('title').value === page.title) $('title').value = b.title;
   if (!$('tags').value) $('tags').value = (b.tags || []).join(', ');
   if (!$('note').value) $('note').value = b.note || '';
@@ -107,7 +117,7 @@ async function reveal(id) {
 
 $('tags').addEventListener('input', suggest);
 $('reveal').addEventListener('click', () => reveal(existing.id));
-$('open-app').addEventListener('click', () => { api.tabs.create({ url: 'dogear://browser-settings' }); });
+$('open-app').addEventListener('click', () => { api.tabs.create({ url: settings }); });
 $('form').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.metaKey) $('form').requestSubmit(); });
 
 $('form').addEventListener('submit', async (e) => {
@@ -128,15 +138,17 @@ $('form').addEventListener('submit', async (e) => {
   }
   for (const id of ['form', 'saved', 'setup', 'waiting']) $(id).hidden = true;
   if (r.kept) {
-    show('result', 'Kept in this browser. It goes to Dogear as soon as Dogear is connected.');
+    show('result', r.reason?.error === 'locked'
+      ? 'Kept in this browser. It goes to Savelark as soon as Savelark has a licence.'
+      : 'Kept in this browser. It goes to Savelark as soon as Savelark is connected.');
   } else if (r.queued) {
-    show('result', 'Handed to Dogear. It appears the next time Dogear opens.');
+    show('result', 'Handed to Savelark. It appears the next time Savelark opens.');
   } else {
     show('result', `${r.isNew ? 'Saved' : existing ? 'Updated' : 'Already saved'}${r.bookmark?.collection ? ` in “${r.bookmark.collection}”` : ''}.`);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'link';
-    b.textContent = 'Show in Dogear';
+    b.textContent = 'Show in Savelark';
     b.addEventListener('click', () => reveal(r.bookmark.id));
     $('result').append(b);
     b.focus();

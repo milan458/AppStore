@@ -1,4 +1,4 @@
-// Talks to the Dogear app on this Mac. Nothing here (or anywhere in the extension) uses the network.
+// Talks to the Savelark app on this Mac. Nothing here (or anywhere in the extension) uses the network.
 export const api = globalThis.browser ?? globalThis.chrome;
 export const HOST = 'com.inertiaprojects.dogear';
 const VERSION = 1;
@@ -12,15 +12,15 @@ export async function send(message) {
   try {
     const reply = await api.runtime.sendNativeMessage(HOST, { v: VERSION, ...message });
     if (reply && typeof reply.ok === 'boolean') return reply;
-    return { ok: false, error: 'no-host', message: 'Dogear gave no answer.' };
+    return { ok: false, error: 'no-host', message: 'Savelark gave no answer.' };
   } catch (e) {
-    // Not installed, not connected in Dogear's settings, or the helper stopped.
+    // Not installed, not connected in Savelark's settings, or the helper stopped.
     return { ok: false, error: 'no-host', message: String(e?.message || e) };
   }
 }
 
 /**
- * Saves something. When Dogear can't be reached it is kept in this browser and sent later.
+ * Saves something. When Savelark can't be reached it is kept in this browser and sent later.
  * Result: {ok, kept?, queued?, bookmark?, isNew?} or {ok: false, …} when it was neither saved nor kept.
  */
 export async function submit(message) {
@@ -29,13 +29,13 @@ export async function submit(message) {
   try {
     const kept = await keptKeys();
     if (kept.length >= MAX_KEPT) {
-      return { ok: false, error: 'full', message: `${kept.length} saves are already waiting for Dogear. Connect Dogear first.` };
+      return { ok: false, error: 'full', message: `${kept.length} saves are already waiting for Savelark. Connect Savelark first.` };
     }
     // One entry per save, so the popup and the background page can't overwrite each other.
     await api.storage.local.set({ [`${PREFIX}${Date.now()}:${crypto.randomUUID()}`]: message });
     return { ok: true, kept: true, reason: reply };
   } catch (e) {
-    return { ok: false, error: 'storage', message: `Dogear can’t be reached and the browser couldn’t keep it: ${e?.message || e}` };
+    return { ok: false, error: 'storage', message: `Savelark can’t be reached and the browser couldn’t keep it: ${e?.message || e}` };
   }
 }
 
@@ -47,7 +47,7 @@ export async function keptCount() {
   return (await keptKeys()).length;
 }
 
-/** Sends what is waiting, oldest first. Stops at the first sign that Dogear can't be reached. Returns how many arrived. */
+/** Sends what is waiting, oldest first. Stops at the first sign that Savelark can't be reached. Returns how many arrived. */
 export async function sendKept() {
   let sent = 0;
   for (const key of await keptKeys()) {

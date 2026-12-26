@@ -3,7 +3,7 @@ import Foundation
 
 // v1.2: actions for Apple's Shortcuts app. The compiler alone isn't enough for Shortcuts to see these:
 // Support/bundle-extras.sh runs Apple's metadata step and puts Metadata.appintents in the bundle.
-// Everything runs inside Dogear and works on the local library.
+// Everything runs inside Savelark and works on the local library.
 
 struct DogearActionError: Error, CustomLocalizedStringResourceConvertible {
     var text: String
@@ -91,7 +91,7 @@ struct BookmarkEntityQuery: EntityStringQuery {
 
 struct SaveLinkIntent: AppIntent {
     static var title: LocalizedStringResource = "Save Link"
-    static var description = IntentDescription("Saves a link to Dogear. Your filing rules apply to it.")
+    static var description = IntentDescription("Saves a link to Savelark. Your filing rules apply to it.")
 
     @Parameter(title: "Link") var url: URL
     @Parameter(title: "Title") var linkTitle: String?
@@ -100,7 +100,7 @@ struct SaveLinkIntent: AppIntent {
     @Parameter(title: "Read Later", default: false) var readLater: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Save \(\.$url) to Dogear") {
+        Summary("Save \(\.$url) to Savelark") {
             \.$linkTitle
             \.$collection
             \.$tags
@@ -110,8 +110,11 @@ struct SaveLinkIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<BookmarkEntity> {
+        guard LicenseCenter.shared.isUnlocked else {
+            throw DogearActionError(text: "Savelark needs a licence to save links. Open Savelark › Settings › Licence.")
+        }
         guard let link = URLNormalizer.normalizedInput(url.absoluteString) else {
-            throw DogearActionError(text: "That isn’t a link Dogear can save.")
+            throw DogearActionError(text: "That isn’t a link Savelark can save.")
         }
         let r = AppState.shared.store.add(url: link, title: linkTitle ?? "", tags: tags ?? [],
                                           collectionID: collection?.id, readLater: readLater)
@@ -121,7 +124,7 @@ struct SaveLinkIntent: AppIntent {
 
 struct FindBookmarksIntent: AppIntent {
     static var title: LocalizedStringResource = "Find Bookmarks"
-    static var description = IntentDescription("Searches Dogear. Uses the same search language as the app, for example #recipes site:example.com is:later.")
+    static var description = IntentDescription("Searches Savelark. Uses the same search language as the app, for example #recipes site:example.com is:later.")
 
     @Parameter(title: "Search") var query: String
     @Parameter(title: "Limit", default: 10) var limit: Int
@@ -153,12 +156,12 @@ struct NextReadLaterIntent: AppIntent {
 
 struct ShowCollectionIntent: AppIntent {
     static var title: LocalizedStringResource = "Show Collection"
-    static var description = IntentDescription("Shows a collection in Dogear’s window.")
+    static var description = IntentDescription("Shows a collection in Savelark’s window.")
     static var openAppWhenRun = true
 
     @Parameter(title: "Collection") var collection: CollectionEntity
 
-    static var parameterSummary: some ParameterSummary { Summary("Show \(\.$collection) in Dogear") }
+    static var parameterSummary: some ParameterSummary { Summary("Show \(\.$collection) in Savelark") }
 
     @MainActor
     func perform() async throws -> some IntentResult {

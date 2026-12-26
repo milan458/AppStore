@@ -6,7 +6,7 @@ enum ExportFormat: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .html: return "HTML (any browser)"
-        case .json: return "JSON (full Dogear backup)"
+        case .json: return "JSON (full Savelark backup)"
         case .csv: return "CSV (spreadsheets)"
         }
     }
@@ -34,7 +34,7 @@ enum Exporter {
     static func html(store: LibraryStore) -> String {
         var out = """
         <!DOCTYPE NETSCAPE-Bookmark-file-1>
-        <!-- This is an automatically generated file. Exported from Dogear. -->
+        <!-- This is an automatically generated file. Exported from Savelark. -->
         <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
         <TITLE>Bookmarks</TITLE>
         <H1>Bookmarks</H1>

@@ -48,18 +48,20 @@ final class BridgeServer {
         guard let store = store else { return }
         for w in mailbox.waiting() {
             guard let r = w.request else {
-                mailbox.reply(w.name, Bridge.failure("invalid", "This version of Dogear doesn’t understand the extension. Update both."))
+                mailbox.reply(w.name, Bridge.failure("invalid", "This version of Savelark doesn’t understand the extension. Update both."))
                 mailbox.remove(w.name)
                 continue
             }
             let late = Date().timeIntervalSince(w.date) > Bridge.questionLifetime
             if late && !r.isSave { mailbox.remove(w.name); continue }
+            // Told "it waits" already, so it waits for the licence too.
+            if late && !LicenseCenter.shared.isUnlocked { continue }
             let answer = BridgeServer.handle(r, store: store)
             if r.isSave {
                 store.saveNow()
                 if let e = store.lastSaveError {
-                    // Leave it in the mailbox: it is tried again when Dogear can write.
-                    NSLog("Dogear: a save from the browser is waiting, the library can’t be written: %@", e)
+                    // Leave it in the mailbox: it is tried again when Savelark can write.
+                    NSLog("Savelark: a save from the browser is waiting, the library can’t be written: %@", e)
                     continue
                 }
                 if late { Toast.show("Saved a link that was waiting") }
@@ -69,10 +71,12 @@ final class BridgeServer {
         }
     }
 
-    static func handle(_ r: BridgeRequest, store: LibraryStore) -> [String: Any] {
+    static func handle(_ r: BridgeRequest, store: LibraryStore, unlocked: Bool = LicenseCenter.shared.isUnlocked) -> [String: Any] {
+        if r.isSave && !unlocked { return Bridge.failure("locked", needsLicence) }
         switch r {
         case .status(let url):
             var out: [String: Any] = ["ok": true]
+            if !unlocked { out["locked"] = needsLicence }
             out["collections"] = store.flatCollections.prefix(2000).map { ["id": $0.collection.id.uuidString, "name": $0.collection.name, "depth": $0.depth] as [String: Any] }
             out["tags"] = store.tagCounts.sorted { $0.count > $1.count }.prefix(500).map { $0.name }
             out["readLater"] = UserDefaults.standard.bool(forKey: Prefs.defaultReadLater)
@@ -109,11 +113,13 @@ final class BridgeServer {
             if !known { store.addHighlight(Highlight(bookmarkID: b.id, text: h.text, prefix: h.prefix, suffix: h.suffix, color: .yellow)) }
             return ["ok": true, "isNew": !known, "bookmark": describe(b, store)]
         case .reveal(let id):
-            guard let b = store.bookmark(id), b.isLive else { return Bridge.failure("missing", "This bookmark is no longer in Dogear.") }
+            guard let b = store.bookmark(id), b.isLive else { return Bridge.failure("missing", "This bookmark is no longer in Savelark.") }
             AppState.shared.reveal(id)
             return ["ok": true]
         }
     }
+
+    private static let needsLicence = "Savelark needs a licence to save new links."
 
     private static func describe(_ b: Bookmark, _ store: LibraryStore) -> [String: Any] {
         var out: [String: Any] = ["id": b.id.uuidString, "title": b.title, "note": b.note, "tags": b.tags, "readLater": b.isReadLater]
