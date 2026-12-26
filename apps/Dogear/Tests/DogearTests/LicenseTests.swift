@@ -97,6 +97,7 @@ final class LicenseTests: XCTestCase {
     }
 
     func testBrowserSavesAreRefusedWithoutALicence() throws {
+        _ = TestData.folder // before AppState, so that the library is the temporary one
         let s = AppState.shared.store
         let save = try XCTUnwrap(BridgeRequest(["v": 1, "action": "save", "url": "https://locked.example/x"]))
         let before = s.live.count
