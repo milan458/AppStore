@@ -71,7 +71,8 @@ final class BridgeServer {
         }
     }
 
-    static func handle(_ r: BridgeRequest, store: LibraryStore, unlocked: Bool = LicenseCenter.shared.isUnlocked) -> [String: Any] {
+    static func handle(_ r: BridgeRequest, store: LibraryStore, unlocked licence: Bool? = nil) -> [String: Any] {
+        let unlocked = licence ?? LicenseCenter.shared.isUnlocked
         if r.isSave && !unlocked { return Bridge.failure("locked", needsLicence) }
         switch r {
         case .status(let url):
