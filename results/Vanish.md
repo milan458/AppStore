@@ -1,7 +1,7 @@
 # Vanish: PASSED
 branch: main
-commit: 45b96ff7a906afef6988efc01a91527ff080ab81
-date: 2026-12-26T07:22:21Z
+commit: a2d307ed18996ebede3e92281a311f6fe4930948
+date: 2026-12-26T07:43:13Z
 xcode: Xcode 26.6
 
 ## Errors and warnings
@@ -12,12 +12,12 @@ Building targets in dependency order
 Target dependency graph (2 targets)
 0%: Gather provisioning inputs
 0%: Create build description
-Build description signature: 0b4452c566100979443c6701429a902f
+Build description signature: e0f77d64535213affeb2448d4d09db65
 
-Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/0b4452c566100979443c6701429a902f.xcbuilddata
+Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/apple/Intermediates.noindex/XCBuildData/e0f77d64535213affeb2448d4d09db65.xcbuilddata
 
-0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Create build directory $(OBJROOT)
+0%: Create build directory $(TARGET_BUILD_DIR)
 0%: Build stat cache for /Applications/Xcode_26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
 0%: Create build directory $(TARGET_BUILD_DIR)/Release
 0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
@@ -36,8 +36,8 @@ Build description path: /Users/runner/work/AppStore/AppStore/apps/Vanish/.build/
 0%: Write Vanish-OutputFileMap.json (arm64)
 51%: Planning Swift module Vanish (x86_64)
 51%: Planning Swift module Vanish (arm64)
-91%: Link Vanish (x86_64)
 91%: Link Vanish (arm64)
+91%: Link Vanish (x86_64)
 98%: Create universal binary Vanish
 98%: Generate Vanish.dSYM for Vanish
 99%: Register execution policy exception for Vanish
