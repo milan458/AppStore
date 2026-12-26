@@ -2,7 +2,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 /// Custom image icons (PNG/JPEG/PDF/ICNS or downloaded from a URL), stored in
-/// ~/Library/Application Support/com.inertiaprojects.switchboard/Icons/.
+/// ~/Library/Application Support/com.inertiaprojects.lagoonbar/Icons/.
 enum IconStore {
     static var directory: URL {
         let dir = ConfigStore.supportDirectory.appendingPathComponent("Icons", isDirectory: true)
@@ -92,7 +92,7 @@ enum IconStore {
             } else if let d = data, d.count <= 5 * 1024 * 1024 {
                 let ext = url.pathExtension.isEmpty ? "png" : url.pathExtension
                 name = importData(d, suggestedExtension: ext)
-                if name == nil { message = "That link isn't an image Switchboard can read." }
+                if name == nil { message = "That link isn't an image LagoonBar can read." }
             } else {
                 message = "The image is missing or larger than 5 MB."
             }

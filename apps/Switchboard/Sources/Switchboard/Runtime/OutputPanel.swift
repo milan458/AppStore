@@ -70,7 +70,7 @@ final class OutputPanelController: NSObject, NSWindowDelegate {
             let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 320),
                             styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel],
                             backing: .buffered, defer: false)
-            p.title = "Switchboard Output"
+            p.title = "LagoonBar Output"
             p.level = .floating
             p.hidesOnDeactivate = false
             p.isReleasedWhenClosed = false

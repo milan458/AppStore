@@ -10,52 +10,73 @@ final class ActionRunner {
         var lastOutput: String = ""
         var title: String = ""
         var targetApp: NSRunningApplication?
+        /// v1.2: extra variables for scripts (what triggered the action).
+        var environment: [String: String] = [:]
         var appName: String { targetApp?.localizedName ?? "" }
     }
 
-    /// Entry point. Call on the main thread.
-    func run(node: MenuNode) {
-        guard node.kind == .action else { return }
-        run(steps: node.steps, title: node.title.isEmpty ? "Action" : node.title, confirm: node.confirm)
+    enum Outcome {
+        case finished(output: String)
+        case failed(String)
+        /// The user said no, or a permission is missing.
+        case notRun(String)
+    }
+
+    /// Entry point. Call on the main thread. `completion` is called exactly once, on any thread.
+    /// `requester` names who asked, for the confirmation dialog.
+    func run(node: MenuNode, environment: [String: String] = [:], requester: String? = nil, completion: ((Outcome) -> Void)? = nil) {
+        guard node.kind == .action else { completion?(.notRun("Not an action.")); return }
+        run(steps: node.steps, title: node.title.isEmpty ? "Action" : node.title, confirm: node.confirm,
+            environment: environment, requester: requester, completion: completion)
     }
 
     func run(nodeID: UUID) {
         if let n = ConfigStore.shared.node(nodeID) { run(node: n) }
     }
 
-    func run(steps: [Step], title: String, confirm: Bool = false) {
+    func run(steps: [Step], title: String, confirm: Bool = false, environment: [String: String] = [:],
+             requester: String? = nil, completion: ((Outcome) -> Void)? = nil) {
         if !Thread.isMainThread {
-            DispatchQueue.main.async { self.run(steps: steps, title: title, confirm: confirm) }
+            DispatchQueue.main.async {
+                self.run(steps: steps, title: title, confirm: confirm, environment: environment, requester: requester, completion: completion)
+            }
+            return
+        }
+        guard LicenseCenter.shared.isUnlocked else {
+            completion?(.notRun("LagoonBar needs a licence on this Mac."))
+            LicenseCenter.showPage()
             return
         }
         if steps.isEmpty {
-            Notifier.shared.show(title: title, body: "This action has no steps yet. Add some in the Switchboard editor.")
+            completion?(.notRun("This action has no steps."))
+            Notifier.shared.show(title: title, body: "This action has no steps yet. Add some in the LagoonBar editor.")
             return
         }
         let ctx = Context()
         ctx.title = title
         ctx.targetApp = AppTracker.shared.targetApp
+        ctx.environment = environment
 
         if confirm {
             let a = NSAlert()
             a.messageText = "Run “\(title)”?"
-            a.informativeText = steps.map { "• " + $0.type.label + ": " + $0.summary }.joined(separator: "\n")
+            a.informativeText = (requester.map { "\($0) asked to run this.\n\n" } ?? "") + steps.map { "• " + $0.type.label + ": " + $0.summary }.joined(separator: "\n")
             a.addButton(withTitle: "Run")
             a.addButton(withTitle: "Cancel")
             NSApp.activate(ignoringOtherApps: true)
-            if a.runModal() != .alertFirstButtonReturn { return }
+            if a.runModal() != .alertFirstButtonReturn { completion?(.notRun("The user declined.")); return }
         }
 
         let questions = Placeholders.questions(for: steps)
         if !questions.isEmpty {
-            guard let values = Placeholders.ask(questions, title: title) else { return }
+            guard let values = Placeholders.ask(questions, title: title) else { completion?(.notRun("The user cancelled.")); return }
             ctx.values = values
         }
 
         if steps.contains(where: { $0.type.needsAccessibility }) && !Permissions.accessibilityGranted {
             let a = NSAlert()
             a.messageText = "Accessibility permission needed"
-            a.informativeText = "“\(title)” sends keystrokes, which macOS only allows after you enable Switchboard in System Settings → Privacy & Security → Accessibility."
+            a.informativeText = "“\(title)” sends keystrokes or works with other apps’ windows or text, which macOS only allows after you enable LagoonBar in System Settings → Privacy & Security → Accessibility."
             a.addButton(withTitle: "Open System Settings")
             a.addButton(withTitle: "Cancel")
             NSApp.activate(ignoringOtherApps: true)
@@ -63,6 +84,7 @@ final class ActionRunner {
                 Permissions.promptAccessibility()
                 Permissions.openAccessibilitySettings()
             }
+            completion?(.notRun("LagoonBar needs Accessibility permission for this action."))
             return
         }
 
@@ -75,10 +97,12 @@ final class ActionRunner {
                     if ConfigStore.shared.config.settings.notifyOnFailure {
                         Notifier.shared.show(title: "“\(title)” — \(label)", body: error)
                     }
-                    NSLog("Switchboard: %@ — %@: %@", title, label, error)
+                    NSLog("LagoonBar: %@ — %@: %@", title, label, error)
+                    completion?(.failed("\(label): \(error)"))
                     return
                 }
             }
+            completion?(.finished(output: ctx.lastOutput))
         }
     }
 
@@ -159,12 +183,13 @@ final class ActionRunner {
             session = s
             DispatchQueue.main.async { OutputPanelController.shared.show(s) }
         }
-        let env: [String: String] = [
+        var env: [String: String] = [
             "SB_OUTPUT": ctx.lastOutput,
             "SB_APP": ctx.appName,
             "SB_APP_BUNDLE_ID": ctx.targetApp?.bundleIdentifier ?? "",
             "SB_ACTION": ctx.title
         ]
+        for (k, v) in ctx.environment { env[k] = v }
         let result = ScriptRunner.run(inv, extraEnvironment: env, stdinText: stdin, timeout: nil, onStart: { p in
             session?.process = p
         }, onChunk: { text, isErr in
@@ -265,7 +290,7 @@ final class ActionRunner {
                 args += ["--input-path", u.path]
                 cleanup.append(u)
             }
-            let outURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("switchboard-out-\(UUID().uuidString).txt")
+            let outURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lagoonbar-out-\(UUID().uuidString).txt")
             if step.output != .none {
                 args += ["--output-path", outURL.path]
             }
@@ -356,7 +381,7 @@ final class ActionRunner {
             guard let app = resolvedApp(step, ctx) else {
                 return step.appPath.isEmpty ? "No frontmost app found." : "\(AppInfo.displayName(forPath: step.appPath)) isn't running."
             }
-            if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { return "Switchboard won't quit or hide itself from an action." }
+            if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { return "LagoonBar won't quit or hide itself from an action." }
             if app.bundleIdentifier == "com.apple.finder" && step.type != .hideApp {
                 _ = ScriptRunner.shell("killall Finder")
                 return nil
@@ -391,6 +416,76 @@ final class ActionRunner {
             let secs = max(0, min(step.delaySeconds, 600))
             usleep(useconds_t(secs * 1_000_000))
             return nil
+
+        case .joinMeeting:
+            return DispatchQueue.main.sync { MeetingService.shared.joinNext() }
+
+        case .dogearCollection:
+            return DogearBridge.shared.openCollection(step.target, openAll: step.openAll)
+
+        case .clipboardHistory:
+            if !ConfigStore.shared.config.settings.clipboard.enabled { return "Turn on clipboard history in LagoonBar’s settings first." }
+            DispatchQueue.main.async { LauncherController.shared.show(scope: .clipboard) }
+            return nil
+
+        case .saveLayout:
+            return WindowLayouts.shared.save(name: step.target)
+
+        case .restoreLayout:
+            return WindowLayouts.shared.restore(name: step.target, opensApps: step.opensApps)
+
+        case .switchProfile:
+            let id = UUID(uuidString: step.target)
+            if !step.target.isEmpty && !ConfigStore.shared.config.profiles.contains(where: { $0.id == id }) { return "That profile no longer exists." }
+            DispatchQueue.main.sync { ProfileManager.shared.activate(id) }
+            return nil
+
+        case .aiText:
+            return runAIText(step, ctx)
         }
+    }
+
+    // MARK: AI text (v1.2)
+
+    private func runAIText(_ step: Step, _ ctx: Context) -> String? {
+        if let p = AITextService.availabilityProblem { return p }
+        if !Permissions.accessibilityGranted { return "Reading the selected text needs Accessibility permission." }
+        KeySender.waitForModifierRelease()
+        if let e = activateTarget(step, ctx) { return e }
+        guard let app = step.appPath.isEmpty ? ctx.targetApp : resolvedApp(step, ctx) else { return "No app in front." }
+        guard let selection = AITextService.selection(in: app) else { return "No text is selected." }
+        if let p = AITextLogic.problem(with: selection.text, task: step.aiTask, custom: step.text) { return p }
+
+        HUD.shared.show(symbol: "wand.and.stars", text: "Working on it…", duration: 90)
+        let made = AITextService.generate(selection.text, instructions: AITextLogic.instructions(task: step.aiTask, language: step.aiLanguage, custom: step.text))
+        DispatchQueue.main.async { HUD.shared.hide() }
+        let text: String
+        switch made {
+        case .failure(let e): return e.localizedDescription
+        case .success(let s): text = AITextLogic.clean(s, original: selection.text)
+        }
+        if text.isEmpty { return "The on-device model returned nothing." }
+        ctx.lastOutput = text
+
+        switch step.aiResult {
+        case .show:
+            let s = OutputSession(title: ctx.title, subtitle: step.aiTask.label)
+            DispatchQueue.main.async { OutputPanelController.shared.show(s) }
+            s.append(text, isError: false)
+            s.finish(status: 0, message: nil)
+        case .copy:
+            KeySender.copy(text)
+            HUD.shared.show(symbol: "doc.on.clipboard", text: "Result copied")
+        case .replace:
+            // The user may have clicked elsewhere meanwhile: never paste over something else.
+            if AITextService.isStillSelected(selection, in: app) {
+                KeySender.waitForModifierRelease()
+                KeySender.paste(text)
+            } else {
+                KeySender.copy(text)
+                HUD.shared.show(symbol: "doc.on.clipboard", text: "Selection changed: result copied instead", duration: 2)
+            }
+        }
+        return nil
     }
 }

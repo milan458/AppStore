@@ -5,7 +5,7 @@ Four direct-download (non-App-Store) macOS utilities, built clean-room from publ
 | Dir | Product | Inspired by |
 |---|---|---|
 | `apps/Harbor` | Extra docks, widget dock, dock presets | CoolDock + ExtraDock + DockFlow |
-| `apps/Switchboard` | Menu-bar action launcher | ExtraBar |
+| `apps/Switchboard` | **LagoonBar** (called Switchboard up to 1.2; the folder, branches and Swift module keep that name). Menu-bar action launcher | ExtraBar |
 | `apps/Dogear` | Savelark: bookmark manager with sync (sold; folder keeps the old name) | Shiori |
 | `apps/Vanish` | Window-close animations | Kapoof Pro |
 

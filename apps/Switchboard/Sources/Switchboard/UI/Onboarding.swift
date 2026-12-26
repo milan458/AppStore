@@ -30,7 +30,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     func finish() {
         ConfigStore.shared.config.settings.onboardingDone = true
         window?.close()
-        EditorWindowController.shared.show(selecting: nil)
+        if LicenseCenter.shared.isUnlocked { EditorWindowController.shared.show(selecting: nil) } else { LicenseCenter.showPage() }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -79,7 +79,7 @@ struct OnboardingView: View {
                     Button("Continue") { page += 1 }
                         .keyboardShortcut(.defaultAction)
                 } else {
-                    Button("Start Using Switchboard") {
+                    Button("Start Using LagoonBar") {
                         addChosenTemplates()
                         finish()
                     }
@@ -97,10 +97,10 @@ struct OnboardingView: View {
 
     var welcome: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: "switch.2")
-                .font(.system(size: 44, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-            Text("Welcome to Switchboard").font(.largeTitle.weight(.bold))
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 72, height: 72)
+            Text("Welcome to LagoonBar").font(.largeTitle.weight(.bold))
             Text("Build your own menu bar items and fill them with the things you do all day.")
                 .font(.title3)
                 .foregroundStyle(.secondary)
@@ -117,10 +117,10 @@ struct OnboardingView: View {
     var permissions: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("A couple of permissions").font(.largeTitle.weight(.bold))
-            Text("Switchboard works without any of these. Grant them when you need the features they unlock.")
+            Text("LagoonBar works without any of these. Grant them when you need the features they unlock.")
                 .foregroundStyle(.secondary)
             PermissionRow(title: "Accessibility", symbol: "accessibility",
-                          detail: "For “Send Keyboard Shortcut”, “Type Text Snippet” and Lock Screen. Switch Switchboard on in the list that opens.",
+                          detail: "For “Send Keyboard Shortcut”, “Type Text Snippet” and Lock Screen. Switch LagoonBar on in the list that opens.",
                           granted: axGranted, actionTitle: "Grant Access…") {
                 Permissions.promptAccessibility()
                 Permissions.openAccessibilitySettings()
@@ -138,15 +138,30 @@ struct OnboardingView: View {
     var setup: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Make it yours").font(.largeTitle.weight(.bold))
-            Toggle("Launch Switchboard at login", isOn: Binding(get: { loginEnabled }, set: { v in
+            Toggle("Launch LagoonBar at login", isOn: Binding(get: { loginEnabled }, set: { v in
                 LoginItem.set(v)
                 loginEnabled = LoginItem.isEnabled
             }))
             .toggleStyle(.switch)
-            Text("You already have **System** and **Quick Links** menus. Add more starters:")
+            Text("You already have **System** and **Quick Links** menus. Add a pack for your work, or single starters:")
                 .foregroundStyle(.secondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    ForEach(ActionPacks.all) { p in
+                        Toggle(isOn: Binding(get: { chosen.contains(p.id) }, set: { v in
+                            if v { chosen.insert(p.id) } else { chosen.remove(p.id) }
+                        })) {
+                            HStack(spacing: 10) {
+                                Image(systemName: p.symbol).frame(width: 22).foregroundStyle(Color.accentColor)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(p.name + " pack").fontWeight(.medium)
+                                    Text(p.summary).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                    Divider()
                     ForEach(Templates.all.filter { $0.id != "system" && $0.id != "links" }) { t in
                         Toggle(isOn: Binding(get: { chosen.contains(t.id) }, set: { v in
                             if v { chosen.insert(t.id) } else { chosen.remove(t.id) }
@@ -168,8 +183,11 @@ struct OnboardingView: View {
     }
 
     func addChosenTemplates() {
+        for p in ActionPacks.all where chosen.contains(p.id) { p.install(into: ConfigStore.shared) }
         for t in Templates.all where chosen.contains(t.id) {
-            ConfigStore.shared.addBar(t.make())
+            let bar = t.make()
+            // A pack may have brought it along.
+            if !ConfigStore.shared.config.bars.contains(where: { $0.name == bar.name }) { ConfigStore.shared.addBar(bar) }
         }
     }
 }
