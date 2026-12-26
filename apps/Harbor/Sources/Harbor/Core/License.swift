@@ -173,9 +173,9 @@ struct LicensePlan: Identifiable {
     var id: Int { macs }
 
     static let all = [
-        LicensePlan(macs: 2, price: "$14.99", liveProduct: "", testProduct: "pdt_0NuhHZY0XOtZDoiiwLNql"),
-        LicensePlan(macs: 4, price: "$24.99", liveProduct: "", testProduct: "pdt_0NuhHZfu42WVoNLk6Lbhq"),
-        LicensePlan(macs: 6, price: "$29.99", liveProduct: "", testProduct: "pdt_0NuhHZnSUctarw0PKUQmu")
+        LicensePlan(macs: 2, price: "$14.99", liveProduct: "pdt_0NuuAMgll17ev2eafzxxd", testProduct: "pdt_0NuhHZY0XOtZDoiiwLNql"),
+        LicensePlan(macs: 4, price: "$24.99", liveProduct: "pdt_0NuuAMvwM8xsFgINpGbDc", testProduct: "pdt_0NuhHZfu42WVoNLk6Lbhq"),
+        LicensePlan(macs: 6, price: "$29.99", liveProduct: "pdt_0NuuANBeskEqhaShqtjBc", testProduct: "pdt_0NuhHZnSUctarw0PKUQmu")
     ]
 
     var checkout: URL? {
